@@ -2,7 +2,7 @@
 // is worked out from them and given in whole coins and plain shares.
 import { expm1 } from './engine/math.mjs';
 import { U, price, sellQuote, coverCost } from './engine/curve.mjs';
-import { accountLegs, stockLegs, scalars, TABLES, OrderError } from './engine/state.mjs';
+import { accountLegs, accountPledges, stockLegs, scalars, TABLES, OrderError } from './engine/state.mjs';
 import { quote, liquidationPrice } from './engine/trade.mjs';
 import { indexLevel } from './engine/basket.mjs';
 import { apply, replay } from './engine/events.mjs';
@@ -10,7 +10,7 @@ import { accountValue, sampleValues, board, positions as valuePositions } from '
 import { season as S, params as defaults } from './engine/params.mjs';
 import { Store, dump } from './store.mjs';
 import { diffRosters, observe, pickSlices, dueSwaps } from './engine/swap.mjs';
-import { validateLaunch, oddities, okId } from './rosters.mjs';
+import { validateLaunch, oddities, okId, withoutOddQualifiers } from './rosters.mjs';
 
 const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 3000, TOP = 100;
 const coins = (x) => Math.round(x / 1e4) / 100; // millionths to coins with cents
@@ -19,13 +19,14 @@ const bad = (msg) => { throw new OrderError('bad_request', msg); };
 const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]].sort((a, b) => (a[0] < b[0] ? -1 : 1)))]);
 /** What an event's outcome keeps in the log. */
 const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}) } : null);
-const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capValue', 'capShares', 'alwaysAllowed', 'newAccountDays', 'newAccountDaily', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams'];
+const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capValue', 'capShares', 'alwaysAllowed', 'newAccountDays', 'newAccountDaily', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers'];
 
 /** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */
 const keyOf = (kind, t) => [kind, t.team, ...t.players.map((p) => p.id).sort()].join('|');
 
 /** A score, for everyone to see: gain as a fraction, to 0.1%. */
 const score = (value, from) => Math.round((value / from - 1) * 1000) / 1000 || 0;
+const SAME_RANKS = new Set(['order', 'pledged', 'joined', 'profile-changed']); // scores and ranks only move on the hour
 export class Service {
   constructor({ sql, now = Date.now, send = () => {}, alert = () => {} }) {
     Object.assign(this, { now, send, alert, sql, store: new Store(sql), dirty: new Set() });
@@ -57,7 +58,7 @@ export class Service {
     this.log.push(...this.#tradesOf(e));
     if (this.log.length > KEEP_TRADES * 1.2) this.log = this.log.slice(-KEEP_TRADES);
     for (const id of r.changes.stocks.keys()) this.dirty.add(id);
-    this.memo.clear();
+    const ranks = SAME_RANKS.has(type) && this.memo.get('live'); this.memo.clear(); if (ranks) this.memo.set('live', ranks);
     return e;
   }
   /** The charts and boards that follow from an event. */
@@ -103,7 +104,7 @@ export class Service {
     const by = {}, add = (key, v) => { by[key] = (by[key] || 0) + v; };
     const all = valuePositions(m, id);
     for (const l of accountLegs(m, id)) { const p = all[l.stockId]; add(`${l.teamId ? `team:${l.teamId}` : `stock:${l.stockId}`}:${l.side}`, l.side === 'short' ? l.locked - p.cover * (l.n / p.short) : p.longValue * (l.n / p.long)); }
-    for (const p of m.pledges.values()) if (p.accountId === id) add(`${p.teamId ? `team:${p.teamId}` : `stock:${p.targetId}`}:long`, p.coins);
+    for (const p of accountPledges(m, id)) add(`${p.teamId ? `team:${p.teamId}` : `stock:${p.targetId}`}:long`, p.coins);
     for (const w of m.swaps.values()) if (w.proceeds?.[id]) add(`team:${w.teamId}:long`, w.proceeds[id]);
     return by;
   }
@@ -119,7 +120,8 @@ export class Service {
       this.store.setRecap(id, checkpoint, { rank: r?.rank ?? null, of: ranks.length, gain: r?.gain ?? value / start - 1, start: coins(start), value: coins(value), trades: f.orders, picks });
     }
     const live = [...m.stocks.values()].filter((s) => s.status === 'live').map((s) => ({ id: s.id, change: price(s.R, m.k, m.params.floor) / (since.prices[s.id] ?? s.openPrice) - 1, shorted: s.longs ? s.shorts / s.longs : 0, holders: new Set(stockLegs(m, s.id).filter((l) => l.side === 'long').map((l) => l.accountId)).size }));
-    const top = (k, sign = 1) => { const s = live.reduce((a, b) => (sign * b[k] > sign * (a?.[k] ?? 0) ? b : a), null); return s && { id: s.id, [k]: s[k] }; };
+    const steady = live.filter((s) => s.holders >= 10), from = steady.length ? steady : live; // a price a few fans can push around is no highlight
+    const top = (k, sign = 1) => { const s = from.reduce((a, b) => (sign * b[k] > sign * (a?.[k] ?? 0) ? b : a), null); return s && { id: s.id, [k]: s[k] }; };
     return { fans: ranks.length, trades, climb: top('change'), drop: top('change', -1), held: top('holders'), shorted: top('shorted') };
   }
   /** Work everything out again from the log. Returns the events that can no longer happen. */
@@ -137,7 +139,7 @@ export class Service {
 
   // ---- who and what
   /** The launch list: teams with their players. */
-  seed(teams) { this.#emit('players-listed', { teams: teams.map(({ team, region, players }) => ({ team, region: region ?? null, players: players.map(({ id, name }) => ({ id, name })) })) }); }
+  seed(teams) { this.#emit('players-listed', { teams: teams.map(({ team, region, tier, players }) => ({ team, region: region ?? null, tier: tier || 'vct', players: players.map(({ id, name }) => ({ id, name })) })) }); }
   login({ id, name, avatar = null }) {
     const a = this.m.accounts.get(id);
     if (!a) this.#emit('joined', { name, avatar }, id); else if (a.name !== name || a.avatar !== avatar) this.#emit('profile-changed', { name, avatar }, id);
@@ -146,7 +148,7 @@ export class Service {
   setRosters(source) {
     if (!Array.isArray(source) || !source.length || !source.every((t) => t && typeof t.team === 'string' && Array.isArray(t.players))) return;
     const m = this.m, now = this.now(), P = m.params;
-    const teams = source.map((t) => ({ team: t.team, region: t.region ?? null, players: t.players.map((p) => { const id = Object.hasOwn(this.aliases, p.id) ? this.aliases[p.id] : p.id; return { id, name: id === p.id ? p.name : id }; }) }));
+    const teams = withoutOddQualifiers(source.map((t) => ({ team: t.team, region: t.region ?? null, tier: t.tier === 'qualifier' ? 'qualifier' : 'vct', players: t.players.map((p) => { const id = Object.hasOwn(this.aliases, p.id) ? this.aliases[p.id] : p.id; return { id, name: id === p.id ? p.name : id }; }) })));
     if (!m.stocks.size) {
       const { problems } = validateLaunch(teams);
       if (problems.length) this.#warn(`The player list can't be used yet: ${problems.slice(0, 5).join(' ')}`); else this.seed(teams);
@@ -157,6 +159,7 @@ export class Service {
     if (wrong.length) { this.#warn(`A roster update can't be used and is ignored until it is fixed: ${wrong.slice(0, 5).join(' ')}`); return; }
     this.warned = null;
     for (const p of players) if (m.stocks.has(p.id) && m.stocks.get(p.id).name !== p.name) this.#emit('player-renamed', { id: p.id, name: p.name });
+    for (const t of teams) if (t.tier === 'vct' && m.teams.get(t.team)?.tier === 'qualifier' && m.phase !== 'ended') this.#emit('team-promoted', { id: t.team });
     if (m.phase === 'ipo') {
       const changed = teams.filter((t) => t.players.length && t.players.map((p) => p.id).join('|') !== m.teams.get(t.team)?.members.join('|')), keys = changed.map((t) => keyOf('follow', t));
       if (this.phase === 'ipo') { // people have pledged by now, so a wiki gone wild needs a look
@@ -185,7 +188,8 @@ export class Service {
   #tooMany(keys, now) {
     const m = this.m, R = m.roster, fresh = keys.filter((k) => !R.allow.includes(k)).map((k) => k.split('|')[1]);
     const teams = new Set([...fresh, ...Object.entries(R.started).filter(([, at]) => at > now - DAY).map(([t]) => t)]);
-    if (!R.paused && fresh.length && teams.size > m.params.swapMaxTeams) {
+    const small = [...teams].filter((t) => (m.teams.get(t)?.tier ?? 'qualifier') === 'qualifier').length;
+    if (!R.paused && fresh.length && (teams.size - small > m.params.swapMaxTeams || small > m.params.swapMaxQualifiers)) {
       this.#emit('swaps-paused', { why: `${teams.size} teams changed within a day` });
       this.alert(`Roster changes are paused: ${teams.size} teams changed within a day (${[...teams].slice(0, 10).join(', ')}). Check the wiki, then resume.`);
     }
@@ -278,7 +282,7 @@ export class Service {
       });
       const teams = [...m.teams.values()].map((t) => {
         const level = m.phase === 'ipo' ? null : indexLevel(m, t.id);
-        return { id: t.id, name: t.name, region: t.region, players: t.members, level, change24h: level ? level / (day.teams[t.id] ?? 100) - 1 : null, holders: backers.get(t.id)?.size || 0, pledged: coins(t.members.reduce((x, s) => x + (pledged.get(s) || 0), 0)) };
+        return { id: t.id, name: t.name, region: t.region, tier: t.tier, players: t.members, level, change24h: level ? level / (day.teams[t.id] ?? 100) - 1 : null, holders: backers.get(t.id)?.size || 0, pledged: coins(t.members.reduce((x, s) => x + (pledged.get(s) || 0), 0)) };
       });
       const P = m.params;
       return { season: S.id, now: this.now(), phase: this.phase, dates: { ipoStart: S.ipoStart, pledgesLock: S.ipoEnd - P.ipoLockHours * HOUR, ipoEnd: S.ipoEnd, open: S.open, end: this.#checkpoints().at(-1).closesAt },
@@ -313,7 +317,7 @@ export class Service {
   me(id) {
     const a = this.m.accounts.get(id) || bad('No such account.'), value = accountValue(this.m, id);
     return { ...this.#who(id), cash: coins(a.cash), value: coins(value), frozen: a.frozen, rank: this.#live().season.find((r) => r.accountId === id)?.rank ?? null, positions: this.#positions(id),
-      recaps: this.closed.length ? ((has) => this.closed.map((c) => c.id).filter((c) => has.has(c)))(new Set(this.store.recapsOf(id))) : [], pledges: [...this.m.pledges.values()].filter((p) => p.accountId === id).map((p) => ({ target: p.target, id: p.targetId, coins: coins(p.coins) })), trades: this.log.filter((t) => t.accountId === id).slice(-30).reverse().map((t) => this.#trade(t)) };
+      recaps: this.closed.length ? ((has) => this.closed.map((c) => c.id).filter((c) => has.has(c)))(new Set(this.store.recapsOf(id))) : [], pledges: accountPledges(this.m, id).map((p) => ({ target: p.target, id: p.targetId, coins: coins(p.coins) })), trades: this.log.filter((t) => t.accountId === id).slice(-30).reverse().map((t) => this.#trade(t)) };
   }
   /** Everyone's score and rank, as of the last full hour: live ones would drop by the fee the moment someone trades, and so tell whose trade it was. */
   #live() {

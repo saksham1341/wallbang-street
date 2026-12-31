@@ -1,5 +1,5 @@
 // Home: the IPO board while pledging, a countdown before and after it, the market once trading opens, the podium at the end.
-import { h, fill, link, api, coins, cash, price, change, search, day, dayTime, percent } from '../lib.js';
+import { h, fill, link, api, coins, cash, price, change, search, day, dayTime, percent, isThin } from '../lib.js';
 import { state, now, nameOf, playersOf } from '../store.js';
 import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState } from '../ui.js';
 import { get } from '../api.js';
@@ -7,8 +7,9 @@ import { openTicket } from '../ticket.js';
 
 const REGIONS = [['', 'All'], ['Americas', 'Americas'], ['EMEA', 'EMEA'], ['Pacific', 'Pacific'], ['China', 'China']];
 const SORTS = { backed: 'Most held', up: 'Climbing', down: 'Falling', hated: 'Most shorted', high: 'Highest price', low: 'Lowest price', name: 'A to Z' };
+const TIERS = [['', 'All'], ['vct', 'VCT'], ['qualifier', 'Underdogs']];
 const PAGE = 24;
-const f = { kind: 'players', region: '', q: '', sort: 'backed', shown: PAGE, mine: false }; // kept while you look at a player and come back
+const f = { kind: 'players', tier: '', region: '', q: '', sort: 'backed', shown: PAGE, mine: false }; // kept while you look at a player and come back
 
 export default function home(root) {
   const top = h('div'), spots = h('div'), tools = h('div.tools'), list = h('div'), phase = state.market.phase;
@@ -20,13 +21,14 @@ export default function home(root) {
   function paintTools() {
     const row = h('div.toolrow');
     if (!board) row.append(pills('Show', [['players', 'Players'], ['teams', 'Teams']], f.kind, (v) => { f.kind = v; f.shown = PAGE; paintTools(); paintList(); }));
+    if (state.market.teams.some((t) => t.tier === 'qualifier')) row.append(pills('Tier', TIERS, f.tier, (v) => { f.tier = v; f.shown = PAGE; paintTools(); paintList(); }));
     row.append(pills('Region', REGIONS, f.region, (v) => { f.region = v; f.shown = PAGE; paintTools(); paintList(); }));
     if (phase === 'ipo' && state.me?.pledges.length) row.append(pills('Investments', [[!f.mine, 'My investments']], f.mine ? !f.mine : null, () => { f.mine = !f.mine; paintTools(); paintList(); }));
     const typing = document.activeElement === input;
     repaint(tools, row, h('div.toolrow', input, board ? null : h('label.sort', h('span', 'Sort'), sort)));
     if (typing) input.focus();
   }
-  function paintList() { repaint(list, board ? ipoBoard(phase) : marketList(paintList)); }
+  function paintList() { repaint(list, board ? ipoBoard(phase, paintList) : marketList(paintList)); }
   function paintTop() { fill(top, { soon, ipo: ipoTop, closed, live: liveTop, ended }[phase]()); if (phase === 'live') repaint(spots, spotlights()); }
   paintTop(); paintTools(); paintList();
   return { update(what) { if (what === 'market' || what === 'me') { paintTop(); if (what === 'me') paintTools(); paintList(); } } };
@@ -77,7 +79,7 @@ export const spot = (title, s, fact, none) => (s
   ? h('a.spot', { href: link('player', s.id), 'data-k': `spot:${title}:${s.id}` }, block('div.top', teamName(s), h('span.team', title), h('h3', { class: s.name.length > 9 ? 'long' : '' }, s.name)), h('div.fact', fact))
   : h('div.spot.none', h('span.team', title), h('p', none)));
 function spotlights() {
-  const on = state.market.stocks.filter((s) => s.status === 'live' && s.price), best = (key) => on.reduce((a, b) => (key(b) > (a ? key(a) : 0) ? b : a), null);
+  const all = state.market.stocks.filter((s) => s.status === 'live' && s.price), steady = all.filter((s) => !isThin(s)), on = steady.length ? steady : all, best = (key) => on.reduce((a, b) => (key(b) > (a ? key(a) : 0) ? b : a), null);
   const up = best((s) => s.change24h || 0), down = best((s) => -(s.change24h || 0)), hated = best((s) => s.shorted), loved = best((s) => s.holders);
   return h('div.spots',
     spot('Popping off', up, up && [moveChip(up.change24h), h('small', 'biggest climb today')], 'Nobody yet'),
@@ -87,25 +89,27 @@ function spotlights() {
 }
 
 /* ---------- lists ---------- */
+const inTier = (t) => f.q || !f.tier || t?.tier === f.tier;
+const more = (all, shown, repaintAll) => all > shown && h('div.actions.center', h('button.btn.ghost', { type: 'button', 'data-k': 'more', onclick: () => { f.shown += PAGE * 2; repaintAll(); } }, `Show more (${all - shown} left)`));
 function marketList(repaintAll) {
   const has = search(f.q), team = f.kind === 'teams', v = (x) => (team ? x.level : x.price) ?? -1;
   const by = { backed: (a, b) => b.holders - a.holders, up: (a, b) => (b.change24h ?? -9) - (a.change24h ?? -9), down: (a, b) => (a.change24h ?? 9) - (b.change24h ?? 9), high: (a, b) => v(b) - v(a), low: (a, b) => v(a) - v(b), name: (a, b) => a.name.localeCompare(b.name), hated: (a, b) => hate(b) - hate(a) }[f.sort];
   const hate = (x) => (team ? x.players.reduce((t, id) => t + (state.stocks.get(id)?.shorted || 0), 0) / (x.players.length || 1) : x.shorted);
-  const all = (team ? state.market.teams.filter((t) => (!f.region || t.region === f.region) && has(t.name, ...t.players.map((id) => nameOf('stock', id)))) : state.market.stocks.filter((s) => (!f.region || s.region === f.region) && has(s.name, teamName(s)))).sort((a, b) => (a.status === 'ipo' ? -1 : 0) - (b.status === 'ipo' ? -1 : 0) || by(a, b) || a.name.localeCompare(b.name));
+  const all = (team ? state.market.teams.filter((t) => inTier(t) && (!f.region || t.region === f.region) && has(t.name, ...t.players.map((id) => nameOf('stock', id)))) : state.market.stocks.filter((s) => inTier(state.teams.get(s.team)) && (!f.region || s.region === f.region) && has(s.name, teamName(s)))).sort((a, b) => (a.status === 'ipo' ? -1 : 0) - (b.status === 'ipo' ? -1 : 0) || by(a, b) || a.name.localeCompare(b.name));
   if (!all.length) return emptyState('Nobody by that name', 'Try fewer letters, or another region.');
   return [h('div.grid', { class: team ? 'teams' : '' }, all.slice(0, f.shown).map(team ? teamCard : playerCard)),
-    all.length > f.shown && h('div.actions.center', h('button.btn.ghost', { type: 'button', 'data-k': 'more', onclick: () => { f.shown += PAGE * 2; repaintAll(); } }, `Show more (${all.length - f.shown} left)`))];
+    more(all.length, f.shown, repaintAll)];
 }
 
-function ipoBoard(phase) {
+function ipoBoard(phase, repaintAll) {
   const has = search(f.q), pledges = state.me?.pledges || [], onTeam = (id) => pledges.find((p) => p.target === 'team' && p.id === id), onStock = (id) => pledges.find((p) => p.target === 'stock' && p.id === id);
   const loose = state.market.stocks.filter((s) => !state.teams.has(s.team));
   const groups = state.market.teams.map((t) => ({ t, players: t.players.map((id) => state.stocks.get(id)).filter(Boolean) })).concat(loose.length ? [{ t: { id: null, name: 'No team', region: '', pledged: 0 }, players: loose }] : [])
     .map((g) => ({ ...g, players: has(g.t.name) ? g.players : g.players.filter((s) => has(s.name)) }))
-    .filter(({ t, players }) => players.length && (!f.region || t.region === f.region) && (!f.mine || !pledges.length || onTeam(t.id) || players.some((s) => onStock(s.id))))
-    .sort((a, b) => a.t.name.localeCompare(b.t.name));
+    .filter(({ t, players }) => players.length && inTier(t) && (!f.region || t.region === f.region) && (!f.mine || !pledges.length || onTeam(t.id) || players.some((s) => onStock(s.id))))
+    .sort((a, b) => (a.t.tier === 'qualifier') - (b.t.tier === 'qualifier') || a.t.name.localeCompare(b.t.name));
   if (!groups.length) return emptyState('Nobody by that name', 'Try fewer letters, or another region.');
-  return h('div.rosters', groups.map(({ t, players }) => {
+  return [h('div.rosters', groups.slice(0, f.shown * 2).map(({ t, players }) => {
     const mine = t.id && onTeam(t.id);
     return h('article.roster',
       block('header.top', t.name, h('h3', { class: t.name.length > 14 ? 'long' : '' }, t.id ? h('a', { href: link('team', t.id), 'data-k': `t:${t.id}` }, t.name) : t.name), phase === 'ipo' && h('p', `${coins(t.pledged)} coins invested`)),
@@ -115,5 +119,5 @@ function ipoBoard(phase) {
           openFor('stock', s) && actButton('stock', s, p ? `You: ${coins(p.coins)}` : 'Invest', { cls: p ? 'mini on' : 'mini', label: p ? `Change your investment in ${s.name}, now ${coins(p.coins)} coins` : `Invest in ${s.name}` }));
       })),
       t.id && openFor('team', t) && actButton('team', t, mine ? `Whole team: ${coins(mine.coins)} coins` : 'Invest in team', { cls: mine ? 'btn teamgo on' : 'btn teamgo', label: mine ? `Change your investment in ${t.name}, now ${coins(mine.coins)} coins` : `Invest in all of ${t.name}` }));
-  }));
+  })), more(groups.length, f.shown * 2, repaintAll)];
 }

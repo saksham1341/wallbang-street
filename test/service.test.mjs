@@ -79,3 +79,13 @@ test('live prices go out for what changed, bundled', () => {
   const { s, sent } = opened(); s.flush(); sent.length = 0; s.order('0', buy()); s.flush(); s.flush();
   assert.equal(sent.length, 1); assert.deepEqual(Object.keys(sent[0].prices), ['a0']); assert.ok(sent[0].teams.A > 100);
 });
+test('investing stays quick however many others have invested', () => {
+  const run = (users) => { const b = boot(), s = b.make(); s.seed(TEAMS); for (let i = 0; i < users; i++) { s.login({ id: `${i}`, name: `u${i}` }); for (const p of ['a0', 'a1', 'a2', 'b0']) s.pledge(`${i}`, { target: 'stock', id: p, coins: 1000 }); }
+    let best = Infinity; for (let r = 0; r < 5; r++) { const t = performance.now(); for (let i = 0; i < 40; i++) s.pledge(`${i}`, { target: 'stock', id: 'b1', coins: 100 + r }); best = Math.min(best, performance.now() - t); } return best; };
+  run(40); const few = run(50), many = run(800); assert.ok(many < few * 5 + 10, `${few.toFixed(1)} ms with 50 people, ${many.toFixed(1)} ms with 800`);
+});
+test('a refused investment leaves the list of investments as it was', () => {
+  const b = boot(), s = b.make(); s.seed(TEAMS); s.login({ id: '0', name: 'x' }); for (const p of ['a0', 'a1', 'b0']) s.pledge('0', { target: 'stock', id: p, coins: 1000 });
+  const was = s.me('0').pledges; for (const o of [{ id: 'a0', coins: 9000 }, { id: 'b2', coins: 9000 }]) assert.throws(() => s.pledge('0', { target: 'stock', ...o })); assert.deepEqual(s.me('0').pledges, was);
+  s.pledge('0', { target: 'stock', id: 'a1', coins: 0 }); assert.deepEqual(s.me('0').pledges.map((p) => p.id), ['a0', 'b0']); assert.deepEqual(b.make().me('0').pledges, s.me('0').pledges);
+});

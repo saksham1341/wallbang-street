@@ -101,5 +101,6 @@ test('team colours come from the logos, and every card stays readable', async ()
   const names = JSON.parse((await import('node:fs')).readFileSync(new URL('./fixtures/rosters-2026-12-31.json', import.meta.url))).teams.map((t) => t.team);
   assert.deepEqual(names.filter((n) => !Object.hasOwn(TEAM_COLOURS, n)), ['A Team', 'Mix My Miks']); // no page on the wiki
   for (const n of [...names, 'Somebody New', '', '__proto__', 'constructor']) { const l = teamLook(n); assert.match(l.colour, /^#[0-9A-F]{6}$/); assert.ok(contrast(l.colour, l.on) >= 4.5, `${n} ${l.colour} ${contrast(l.colour, l.on)}`); }
+  for (const n of Object.keys(TEAM_COLOURS)) { const l = teamLook(n); assert.ok(contrast(l.colour, l.on) >= 4.5, n); }
   assert.equal(teamLook('LOUD').colour, '#13FD00'); assert.equal(teamLook('LOUD').on, '#0F1923'); assert.equal(teamLook('YFP').on, '#FFFFFF');
 });

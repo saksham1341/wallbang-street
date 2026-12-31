@@ -26,7 +26,8 @@ export const params = {
   scoreHours: 72,
   swapSlices: 8,         // a roster swap is spread over this many random moments of listingHours
   swapHoldHours: 6,      // how long a roster change must last before it counts
-  swapMaxTeams: 6,       // more teams than this changing at once pauses swaps
+  swapMaxTeams: 6,       // more VCT teams than this changing at once pauses swaps
+  swapMaxQualifiers: 40, // the same for qualifier teams, new ones included: a round of qualifiers brings many
 };
 
 const at = (s) => Date.parse(`${s}:00Z`);

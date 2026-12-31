@@ -10,7 +10,7 @@ export function fillWithCrowd(service, { phase, teams, crowd, clock, dates }) {
   service.seed(teams);
   if (phase === 'soon') return;
   const at = (t) => clock(t), pick = (a) => a[Math.floor(Math.random() * a.length)], calm = (fn) => { try { fn(); } catch (e) { if (!e.code) throw e; } };
-  const players = teams.flatMap((t) => t.players.map((p) => p.id)), fame = players.map(() => Math.random() ** 4 + 0.02), total = fame.reduce((a, b) => a + b);
+  const players = teams.flatMap((t) => t.players.map((p) => p.id)), fame = teams.flatMap((t) => t.players.map(() => (Math.random() ** 4 + 0.02) * (t.tier === 'qualifier' ? 0.15 : 1))), total = fame.reduce((a, b) => a + b);
   const famous = () => { let x = Math.random() * total; return players[Math.max(0, fame.findIndex((f) => (x -= f) <= 0))]; };
   const loved = players.map((id, i) => [id, fame[i]]).sort((a, b) => b[1] - a[1]).map(([id]) => id); // the crowd's favourites
   const ids = Array.from({ length: crowd }, (_, i) => String(1000 + i));

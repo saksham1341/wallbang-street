@@ -17,6 +17,15 @@ export function oddities(teams) {
   }
   return out;
 }
+/** The list without qualifier teams that can't be used: their pages are edited by many, and one slip must not stop everyone's updates. */
+export function withoutOddQualifiers(teams) {
+  const seen = new Set(teams.filter((t) => t.tier !== 'qualifier').flatMap((t) => [`t:${t.team}`, ...t.players.map((p) => p.id)])), out = [];
+  for (const t of teams) {
+    if (t.tier === 'qualifier') { const ids = [`t:${t.team}`, ...t.players.map((p) => p?.id)]; if (oddities([t]).length || ids.some((id) => seen.has(id))) continue; ids.forEach((id) => seen.add(id)); }
+    out.push(t);
+  }
+  return out;
+}
 /** { problems, gaps }: problems stop the launch, gaps are only worth knowing. */
 export function validateLaunch(teams) {
   const list = Array.isArray(teams) ? teams : [], problems = oddities(list), gaps = [];

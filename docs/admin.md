@@ -38,7 +38,7 @@ Changing engine code changes what a replay gives. After an engine change, run `v
 | `usage` | `{}`: rows written and requests today, against Cloudflare's free limit |
 | `set-rule` | `{ key, value }`, for example `fee` |
 
-Roster changes pause by themselves when more than 6 teams change within a day.
+Roster changes pause by themselves when more than 6 VCT teams, or more than 40 qualifier teams (new ones included), change within a day. A qualifier team whose page has a mistake is skipped until it is fixed.
 
 ## Alerts and backups
 

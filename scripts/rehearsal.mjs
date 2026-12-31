@@ -1,7 +1,7 @@
 // A whole season in half a minute on a local `wrangler dev` (ADMIN_IDS=1), moved only by the market's own alarms: node scripts/rehearsal.mjs [port]
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-const B = `http://localhost:${process.argv[2] || 8791}`, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), { teams } = JSON.parse(fs.readFileSync(new URL('../test/fixtures/rosters-2026-12-31.json', import.meta.url)));
+const B = `http://localhost:${process.argv[2] || 8791}`, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), { teams } = JSON.parse(fs.readFileSync(new URL('../test/fixtures/rosters-2027-with-qualifiers.json', import.meta.url)));
 const t0 = Date.now() + 3000, market = async () => (await fetch(`${B}/api/market?x=${Math.random()}`)).json();
 const post = async (c, p, b) => { const r = await fetch(B + p, { method: 'POST', headers: { cookie: c, origin: B }, body: JSON.stringify(b) }); return [r.status, await r.json()]; };
 const login = async (id) => (await fetch(`${B}/auth/dev?id=${id}&name=p${id}`, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0];
