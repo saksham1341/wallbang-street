@@ -29,7 +29,7 @@
   --ink:#0F1923; --ink-2:#16222E; --panel:#1B2936; --panel-hi:#253647; --line:#33475A;
   --bone:#ECE8E1; --bone-2:#C9CBC6; --muted:#9DAAA6; --paper:#F3EFE7; --paper-2:#E3DCCF; --paper-ink:#4D5A62;
   --red:#FF4655; --red-dk:#A92C38; --gold:#FFC24B; --up:#5FE3C0; --down:#FF8D8A; --hate:#B9A8FF; --hate-dk:#4B36A8; --up-dk:#0B6350;
-  --team:#B9BDB8;
+  --team:#B9BDB8; --on:#0F1923; --trim:transparent;
   --disp:"Anton",Impact,"Arial Narrow",sans-serif; --sans:"Barlow",ui-sans-serif,system-ui,sans-serif; --mono:"Barlow Semi Condensed","Barlow",ui-sans-serif,sans-serif;
   --cut:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%);
   --cut-btn:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);
@@ -125,7 +125,8 @@ h2.section{font-size:34px;margin:44px 0 16px}
 h1.page{font-size:clamp(40px,6vw,60px);margin:12px 0 16px}
 .lede{font-size:19px;max-width:62ch;color:var(--bone-2);margin:0 0 24px}
 .note{padding:12px 16px;margin-top:12px;background:var(--panel);border-left:4px solid var(--gold)}
-.block{position:relative;overflow:hidden;background-color:var(--team);color:var(--ink)}
+.block{position:relative;overflow:hidden;background-color:var(--team);--ink:var(--on);color:var(--on)}
+.block::after{content:"";position:absolute;inset:auto 0 0;height:6px;background:var(--trim);pointer-events:none} .banner.block::after{height:10px}
 .block>*{position:relative}
 .block .mono{position:absolute;right:-6px;bottom:-.2em;font:400 92px/1 var(--disp);opacity:.16;white-space:nowrap;pointer-events:none}
 .pat0{background-image:repeating-linear-gradient(115deg,#0F192314 0 10px,transparent 10px 26px)}
@@ -133,7 +134,7 @@ h1.page{font-size:clamp(40px,6vw,60px);margin:12px 0 16px}
 .pat2{background-image:linear-gradient(135deg,#0F192316 25%,transparent 25% 50%,#0F192316 50% 75%,transparent 75%);background-size:36px 36px}
 .pat3{background-image:linear-gradient(90deg,#0F19231c 2px,transparent 2px);background-size:16px 100%}
 .team{font:700 14px/1.2 var(--mono)}
-.badge{display:inline-grid;place-items:center;min-width:42px;height:28px;padding:0 6px;background:var(--team);color:var(--ink);font:400 15px/1 var(--disp)}
+.badge{display:inline-grid;place-items:center;min-width:42px;height:28px;padding:0 6px;background:var(--team);color:var(--on);font:400 15px/1 var(--disp)}
 .face{display:inline-grid;place-items:center;position:relative;width:36px;height:36px;flex:none;background:var(--team);color:var(--ink);font:400 18px/1 var(--disp);clip-path:polygon(0 0,100% 0,100% 76%,76% 100%,0 100%);overflow:hidden}
 .face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .face.xl{width:88px;height:88px;font-size:44px}

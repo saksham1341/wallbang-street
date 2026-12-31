@@ -40,3 +40,8 @@ test('the test login exists only on localhost with DEV_LOGIN on', async () => {
   const go = (host, e) => handleAuth(new Request(`http://${host}/auth/dev?id=7&name=t`), { ...env, ...e }, { login() {} });
   assert.equal((await go('localhost:8790', { DEV_LOGIN: 'on' })).status, 302); assert.equal((await go('m.test', { DEV_LOGIN: 'on' })).status, 404); assert.equal((await go('localhost', {})).status, 404);
 });
+test('without a Discord app, the login button is a pretend login, and only on localhost with DEV_LOGIN on', async () => {
+  const go = async (host, env) => (await handleAuth(new Request(`http://${host}/auth/login`), { SESSION_KEY: 'k'.repeat(40), ...env }, { login: () => {} })).headers.get('location');
+  assert.ok((await go('localhost:8790', { DEV_LOGIN: 'on' })).startsWith('/auth/dev?'));
+  for (const [host, env] of [['m.test', { DEV_LOGIN: 'on' }], ['localhost', {}], ['localhost', { DEV_LOGIN: 'on', DISCORD_CLIENT_ID: '1' }]]) assert.ok((await go(host, env)).startsWith('https://discord.com/'));
+});

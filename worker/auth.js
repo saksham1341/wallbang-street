@@ -27,8 +27,9 @@ const redirect = (to, cookies = []) => { const h = new Headers({ location: to })
 
 /** /auth/*: login (id, name, avatar) stores the account. */
 export async function handleAuth(req, env, { login, fetch: get = fetch, now = Date.now }) {
-  const url = new URL(req.url), back = `${url.origin}/auth/callback`;
+  const url = new URL(req.url), back = `${url.origin}/auth/callback`, local = env.DEV_LOGIN === 'on' && url.hostname === 'localhost';
   if (url.pathname === '/auth/login') {
+    if (local && !env.DISCORD_CLIENT_ID) return redirect('/auth/dev?id=7&name=you'); // testing without a Discord app
     const state = b64(crypto.getRandomValues(new Uint8Array(18)));
     const to = new URL('https://discord.com/oauth2/authorize');
     to.search = new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID || '', response_type: 'code', scope: 'identify', redirect_uri: back, state });
@@ -44,12 +45,12 @@ export async function handleAuth(req, env, { login, fetch: get = fetch, now = Da
     const u = await me.json(), opens = discordCreatedAt(u.id) + params.minDiscordAgeDays * DAY;
     if (opens > now()) return page(403, 'Your Discord account is too new', `To keep things fair, accounts must be ${params.minDiscordAgeDays} days old. You can join on ${new Date(opens).toISOString().slice(0, 10)}.`);
     await login({ id: u.id, name: (u.global_name || u.username || 'player').slice(0, 32), avatar: u.avatar || null });
-    return redirect('/', [setCookie('session', await signSession(u.id, env, now()), SESSION_DAYS * 86400), setCookie('login', '', 0)]);
+    return redirect('/valorant', [setCookie('session', await signSession(u.id, env, now()), SESSION_DAYS * 86400), setCookie('login', '', 0)]);
   }
   if (url.pathname === '/auth/logout' && req.method === 'POST' && sameOrigin(req)) return redirect('/', [setCookie('session', '', 0)]);
-  if (url.pathname === '/auth/dev' && env.DEV_LOGIN === 'on' && url.hostname === 'localhost' && /^\d+$/.test(url.searchParams.get('id') || '')) {
+  if (url.pathname === '/auth/dev' && local && /^\d+$/.test(url.searchParams.get('id') || '')) {
     const id = url.searchParams.get('id'); await login({ id, name: url.searchParams.get('name') || `tester ${id}`, avatar: null });
-    return redirect('/', [setCookie('session', await signSession(id, env, now()), 86400)]);
+    return redirect('/valorant', [setCookie('session', await signSession(id, env, now()), 86400)]);
   }
   return new Response('Not found', { status: 404 });
 }

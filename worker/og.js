@@ -28,7 +28,7 @@ const PATTERNS = ['<path d="M-30 60L0 0h12L-18 60ZM0 60L30 0h12L12 60ZM30 60L60 
 /** The team's coloured block with its pattern and big faint letters. */
 function block(id, x, y, w, h, teamName, letters) {
   const l = teamLook(teamName);
-  return `<clipPath id="c${id}"><path d="M${x} ${y}h${w}v${h}h${-w}Z"/></clipPath><pattern id="p${id}" width="60" height="60" patternUnits="userSpaceOnUse">${PATTERNS[l.pattern]}</pattern><g clip-path="url(#c${id})">${box(x, y, w, h, l.colour)}${box(x, y, w, h, `url(#p${id})`)}<g opacity=".16">${line(l.mono, x + w + letters * 0.05, y + h + letters * 0.12, { size: letters, fill: INK, anchor: 'end' })}</g></g>`;
+  return `<clipPath id="c${id}"><path d="M${x} ${y}h${w}v${h}h${-w}Z"/></clipPath><pattern id="p${id}" width="60" height="60" patternUnits="userSpaceOnUse">${PATTERNS[l.pattern]}</pattern><g clip-path="url(#c${id})">${box(x, y, w, h, l.colour)}${box(x, y, w, h, `url(#p${id})`)}<g opacity=".16">${line(l.mono, x + w + letters * 0.05, y + h + letters * 0.12, { size: letters, fill: l.on, anchor: 'end' })}</g>${l.second ? box(x, y + h - 12, w, 12, l.second) : ''}</g>`;
 }
 function move(x, y, size, by, after = 'today') {
   const c = change(by), up = c.dir === 'up', t = size * 0.62, n = c.text.slice(2);
@@ -57,8 +57,8 @@ function graph(points, base, x, y, w, h) {
 export function assetImage({ kind, x, teamName, phase, points }) {
   const team = kind === 'team', now = team ? x.level : x.price, ipo = phase === 'soon' || phase === 'ipo' || now == null;
   return frame(`${block('a', 0, 0, W, 300, teamName, 400)}
-${line(team ? `Team · ${x.region ?? 'Valorant'}` : [teamName, x.region].filter(Boolean).join(' · ') || 'Valorant pro', 40, 76, { size: 50, min: 40, max: 900, font: 'sans', fill: INK })}
-${line(plain(x.name) || (team ? 'Team' : 'Player'), 36, 270, { size: 190, min: 96, max: 1120, fill: INK })}
+${line(team ? `Team · ${x.region ?? 'Valorant'}` : [teamName, x.region].filter(Boolean).join(' · ') || 'Valorant pro', 40, 76, { size: 50, min: 40, max: 900, font: 'sans', fill: teamLook(teamName).on })}
+${line(plain(x.name) || (team ? 'Team' : 'Player'), 36, 264, { size: 184, min: 96, max: 1120, fill: teamLook(teamName).on })}
 ${phase === 'soon' ? line('Pledges open soon', 40, 475, { size: 120 })
     : ipo ? `${coin(88, 408, 48)}${line(coins(x.pledged), 156, 460, { size: 140, max: 1000 })}${line('coins pledged so far', 42, 530, { size: 50, font: 'sans', fill: MUTED })}`
       : `${team ? '' : coin(88, 408, 48)}${line(price(now), team ? 40 : 156, 460, { size: 140, max: 480 })}${phase === 'live' ? move(42, 532, 54, x.change24h, team ? 'today, from 100' : 'today') : line(phase === 'ended' ? 'final price' : 'opening price', 42, 530, { size: 50, font: 'sans', fill: MUTED })}${graph(points || [], team ? 100 : x.openPrice, 660, 340, 480, 180)}`}`);
@@ -79,7 +79,7 @@ export function homeImage(m) {
   if (m.phase === 'ended') return frame(banner('GG. Season over', 'The final prices and ranks are in.') + paper('The Valorant market', 'See who won it all'));
   const moved = m.stocks.filter((s) => s.status === 'live' && s.price && Math.abs(s.change24h || 0) >= 0.0005).sort((a, b) => Math.abs(b.change24h) - Math.abs(a.change24h)).slice(0, 3);
   if (moved.length < 3) return frame(banner('Back your pros', 'Bet against the hype.') + paper('Trading is open', 'The Valorant market'));
-  return frame(`${box(0, 0, W, 136, RED)}${line('Valorant’s biggest movers today', 40, 104, { size: 92, min: 60, max: 1120, fill: INK })}${moved.map((s, i) => { const x = 40 + i * 380, t = names.get(s.team) ?? ''; return `${block(`m${i}`, x, 166, 360, 200, t, 210)}${line(t || 'No team', x + 20, 214, { size: 38, min: 30, max: 320, font: 'sans', fill: INK })}${line(plain(s.name) || 'Player', x + 18, 342, { size: 92, min: 54, max: 324, fill: INK })}${box(x, 366, 360, 166, PANEL)}${move(x + 22, 464, 88, s.change24h, '')}${line(`now ${price(s.price)} coins`, x + 22, 513, { size: 40, font: 'sans', fill: MUTED })}`; }).join('')}`);
+  return frame(`${box(0, 0, W, 136, RED)}${line('Valorant’s biggest movers today', 40, 104, { size: 92, min: 60, max: 1120, fill: INK })}${moved.map((s, i) => { const x = 40 + i * 380, t = names.get(s.team) ?? ''; return `${block(`m${i}`, x, 166, 360, 200, t, 210)}${line(t || 'No team', x + 20, 214, { size: 38, min: 30, max: 320, font: 'sans', fill: teamLook(t).on })}${line(plain(s.name) || 'Player', x + 18, 338, { size: 90, min: 54, max: 324, fill: teamLook(t).on })}${box(x, 366, 360, 166, PANEL)}${move(x + 22, 464, 88, s.change24h, '')}${line(`now ${price(s.price)} coins`, x + 22, 513, { size: 40, font: 'sans', fill: MUTED })}`; }).join('')}`);
 }
 /** The top three of the board being played, or of the finished season. */
 export function boardsImage(b) {

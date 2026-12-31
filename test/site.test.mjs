@@ -96,3 +96,10 @@ test('only the newest quote is shown', async () => {
   q.change('a'); await sleep(10); q.change('b'); await sleep(60); assert.deepEqual(shown, ['b']);
   q.change('a'); await sleep(10); q.change(null); await sleep(50); assert.deepEqual(shown, ['b']);
 });
+test('team colours come from the logos, and every card stays readable', async () => {
+  const { teamLook, contrast } = await import('../site/lib.js'), { TEAM_COLOURS } = await import('../site/teams.js');
+  const names = JSON.parse((await import('node:fs')).readFileSync(new URL('./fixtures/rosters-2026-12-31.json', import.meta.url))).teams.map((t) => t.team);
+  assert.deepEqual(names.filter((n) => !Object.hasOwn(TEAM_COLOURS, n)), ['A Team', 'Mix My Miks']); // no page on the wiki
+  for (const n of [...names, 'Somebody New', '', '__proto__', 'constructor']) { const l = teamLook(n); assert.match(l.colour, /^#[0-9A-F]{6}$/); assert.ok(contrast(l.colour, l.on) >= 4.5, `${n} ${l.colour} ${contrast(l.colour, l.on)}`); }
+  assert.equal(teamLook('LOUD').colour, '#13FD00'); assert.equal(teamLook('LOUD').on, '#0F1923'); assert.equal(teamLook('YFP').on, '#FFFFFF');
+});

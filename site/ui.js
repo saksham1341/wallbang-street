@@ -1,5 +1,5 @@
 // The pieces every page shares: cards, chips, countdowns, faces, trade lines.
-import { h, fill, link, coins, price, change, count, countdown, teamLook, avatarUrl, isThin, groupTrades, tradeWords, ago } from './lib.js';
+import { h, fill, link, coins, price, change, count, countdown, teamLook, nameColour, avatarUrl, isThin, groupTrades, tradeWords, ago } from './lib.js';
 import { state, now, nameOf, thing } from './store.js';
 import { openTicket } from './ticket.js';
 
@@ -30,9 +30,9 @@ export const liveMove = (target, id, extra) => state.market.phase === 'live' && 
 /** The coloured block that stands in for a team: a colour, a pattern and letters made from its name. */
 export function block(spec, teamName, ...kids) {
   const look = teamLook(teamName);
-  return h(`${spec}.block`, { class: `pat${look.pattern}`, vars: { '--team': look.colour } }, h('span.mono', { 'aria-hidden': 'true' }, look.mono), kids);
+  return h(`${spec}.block`, { class: `pat${look.pattern}`, vars: { '--team': look.colour, '--on': look.on, '--trim': look.second || 'transparent' } }, h('span.mono', { 'aria-hidden': 'true' }, look.mono), kids);
 }
-export const badge = (teamName) => { const l = teamLook(teamName); return h('span.badge', { vars: { '--team': l.colour }, 'aria-hidden': 'true' }, l.mono); };
+export const badge = (teamName) => { const l = teamLook(teamName); return h('span.badge', { vars: { '--team': l.colour, '--on': l.on }, 'aria-hidden': 'true' }, l.mono); };
 export const thin = (x) => (isThin(x) ? h('span.thin', { title: 'With few backers, one big order moves the price a lot.' }, 'Thinly held: easy to pump') : null);
 export const backers = (x) => h('span.quiet', count(x.holders, 'backer'));
 
@@ -73,7 +73,7 @@ export function teamCard(t) {
 }
 
 export function face(who, spec = 'span.face') {
-  const url = avatarUrl(who), el = h(spec, { vars: { '--team': teamLook(who?.name || '?').colour }, 'aria-hidden': 'true' }, [...(who?.name || '?')][0].toUpperCase());
+  const url = avatarUrl(who), el = h(spec, { vars: { '--team': nameColour(who?.name || '?') }, 'aria-hidden': 'true' }, [...(who?.name || '?')][0].toUpperCase());
   if (url) el.append(h('img', { src: url, alt: '', width: 40, height: 40, loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }));
   return el;
 }

@@ -1,4 +1,5 @@
 // Small shared pieces with no page state: building DOM, addresses, numbers, team colours, words.
+import { TEAM_COLOURS } from './teams.js';
 import { GAME } from './config.js';
 
 /* ---------- DOM ----------
@@ -84,15 +85,32 @@ export const ago = (ms) => (ms < 6e4 ? 'just now' : ms < 36e5 ? `${Math.floor(ms
 export const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 export const dayTime = (t) => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/* ---------- team colours: made from the name, never from a logo ---------- */
+/* ---------- team colours: the main colours of the team's logo, or one made from the name ---------- */
 const COLOURS = ['#FF8A66', '#FFC24B', '#E3DC5B', '#97DE7C', '#55DDB2', '#5AD0EA', '#7DB8FF', '#A9A6FF', '#CB97FF', '#F48FD6', '#FF93A6', '#DDB992'];
 // 18351: the seed that spreads the 2027 teams most evenly over the colours and patterns
 export const hash = (s) => { let x = 18351; for (const c of String(s)) x = Math.imul(x ^ c.codePointAt(0), 16777619) >>> 0; return (x ^ (x >>> 15)) >>> 0; };
+/** How well two colours can be told apart, 1 to 21; text needs 4.5. */
+export function contrast(a, b) {
+  const light = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const [x, y] = [light(a), light(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+/** [colour, text colour]: the colour as it is, or moved just far enough for its text to be readable. */
+function readable(c) {
+  const on = contrast(c, '#0F1923') >= contrast(c, '#FFFFFF') ? '#0F1923' : '#FFFFFF', to = on === '#FFFFFF' ? 0 : 255;
+  for (let i = 0; i < 20 && contrast(c, on) < 4.6; i++) c = `#${[1, 3, 5].map((k) => { const v = parseInt(c.slice(k, k + 2), 16); return Math.round(v + (to - v) * 0.04).toString(16).padStart(2, '0'); }).join('')}`.toUpperCase();
+  return [c, on];
+}
+/** A colour for a person, from their name. */
+export const nameColour = (name) => COLOURS[hash(name) % COLOURS.length];
+/** { colour, second: trim colour or null, on: text colour, pattern, mono: letters } */
 export function teamLook(name) {
-  if (!name) return { colour: '#B9BDB8', pattern: 0, mono: '?' };
+  if (!name) return { colour: '#B9BDB8', second: null, on: '#0F1923', pattern: 0, mono: '?' };
   const x = hash(name), words = name.split(/[\s.]+/).filter((w) => w && !/^(esports|gaming|team|club)$/i.test(w)), use = words.length ? words : [name];
   const first = [...use[0]], mono = use.length > 1 ? use.map((w) => [...w][0]).join('').slice(0, 3) : first.slice(0, first.length <= 4 ? 4 : 3).join('');
-  return { colour: COLOURS[x % COLOURS.length], pattern: Math.floor(x / 97) % 4, mono: mono.toUpperCase() };
+  const [main, second = null] = Object.hasOwn(TEAM_COLOURS, name) ? TEAM_COLOURS[name] : [COLOURS[x % COLOURS.length]];
+  const [colour, on] = readable(main);
+  return { colour, second, on, pattern: Math.floor(x / 97) % 4, mono: mono.toUpperCase() };
 }
 
 /* ---------- the market in words ---------- */
