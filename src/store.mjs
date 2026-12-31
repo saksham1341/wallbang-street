@@ -66,7 +66,10 @@ export class Store {
       return Object.fromEntries(Object.entries(v).map(([k, x]) => {
         if (['id', 'stockId', 'outId'].includes(k) && x === was && v.target !== 'team') return [k, label];
         if (k === 'name' && names.has(x)) return [k, label];
-        if ((k === 'key' || k === 'allow') && x) { const one = (s) => s.split('|').map((y, i) => (i > 1 && y === was ? label : y)).join('|'); return [k, Array.isArray(x) ? x.map(one) : one(x)]; }
+        if (['key', 'keys', 'allow'].includes(k) && x) {
+          // whole-team keys list their players in order (keyOf in service.mjs); in the others the place has a meaning
+          const one = (s) => { const [kind, team, ...ids] = s.split('|'), now = ids.map((y) => (y === was ? label : y)); return [kind, team, ...(kind === 'follow' || kind === 'team' ? now.sort() : now)].join('|'); };
+          return [k, Array.isArray(x) ? x.map(one) : one(x)]; }
         return [k, walk(x)];
       }));
     };

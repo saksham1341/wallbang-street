@@ -116,3 +116,10 @@ test('a new team whose players change waits its 6 hours again', () => {
   b.s.setRosters(l); b.clock.t += 5 * HOUR; l.at(-1).players[0] = { id: 'q9', name: 'q9' }; b.s.setRosters(l); b.clock.t += HOUR; b.s.setRosters(l); assert.ok(!b.s.m.teams.has('Fresh'));
   b.clock.t += 5 * HOUR; b.s.setRosters(l); assert.ok(b.s.m.stocks.has('q9') && !b.s.m.stocks.has('q1'));
 });
+test('erasing a name also covers roster changes made or approved during the IPO', () => {
+  const b = boot(); b.s.setRosters(copy()); b.clock.t = S.ipoStart + HOUR; const l = copy(); team(l, 'T1').players[0] = { id: 'aaNew', name: 'aaNew' }; b.s.setRosters(l);
+  for (let i = 0; i < 9; i++) change(l, i); b.s.setRosters(l); assert.ok(b.s.m.roster.paused); b.s.admin('resume-swaps', {});
+  for (const id of ['aaNew', 'TenZ']) if (b.s.m.stocks.has(id)) b.s.admin('relabel', { id, label: `zz ${id.length}` });
+  const text = JSON.stringify([b.s.events({}).events, b.s.m.roster]); assert.ok(!/aaNew|TenZ/.test(text)); assert.equal(b.s.admin('verify', {}).same, true);
+  b.s.setRosters(l); assert.ok(b.s.m.stocks.has('n8')); assert.deepEqual([b.s.m.roster.pending, b.s.m.roster.allow], [{}, []]);
+});
