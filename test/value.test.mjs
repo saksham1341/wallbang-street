@@ -34,4 +34,8 @@ test('checkpoints rank by gain, leave out newcomers and excluded accounts, and s
   assert.deepEqual(b.map((r) => [r.accountId, r.gain, r.rank]), [['a', 1, 1], ['c', 1, 1], ['b', 0.10000000000000009, 3]]);
   assert.ok(board(now, {}).some((r) => r.accountId === 'new'));
 });
+test('hours before an account existed count as its starting coins', () => {
+  const hours = Array.from({ length: 72 }, (_, i) => S(i === 71 ? { old: 11_000, late: 30_000 } : { old: 11_000 }));
+  const b = board(hours, { start: 10_000 }); assert.equal(b[0].accountId, 'old'); near(b[1].value, 10_000 + 20_000 / 72);
+});
 test('a sample has every account', () => { const m = liveMarket(); assert.deepEqual([...sampleValues(m).keys()].sort(), ['u', 'whale']); });

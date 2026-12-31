@@ -2,6 +2,7 @@
 import { U, price } from './curve.mjs';
 import { transact, edit, put, drop, addStock, OrderError } from './state.mjs';
 import { accountValue } from './value.mjs';
+import { useAllowance } from './trade.mjs';
 import { rebase } from './basket.mjs';
 import { season as S } from './params.mjs';
 
@@ -9,33 +10,34 @@ const HOUR = 36e5;
 const fail = (code, msg, extra) => { throw new OrderError(code, msg, extra); };
 const pledgeId = (p) => `${p.accountId}|${p.target}|${p.targetId}|${p.teamId || ''}`;
 
-/** The coins a pledge puts on each player: [[stockId, coins]]. */
-export function shares(m, p) {
-  const ids = p.target === 'team' ? m.teams.get(p.targetId).members : [p.targetId];
-  return ids.map((id, i) => [id, Math.floor(p.coins / ids.length) + (i < p.coins % ids.length ? 1 : 0)]);
-}
+/** Coins split evenly over players: [[stockId, coins]]. Kept in the pledge, so later roster changes don't touch it. */
+const split = (ids, coins) => ids.map((id, i) => [id, Math.floor(coins / ids.length) + (i < coins % ids.length ? 1 : 0)]);
 
 /** Set (not add to) an account's pledge for a player or team. 0 removes it. */
 export function setPledge(m, { accountId, target, id, coins }, now) {
   return transact(m, () => {
     const P = m.params, a = m.accounts.get(accountId) || fail('gone', 'No such account.');
     if (a.frozen) fail('frozen', 'This account is frozen.');
+    if (target !== 'team' && target !== 'stock') fail('gone', 'No such player or team.');
     if (!Number.isSafeInteger(coins) || coins < 0) fail('too_small', 'Enter an amount.');
     const team = target === 'team' && (m.teams.get(id) || fail('gone', 'No such team.'));
     const ids = team ? team.members : [id];
     const stocks = ids.map((s) => m.stocks.get(s) || fail('gone', 'No such player.'));
     if (!stocks.length) fail('gone', 'This team has no players listed yet.');
     if (stocks.some((s) => s.status !== 'ipo')) fail('phase', 'The IPO is over.');
+    if (coins && coins < P.minOrder * U * ids.length) fail('too_small', `The smallest pledge is ${P.minOrder} coin per player.`);
+    if (stocks.some((s) => s.closesAt !== stocks[0].closesAt)) fail('phase', 'These players open at different times. Pledge to them one by one.');
     const main = m.phase === 'ipo', ends = main ? S.ipoEnd : Math.min(...stocks.map((s) => s.closesAt));
     if (now >= ends || (main && now < S.ipoStart)) fail('phase', now >= ends ? 'The IPO is over.' : 'The IPO has not started.');
     const key = pledgeId({ accountId, target, targetId: id }), was = m.pledges.get(key)?.coins || 0;
     if (coins < was && now > ends - (main ? P.ipoLockHours : P.listingLockHours) * HOUR) fail('phase', 'Pledges can only go up this close to the end.');
     if (coins - was > a.cash) fail('cash', 'Not enough coins.', { max: was + a.cash });
     edit(m, 'accounts', accountId).cash -= coins - was;
-    if (coins) put(m, 'pledges', { id: key, accountId, target, targetId: id, teamId: team ? id : null, coins }); else drop(m, 'pledges', key);
+    if (coins) put(m, 'pledges', { id: key, accountId, target, targetId: id, teamId: team ? id : null, coins, split: split(ids, coins) }); else drop(m, 'pledges', key);
     if (coins <= was) return;
+    if (!main) for (const s of ids) useAllowance(m, { accountId, stockId: s, coins: Math.ceil((coins - was) / ids.length) }, now);
     const cap = P.capValue * (main ? P.startCash * U : accountValue(m, accountId)), on = new Map();
-    for (const p of m.pledges.values()) if (p.accountId === accountId) for (const [s, c] of shares(m, p)) on.set(s, (on.get(s) || 0) + c);
+    for (const p of m.pledges.values()) if (p.accountId === accountId) for (const [s, c] of p.split) on.set(s, (on.get(s) || 0) + c);
     for (const s of ids) if (on.get(s) > cap) fail('cap_value', `You can put at most ${P.capValue * 100}% of your coins on one player.`, { stockId: s });
   });
 }
@@ -44,10 +46,11 @@ export function setPledge(m, { accountId, target, id, coins }, now) {
 function openStocks(m, ids) {
   const set = new Set(ids), parts = [];
   for (const p of [...m.pledges.values()]) {
-    const split = shares(m, p);
-    if (!split.some(([s]) => set.has(s))) continue;
-    for (const [stockId, coins] of split) if (coins) parts.push({ accountId: p.accountId, stockId, teamId: p.teamId, coins });
-    drop(m, 'pledges', p.id);
+    const due = p.split.filter(([s]) => set.has(s));
+    if (!due.length) continue;
+    for (const [stockId, coins] of due) if (coins) parts.push({ accountId: p.accountId, stockId, teamId: p.teamId, coins });
+    const rest = p.split.filter(([s]) => !set.has(s));
+    if (rest.length) put(m, 'pledges', { ...p, split: rest, coins: rest.reduce((t, [, c]) => t + c, 0) }); else drop(m, 'pledges', p.id);
   }
   for (const x of parts) edit(m, 'stocks', x.stockId).R += x.coins;
   if (m.phase === 'ipo') {

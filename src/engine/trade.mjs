@@ -54,7 +54,7 @@ export function tradeStock(m, o, now) {
   const s = m.stocks.get(o.stockId);
   if (!s) fail('gone', 'No such player.');
   if (s.status === 'ipo') fail('phase', 'This player is still in their IPO.');
-  if (s.status === 'frozen') fail('frozen', 'Trading in this player is paused.');
+  if (s.frozen) fail('frozen', 'Trading in this player is paused.');
   const r = { buy: openLong, sell: closeLong, short: openShort, cover: closeShort }[o.side]?.(m, o, now) ?? fail('too_small', 'Unknown order.');
   if (o.expect && r.out < o.expect[0] * (1 - m.params.slippage)) fail('slippage', 'The price moved. Check the new one and try again.');
   r.forced = settle(m, o.stockId, now);
@@ -67,6 +67,7 @@ const fillOf = (m, o, before, side, n, coins, fee, reason = 'order') => ({ accou
 
 function checkCoins(m, o) {
   if (!(Number.isSafeInteger(o.coins) && o.coins > 0)) fail('too_small', 'Enter an amount.');
+  if (o.coins < m.params.minOrder * U) fail('too_small', `The smallest order is ${m.params.minOrder} coin per player.`);
   if (o.coins > m.accounts.get(o.accountId).cash) fail('cash', 'Not enough coins.', { max: m.accounts.get(o.accountId).cash });
   if (mine(m, o, o.side === 'buy' ? 'short' : 'long').length) fail('opposite_side', o.side === 'buy' ? 'You are shorting this. Cover first.' : 'You hold this. Sell first.');
 }
@@ -77,7 +78,7 @@ function checkFraction(m, o, side) {
   return legs;
 }
 /** The daily allowance of accounts that joined after the IPO, in their first week. */
-function useAllowance(m, o, now) {
+export function useAllowance(m, o, now) {
   const a = m.accounts.get(o.accountId), P = m.params;
   if (a.founder || now - a.createdAt >= P.newAccountDays * DAY) return;
   const day = Math.floor(now / DAY), per = a.dayUse?.day === day ? a.dayUse.per : {};
@@ -87,7 +88,7 @@ function useAllowance(m, o, now) {
 }
 function checkCaps(m, o, side) {
   const P = m.params, p = positions(m, o.accountId)[o.stockId], s = m.stocks.get(o.stockId);
-  const size = side === 'long' ? p.longValue : p.locked / 2;
+  const size = side === 'long' ? p.longValue : p.locked;
   if (size <= P.alwaysAllowed * U) return;
   if (size > P.capValue * accountValue(m, o.accountId)) fail('cap_value', `One player can be at most ${P.capValue * 100}% of your account.`);
   if (side === 'long' && p.long > P.capShares * s.longs) fail('cap_shares', `One account can hold at most ${P.capShares * 100}% of a player's shares.`);
@@ -134,7 +135,8 @@ function openShort(m, o, now) {
   if (want > room) fail('move_limit', 'Too big for one order. Split it up.', { max: Math.floor(room * (1 + P.fee)) });
   const n = want < s0.R ? sharesFor(s0.R, m.k, F, want) : Infinity;
   if (n <= 0) fail('too_small', 'That shorts nothing.');
-  if (s0.shorts + n > P.shortLimit * s0.longs) fail('short_limit', 'Too many people are already shorting this player.');
+  if (mine(m, o, 'short').length >= P.maxShortLegs) fail('short_limit', `You already have ${P.maxShortLegs} open shorts here. Cover some first.`);
+  if (s0.shorts + n > Math.min(P.shortLimit * s0.longs, P.shortDepth * m.k * U)) fail('short_limit', 'Too many people are already shorting this player.');
   useAllowance(m, o, now);
   const q = sellQuote(s0.R, m.k, F, n), fee = Math.ceil(q.coins * P.fee);
   if (q.coins <= 0) fail('too_small', 'That shorts nothing.');

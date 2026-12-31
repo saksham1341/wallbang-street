@@ -75,7 +75,7 @@ Each player stock has a pool of coins `R`. Depth `k` and floor `F` are the same 
 1. Each account starts with 10,000 coins.
 2. During the IPO, users pledge coins to players or teams. Pledges can be added until it closes, but not reduced or moved in the final 12 hours, so nobody can inflate a total and pull out at the end **(call)**. A team pledge splits equally across its five players.
 3. A user can pledge at most 25% of starting cash to one player, counting team pledges **(call)**. Running totals are public.
-4. At close, depth is set once: `k = max(total pledged / (90 * number of stocks), 300)` **(tune)**. This targets an average opening price of 100. The minimum keeps a small launch from being wildly jumpy; with few users, opening prices are lower instead.
+4. At close, depth is set once: `k = max(total pledged / (40 * number of stocks), 1500)` **(tuned)**. This targets an average opening price of 50. The minimum keeps a small launch from being wildly jumpy; with few users, opening prices are lower instead.
 5. Each stock opens at `F + pledges / k`. Every pledger pays that same price and receives `pledge / price` shares. No fee.
 
 Because everyone pays the closing price, a stock cannot fall all the way back to `F`: even if every holder sells, it loses at most about 63% from its opening price.
@@ -91,8 +91,8 @@ Available for players and teams once trading opens. Not available during the IPO
 - **Open:** the system borrows shares from existing holders in aggregate and sells them into the pool at the normal curve. Lenders do not have to do anything and can always sell.
 - **Collateral:** sale proceeds are locked, plus an equal amount of the user's cash.
 - **Cover:** buy the shares back at the normal curve from the locked coins. Whatever remains goes to the user.
-- **Liquidation:** if locked coins fall below 125% of the cost to buy back, the position closes automatically **(tune)**. Users see their liquidation price before confirming.
-- **Limit:** new shorts are blocked when borrowed shares reach 20% of shares held by longs. If holders sell and it passes 25%, the newest shorts are closed until it is back within 25% **(tune)**. This guarantees enough shares always exist to repay lenders.
+- **Liquidation:** if locked coins fall below 130% of the cost to buy back, the position closes automatically **(tuned)**. Users see their liquidation price before confirming.
+- **Limit:** new shorts are blocked when borrowed shares reach 20% of shares held by longs, or a tenth of the market's depth. The second limit guarantees that a chain of forced closes is always covered by collateral. One account can have 10 open shorts per player, and the smallest order is 1 coin per player. If holders sell and it passes 25%, the newest shorts are closed until it is back within 25% **(tune)**. This guarantees enough shares always exist to repay lenders.
 - **Squeezes are intended.** A forced buy-back pushes the price up and can trigger more. Liquidations run one at a time, inside the order that caused them.
 - **Losses beyond collateral** are paid by the fee reserve. If the reserve is empty, the system covers it, logs it publicly, and it counts as the only case where coins are created.
 
@@ -135,7 +135,7 @@ Players who are benched, transferred or retired keep trading, with a label.
 
 - Log in with Discord, requesting identity only. Discord accounts must be at least 90 days old **(tune)**.
 - **Ownership cap:** one account's long exposure to one player, direct plus index, cannot be bought beyond 25% of the account's value, or beyond 10% of that player's shares. A position worth under 1,000 coins is always allowed. The short side has the same 25% limit on locked coins **(tune)**.
-- **New accounts:** for the first 7 days, at most 500 coins of new exposure per player per day. This does not apply to accounts created before the season's IPO closes **(tune)**.
+- **New accounts:** for the first 7 days, at most 200 coins of new exposure per player per day. This does not apply to accounts created before the season's IPO closes **(tune)**.
 - **Holder count and short interest** are shown on each stock, as a warning about thin ones.
 - **Trade log:** every order is stored permanently with account, time, price before and after, and reason. Admins can freeze an account, freeze a stock, and exclude an account from leaderboards. Trades are never rolled back **(call)**.
 
@@ -150,6 +150,7 @@ Sale values and cover costs include the account's own price impact, and combine 
 Final boards use the account's **average value over the last 72 hours** of the period, sampled hourly. Averaging the account, rather than prices, means that buying after a crash gives no instant gain, and a brief pump has little effect.
 
 - **Season board:** ranked by final value.
+- An hour before an account existed counts as its 10,000 starting coins.
 - **Checkpoint boards:** ranked by percentage gain over the account's value at the start of the period. The account must have existed then. The first period starts at 10,000 coins.
 - **Live boards:** current value, updated every few minutes.
 

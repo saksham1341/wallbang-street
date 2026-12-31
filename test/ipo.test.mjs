@@ -8,7 +8,7 @@ import { U, near, code, liveMarket, NOW } from './helpers.mjs';
 
 const T0 = season.ipoStart + 36e5, HOUR = 36e5;
 function ipoMarket(stocks, users, teams = {}) {
-  const m = newMarket({ season: 2027 });
+  const m = newMarket({ season: 2027, params: { minDepth: 300, targetOpen: 100 } });
   transact(m, () => {
     stocks.forEach((id) => addStock(m, { id, name: id }));
     Object.entries(teams).forEach(([id, members]) => addTeam(m, { id, name: id, members }));
@@ -82,4 +82,27 @@ test('a later listing runs its own 24 hours with the season depth', () => {
   assert.equal(m.stocks.get('new').status, 'live'); near(open(m, 'new'), 12); near(leg(m, 'u|new|').n / U, 2000 / 12);
   assert.equal(m.k, 1000);
   checkInvariants(m);
+});
+
+test('a later listing counts toward the daily allowance of a new account', () => {
+  const m = liveMarket({ accounts: ['u'] }); transact(m, () => Object.assign(edit(m, 'accounts', 'u'), { founder: false, createdAt: NOW - HOUR }));
+  listStocks(m, [{ id: 'new', name: 'new' }], NOW + 24 * HOUR);
+  const max = m.params.newAccountDaily, p = (coins) => setPledge(m, { accountId: 'u', target: 'stock', id: 'new', coins: coins * U }, NOW);
+  p(max); assert.throws(() => p(max + 1), code('new_account'));
+});
+test('a team pledge keeps the five it was made for', () => {
+  const five = ['a', 'b', 'c', 'd', 'e'], m = ipoMarket([...five, 'f'], 1, { T: five }); pledge(m, 0, 'T', 1000, T0, 'team');
+  transact(m, () => { edit(m, 'teams', 'T').members = ['a', 'b', 'c', 'd', 'f']; });
+  closeIpo(m); assert.equal(m.stocks.get('e').R, 200 * U); assert.equal(m.stocks.get('f').R, 0); checkInvariants(m);
+});
+test('a team whose players open at different times takes no team pledge', () => {
+  const m = liveMarket(); listStocks(m, [{ id: 'x', name: 'x' }], NOW + HOUR * 24); listStocks(m, [{ id: 'y', name: 'y' }], NOW + HOUR * 30);
+  transact(m, () => addTeam(m, { id: 'N', name: 'N', members: ['x', 'y'] }));
+  assert.throws(() => setPledge(m, { accountId: 'u', target: 'team', id: 'N', coins: 100 * U }, NOW), code('phase'));
+});
+test('opening does not lift a freeze', () => {
+  const m = ipoMarket(['a'], 1); transact(m, () => { edit(m, 'stocks', 'a').frozen = true; }); closeIpo(m); assert.equal(m.stocks.get('a').frozen, true);
+});
+test('unknown pledge targets and crumbs are refused', () => {
+  const m = ipoMarket(['a'], 1); assert.throws(() => pledge(m, 0, 'a', 100, T0, 'stock2'), code('gone')); assert.throws(() => pledge(m, 0, 'a', 0.5), code('too_small'));
 });

@@ -3,18 +3,22 @@ export const params = {
   floor: 10,             // a stock with nothing in it costs this
   startCash: 10_000,
   fee: 0.01,             // of each buy, sell, short and cover; forced closes are free
-  minDepth: 300,
-  targetOpen: 100,       // average opening price the IPO aims for
+  minDepth: 1_500,
+  targetOpen: 50,        // average opening price the IPO aims for
   maxMove: 0.15,         // one order moves a stock at most this much
   slippage: 0.02,        // how much worse than its quote an order may fill
-  maintenance: 1.25,     // a short closes when its locked coins fall below this times the cost to buy back
+  maintenance: 1.30,     // a short closes when its locked coins fall below this times the cost to buy back
   shortLimit: 0.20,      // no new shorts past this share of what holders own
+  shortDepth: 0.10,      // nor past this times the depth: 1.15 (one order) x e^0.10 (every short bought back) < 1.30, so
+                         // collateral always covers a chain of forced closes
+  maxShortLegs: 10,      // open shorts one account may have in one player
+  minOrder: 1,           // coins per player
   recallLimit: 0.25,     // past this, the newest shorts are closed
   capValue: 0.25,        // of an account's value, in one player
   capShares: 0.10,       // of a player's shares, for one account
   alwaysAllowed: 1_000,  // a position this small ignores both caps
   newAccountDays: 7,
-  newAccountDaily: 500,  // coins per player per day for accounts that missed the IPO
+  newAccountDaily: 200,  // coins per player per day for accounts that missed the IPO
   minDiscordAgeDays: 90,
   ipoLockHours: 12,      // pledges can't be lowered this close to the end
   listingHours: 24,

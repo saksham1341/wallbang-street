@@ -17,7 +17,7 @@ test('a 1,000 team buy is five buys of 200', () => {
   assert.equal(legs(m).length, 5); assert.equal(m.accounts.get('u').cash, 9000 * U); checkInvariants(m);
 });
 test('one blocked player stops the whole order and is named', () => {
-  const m = mk(); transact(m, () => { edit(m, 'stocks', 'c').status = 'frozen'; });
+  const m = mk(); transact(m, () => { edit(m, 'stocks', 'c').frozen = true; });
   assert.throws(() => trade(m, T('buy', 1000), NOW), (e) => code('frozen')(e) && e.stockId === 'c');
   assert.equal(legs(m).length, 0); assert.equal(m.accounts.get('u').cash, 10_000 * U); checkInvariants(m);
 });
