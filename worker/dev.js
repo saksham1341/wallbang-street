@@ -3,20 +3,26 @@ import { season as S } from '../src/engine/params.mjs';
 const HOUR = 36e5, DAY = 24 * HOUR;
 const NAMES = ['jett diff', 'eco frag', 'sage main btw', 'one tap andy', 'whiffmaster', 'spike rusher', 'lurk or feed', 'no comms', 'ace dreamer', 'silver forever', 'op crutch', 'util dump'];
 
+// The tester (/auth/dev?id=7) was there for the IPO too, and shorts someone once trading opens.
+const TESTER = { id: '7', name: 'you' }, IPO_PICKS = [['stock', 'f0rsakeN', 1500], ['team', 'Paper Rex', 2000], ['stock', 'aspas', 1200]];
+
 export function fillWithCrowd(service, { phase, teams, crowd, clock, dates }) {
   service.seed(teams);
   if (phase === 'soon') return;
   const at = (t) => clock(t), pick = (a) => a[Math.floor(Math.random() * a.length)], calm = (fn) => { try { fn(); } catch (e) { if (!e.code) throw e; } };
   const players = teams.flatMap((t) => t.players.map((p) => p.id)), fame = players.map(() => Math.random() ** 4 + 0.02), total = fame.reduce((a, b) => a + b);
   const famous = () => { let x = Math.random() * total; return players[Math.max(0, fame.findIndex((f) => (x -= f) <= 0))]; };
+  const loved = players.map((id, i) => [id, fame[i]]).sort((a, b) => b[1] - a[1]).map(([id]) => id); // the crowd's favourites
   const ids = Array.from({ length: crowd }, (_, i) => String(1000 + i));
   at(dates.ipoStart + HOUR);
   ids.forEach((id, i) => service.login({ id, name: `${NAMES[i % NAMES.length]}${i >= NAMES.length ? ` ${Math.ceil(i / NAMES.length)}` : ''}` }));
   for (const id of ids) for (let i = 0; i < 9; i++) { const team = Math.random() < 0.3; calm(() => service.pledge(id, { target: team ? 'team' : 'stock', id: team ? pick(teams).team : famous(), coins: Math.round(200 + Math.random() * 1300) })); }
+  if (crowd) { service.login(TESTER); for (const [target, id, coins] of [...IPO_PICKS, ...loved.slice(1, 4).map((x) => ['stock', x, 1300])]) calm(() => service.pledge(TESTER.id, { target, id, coins })); }
   if (phase === 'ipo') return;
   at(dates.ipoEnd); service.tick();
   if (phase === 'closed') return;
   at(dates.open); service.tick();
+  if (crowd) calm(() => service.order(TESTER.id, { target: 'stock', id: loved[0], side: 'short', coins: 600, clientId: 'tester' }));
   const end = Math.min(Date.now(), S.checkpoints.at(-1).closesAt); let n = 0;
   for (let t = dates.open + HOUR; t <= end; t += HOUR) {
     at(t); service.tick();
