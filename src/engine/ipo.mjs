@@ -5,6 +5,7 @@ import { accountValue } from './value.mjs';
 import { useAllowance } from './trade.mjs';
 import { rebase } from './basket.mjs';
 import { season as S } from './params.mjs';
+import { deliver, membersFor } from './swap.mjs';
 
 const HOUR = 36e5;
 const fail = (code, msg, extra) => { throw new OrderError(code, msg, extra); };
@@ -90,7 +91,10 @@ export function closeListings(m, now) {
   const due = [...m.stocks.values()].filter((s) => s.status === 'ipo' && s.closesAt && s.closesAt <= now).map((s) => s.id);
   if (m.phase !== 'live' || !due.length) return [];
   transact(m, () => {
+    const moved = deliver(m, due, now); // team holders' coins from roster swaps join in at the same price
     openStocks(m, due);
+    membersFor(m, moved);
+    for (const id of due) { const t = m.teams.get(m.stocks.get(id).teamId); if (t?.basePrices && !t.members.includes(id) && t.members.length < 5) rebase(m, t.id, [...t.members, id]); } // fills an empty place
     for (const t of m.teams.values()) if (t.members.length && !t.basePrices && t.members.every((id) => m.stocks.get(id).status !== 'ipo')) rebase(m, t.id, t.members);
   });
   return due;

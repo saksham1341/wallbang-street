@@ -6,7 +6,7 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 
 | Call | Answer |
 |---|---|
-| `GET /api/market` | `{ season, now, phase, dates, checkpoints, accounts, rules, stocks, teams }` |
+| `GET /api/market` | `{ season, now, phase, dates, checkpoints, accounts, rules, stocks, teams, swaps }` |
 | `GET /api/stock?id=` | `{ stock, points: [[at, price]], trades }` |
 | `GET /api/team?id=` | `{ team, points: [[at, level]], trades }` |
 | `GET /api/boards` | `{ season: rows, checkpoint: { id, name, closesAt, rows } or null, closed: [{ id, name, closedAt, rows, season? }] }`; top 100 each |
@@ -19,7 +19,8 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 - `rules`: `{ startCash, fee, maxOnePlayer, maxMove, minOrder, floor }`; fractions are 0 to 1.
 - **stock**: `{ id, name, team, region, status, frozen, price, openPrice, change24h, holders, shorted, pledged, closesAt }`. `status` is `ipo` or `live`. `price` and `change24h` are null during an IPO; `holders` then counts pledgers. `change24h` 0.05 means up 5%. `shorted` is the borrowed share of what holders own. `closesAt` is set only for a later listing with its own IPO.
 - **team**: `{ id, name, region, players: [stock id], level, change24h, holders, pledged }`. `level` starts at 100. A team may have under five players.
-- **trade**: `{ at, who: { id, name, avatar }, stockId, teamId, side, shares, coins, price, reason }`. `reason` is `order`, `liquidated`, `recalled` or `swap`. A team order shows as one trade per player.
+- **swaps**: running roster changes, `[{ team, out: stock id, in: stock id, done }]`, `done` from 0 to 1.
+- **trade**: `{ at, who: { id, name, avatar }, stockId, teamId, side, shares, coins, price, reason }`. `reason` is `order`, `liquidated`, `recalled` or `swap`. For `swap`, `who.id` is null and `who.name` is the team's roster change. A team order shows as one trade per player.
 - **board row**: `{ rank, id, name, avatar, value, gain }`. `gain` is null on season boards.
 - `avatar` is a Discord hash: `https://cdn.discordapp.com/avatars/<id>/<avatar>.png?size=64`, or null.
 

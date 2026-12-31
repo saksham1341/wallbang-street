@@ -24,6 +24,9 @@ export const params = {
   listingHours: 24,
   listingLockHours: 2,
   scoreHours: 72,
+  swapSlices: 8,         // a roster swap is spread over this many random moments of listingHours
+  swapHoldHours: 6,      // how long a roster change must last before it counts
+  swapMaxTeams: 6,       // more teams than this changing at once pauses swaps
 };
 
 const at = (s) => Date.parse(`${s}:00Z`);

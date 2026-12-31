@@ -6,6 +6,7 @@ import { setPledge, closeIpo, openTrading } from '../src/engine/ipo.mjs';
 import { trade } from '../src/engine/trade.mjs';
 import { accountValue } from '../src/engine/value.mjs';
 import { season as S } from '../src/engine/params.mjs';
+import { startSwap, runSlice } from '../src/engine/swap.mjs';
 
 const DAY = 864e5;
 const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -81,12 +82,28 @@ export function pump({ users, seed, alts, kind, params = {}, target = 'weakest' 
   return { open: p0, peak: p1, main: (worth(['main']) - was[0]) / 10_000, score: (scored - was[0]) / 10_000, group: worth(all) - was[1] };
 }
 
+/** Someone sees a swap coming, shorts the leaver and buys the newcomer the moment before, and closes after. Gains as shares of 10,000. */
+export function frontRun({ users, seed, params = {}, backers = 0.3 }) {
+  const go = (attack) => {
+    const r = rng(seed), { m, ids } = launch({ users, r, params, extra: ['runner'] }); start(m);
+    for (let u = 0; u < users * backers; u++) attempt(() => trade(m, { accountId: `u${u}`, target: 'team', id: 't0', side: 'buy', coins: Math.floor(m.accounts.get(`u${u}`).cash * 0.8) }, S.open + 1));
+    const holders = [...new Set([...m.legs.values()].filter((l) => l.teamId === 't0').map((l) => l.accountId))], worth = () => holders.reduce((t, a) => t + accountValue(m, a), 0) / U, [out, inn] = [ids[4], ids[9]], was = worth();
+    const one = (o) => [1000, 700, 400, 200].some((c) => attempt(() => trade(m, { accountId: 'runner', target: 'stock', ...o, coins: c * U }, S.open + 2)));
+    if (attack) { for (let i = 0; i < 3; i++) { one({ id: out, side: 'short' }); one({ id: inn, side: 'buy' }); } }
+    const w = startSwap(m, { teamId: 't0', outId: out, inPlayer: { id: inn, name: inn } }, S.open + 3, r); for (const t of [...m.swaps.get(w).slices]) runSlice(m, w, t);
+    for (const [id, side] of [[out, 'cover'], [inn, 'sell']]) attempt(() => trade(m, { accountId: 'runner', target: 'stock', id, side, fraction: 1 }, S.open + 2 * DAY));
+    checkInvariants(m); return { runner: accountValue(m, 'runner') / U, change: worth() - was, n: holders.length };
+  };
+  const a = go(true), b = go(false); return { runner: a.runner / 10_000 - 1, holders: (a.change - b.change) / a.n / 10_000, count: a.n };
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const users = Number(process.argv[2]), params = JSON.parse(process.argv[3] || '{}'), pc = (x) => `${(100 * x).toFixed(1)}%`;
   for (const seed of [1, 2, 3]) {
     const s = simulate({ users, orders: Math.min(60_000, users * 60), seed, params });
     console.log(`${users} users seed ${seed}: ok=${s.invariantOk} minted=${s.minted} depth=${s.k.toFixed(0)} opens median ${s.opens[0].toFixed(0)} top ${s.opens[1].toFixed(0)} | day move median ${pc(s.medianDailyMove)} top ${pc(s.topDailyMove)} worst ${pc(s.worstDailyMove)} | liquidated ${s.liquidated} recalled ${s.recalled} of ${s.filled} | values ${s.values.map(Math.round)}`);
   }
+  { const f = frontRun({ users, seed: 1, params }); console.log(`${users} users front-running a swap: runner ${pc(f.runner)}, each of ${f.count} team holders ${pc(f.holders)}`); }
   for (const kind of ['fresh', 'founder']) for (const alts of [5, 20]) for (const target of ['weakest', 'middle']) {
     const x = pump({ users, seed: 1, alts, kind, params, target });
     console.log(`${users} users pump ${target} with ${alts} ${kind} alts: ${x.open.toFixed(0)} to ${x.peak.toFixed(0)}, main ${pc(x.main)}, group ${x.group.toFixed(0)}`);

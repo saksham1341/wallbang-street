@@ -1,0 +1,79 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { Service } from '../src/service.mjs';
+import { nodeSql, restore } from '../src/store.mjs';
+import { validateLaunch } from '../src/rosters.mjs';
+import { season as S } from '../src/engine/params.mjs';
+import { checkInvariants } from '../src/engine/state.mjs';
+
+const HOUR = 36e5, real = JSON.parse(fs.readFileSync(new URL('./fixtures/rosters-2026-12-31.json', import.meta.url))).teams;
+const copy = () => structuredClone(real), team = (l, t) => l.find((x) => x.team === t);
+function boot() { const clock = { t: S.ipoStart - HOUR }, alerts = [], sql = nodeSql(new DatabaseSync(':memory:')), s = new Service({ sql, now: () => clock.t, alert: (x) => alerts.push(x) }); return { clock, alerts, sql, s }; }
+function live() {
+  const b = boot(); b.s.setRosters(copy()); b.clock.t = S.ipoStart + HOUR;
+  for (let i = 0; i < 20; i++) { b.s.login({ id: `${i}`, name: `u${i}` }); b.s.pledge(`${i}`, { target: 'team', id: 'T1', coins: 3000 }); }
+  b.clock.t = S.ipoEnd; b.s.tick(); b.clock.t = S.open; b.s.tick(); return b;
+}
+test('the real list is accepted; its gaps are only reported', () => {
+  const r = validateLaunch(real); assert.deepEqual(r.problems, []); assert.ok(r.gaps.some((g) => g.includes('Gentle Mates')));
+});
+test('duplicates, odd ids and a half-empty list are problems', () => {
+  const d = copy(); d[0].players[0] = d[1].players[0]; assert.ok(validateLaunch(d).problems[0].includes('twice'));
+  const o = copy(); o[0].players[0].id = 'a|b'; assert.equal(validateLaunch(o).problems.length, 1);
+  assert.equal(validateLaunch(real.slice(0, 20)).problems.length, 1);
+  const b = boot(); b.s.setRosters(d); assert.equal(b.s.m.stocks.size, 0); assert.equal(b.alerts.length, 1);
+});
+test('before the IPO ends the list simply follows the source, pledges kept', () => {
+  const b = boot(); b.s.setRosters(copy()); b.clock.t = S.ipoStart + HOUR; b.s.login({ id: '1', name: 'x' }); b.s.pledge('1', { target: 'stock', id: 'TenZ', coins: 100 });
+  const l = copy(); team(l, 'T1').players[4] = { id: 'Newbie', name: 'Newbie' }; team(l, 'Gentle Mates').players.push({ id: 'Fifth', name: 'Fifth' }); l.push({ team: 'MIBR', region: 'Americas', players: [{ id: 'mm', name: 'mm' }] });
+  b.s.setRosters(l); const m = b.s.market(), t = (id) => m.teams.find((x) => x.id === id);
+  assert.ok(t('T1').players.includes('Newbie') && !t('T1').players.includes('TenZ')); assert.equal(t('Gentle Mates').players.length, 5); assert.ok(t('MIBR'));
+  assert.equal(m.stocks.find((x) => x.id === 'TenZ').team, null); assert.equal(b.s.me('1').pledges[0].coins, 100);
+});
+test('a rename keeps the stock; the same nickname with another id is another stock', () => {
+  const b = live(), l = copy(), p = team(l, 'T1').players.find((x) => x.id === 'TenZ'); p.name = 'Tenz2'; b.s.setRosters(l);
+  assert.equal(b.s.market().stocks.find((x) => x.id === 'TenZ').name, 'Tenz2'); assert.ok(b.s.me('0').positions[0].players.some((x) => x.name === 'Tenz2'));
+  assert.equal(new Set(b.s.market().stocks.map((x) => x.id)).size, b.s.market().stocks.length);
+});
+test('empty or broken answers change nothing', () => {
+  const b = live(), n = b.s.m.stocks.size; for (const bad of [null, [], {}, [{ team: 'T1' }], [{ team: 'T1', players: [] }]]) b.s.setRosters(bad); b.clock.t += 7 * HOUR; b.s.setRosters(undefined); b.s.tick(); assert.equal(b.s.m.stocks.size, n); assert.equal(b.s.m.swaps.size, 0);
+});
+test('a live change waits 6 hours, then runs by itself to the end', () => {
+  const b = live(), l = copy(); team(l, 'T1').players[4] = { id: 'Newbie', name: 'Newbie' };
+  b.s.setRosters(l); b.clock.t += 5 * HOUR; b.s.setRosters(l); assert.equal(b.s.m.swaps.size, 0);
+  b.clock.t += HOUR; b.s.setRosters(l); assert.equal(b.s.m.swaps.size, 1); assert.equal(b.s.market().swaps[0].in, 'Newbie');
+  for (let i = 0; i < 25; i++) { b.clock.t += HOUR; b.s.setRosters(l); b.s.tick(); checkInvariants(b.s.m); }
+  assert.equal(b.s.m.swaps.size, 0); assert.ok(b.s.market().teams.find((t) => t.id === 'T1').players.includes('Newbie')); assert.ok(b.s.me('0').positions[0].players.some((p) => p.id === 'Newbie'));
+});
+test('going back to the old roster stops a running swap', () => {
+  const b = live(), l = copy(); team(l, 'T1').players[4] = { id: 'Newbie', name: 'Newbie' };
+  b.s.setRosters(l); b.clock.t += 6 * HOUR; b.s.setRosters(l); b.clock.t += 10 * HOUR; b.s.tick(); b.s.setRosters(copy());
+  assert.ok([...b.s.m.swaps.values()].every((w) => w.status === 'cancelled')); b.clock.t += 24 * HOUR; b.s.tick(); assert.equal(b.s.m.swaps.size, 0); checkInvariants(b.s.m);
+  assert.ok(b.s.market().teams.find((t) => t.id === 'T1').players.includes('TenZ'));
+});
+test('more than 6 teams changing at once pauses swaps and says so, until resumed', () => {
+  const b = live(), l = copy(); l.filter((t) => t.players.length === 5).slice(0, 7).forEach((t, i) => { t.players[0] = { id: `n${i}`, name: `n${i}` }; });
+  b.s.setRosters(l); b.clock.t += 6 * HOUR; b.s.setRosters(l); assert.equal(b.s.m.swaps.size, 0); assert.equal(b.alerts.filter((a) => /paused/i.test(a)).length, 1);
+  b.s.admin('resume-swaps', {}); b.s.setRosters(l); assert.equal(b.s.m.swaps.size, 7);
+});
+test('a newly qualified team lists together', () => {
+  const b = live(), l = [...copy(), { team: 'Fresh', region: 'EMEA', players: [1, 2, 3, 4, 5].map((i) => ({ id: `q${i}`, name: `q${i}` })) }];
+  b.s.setRosters(l); b.clock.t += 6 * HOUR; b.s.setRosters(l); b.s.pledge('0', { target: 'team', id: 'Fresh', coins: 500 });
+  b.clock.t += 24 * HOUR; b.s.tick(); const t = b.s.market().teams.find((x) => x.id === 'Fresh'); assert.equal(t.level, 100); assert.ok(b.s.me('0').positions.some((p) => p.id === 'Fresh')); checkInvariants(b.s.m);
+});
+test('admin tools', () => {
+  const b = live(), s = b.s; s.admin('freeze-account', { id: '0', on: true }); assert.throws(() => s.order('0', { target: 'stock', id: 'TenZ', side: 'buy', coins: 5, clientId: 'q' }), (e) => e.code === 'frozen');
+  s.admin('freeze-stock', { id: 'TenZ', on: true }); assert.throws(() => s.order('1', { target: 'stock', id: 'TenZ', side: 'buy', coins: 5, clientId: 'q' }), (e) => e.code === 'frozen');
+  s.admin('exclude', { id: '2', on: true }); assert.ok(!s.boards().season.some((r) => r.id === '2'));
+  s.admin('relabel', { id: 'TenZ', label: 'Player 12' }); const x = s.market().stocks.find((y) => y.name === 'Player 12'); assert.ok(x); assert.ok(!JSON.stringify([s.market(), s.me('1'), s.team('T1')]).includes('TenZ'));
+  s.admin('move-checkpoint', { id: 'kickoff', closesAt: S.open + 5 * HOUR }); b.clock.t = S.open + 5 * HOUR; s.tick(); assert.equal(s.boards().closed[0].id, 'kickoff');
+  assert.throws(() => s.admin('nope', {}), (e) => e.code === 'bad_request'); assert.throws(() => s.admin('freeze-account', { id: 'zz', on: true }), (e) => e.code === 'bad_request');
+  S.checkpoints[0].closesAt = Date.parse('2027-02-10T00:00Z');
+});
+test('a backup restored elsewhere is the same market; a used one refuses it', () => {
+  const b = live(); b.s.order('0', { target: 'team', id: 'T1', side: 'sell', fraction: 0.5, clientId: 'q' }); const dump = JSON.parse(JSON.stringify(b.s.backup())), sql = nodeSql(new DatabaseSync(':memory:'));
+  restore(sql, dump); const c = new Service({ sql, now: () => b.clock.t }); checkInvariants(c.m); assert.deepEqual(c.me('0'), b.s.me('0')); assert.deepEqual([...c.m.legs].sort(), [...b.s.m.legs].sort());
+  assert.throws(() => restore(sql, dump), /not empty/);
+});

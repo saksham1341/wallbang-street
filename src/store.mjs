@@ -46,6 +46,12 @@ export class Store {
     for (const r of this.sql.exec('SELECT at, json FROM samples WHERE at > ? AND at <= ? ORDER BY at, part', from, to)) { if (!by.has(r.at)) by.set(r.at, new Map()); for (const [k, v] of JSON.parse(r.json)) by.get(r.at).set(k, v); }
     return [...by.values()];
   }
+  renameStock(was, now) {
+    this.sql.transaction(() => {
+      this.sql.exec('UPDATE trades SET stock = ? WHERE stock = ?', now, was);
+      for (const r of this.sql.exec('SELECT at, json FROM hours')) { const v = JSON.parse(r.json); if (was in v.prices) { v.prices[now] = v.prices[was]; delete v.prices[was]; this.addHour(r.at, v); } }
+    });
+  }
   dropSamples(before) { this.sql.exec('DELETE FROM samples WHERE at < ?', before); }
 }
 
@@ -64,4 +70,14 @@ export function nodeSql(db) {
     transaction(fn) { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } },
   };
   return sql;
+}
+
+const DUMP = { recs: ['tbl', 'id', 'json'], meta: ['k', 'json'], trades: ['id', 'at', 'account', 'stock', 'team', 'side', 'n', 'coins', 'fee', 'before', 'after', 'reason'], hours: ['at', 'json'], samples: ['at', 'part', 'json'] };
+/** Everything stored, as plain rows. */
+export const dump = (sql) => Object.fromEntries(Object.entries(DUMP).map(([t, cols]) => [t, sql.exec(`SELECT ${cols.join(', ')} FROM ${t}`).map((r) => cols.map((c) => r[c]))]));
+/** Put a dump into an empty store. */
+export function restore(sql, data) {
+  for (const q of SCHEMA) sql.exec(q);
+  if (sql.exec('SELECT id FROM recs LIMIT 1').length) throw new Error('This store is not empty.');
+  sql.transaction(() => { for (const [t, cols] of Object.entries(DUMP)) for (const row of data[t]) sql.exec(`INSERT OR REPLACE INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...row); });
 }

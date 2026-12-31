@@ -55,6 +55,7 @@ export function tradeStock(m, o, now) {
   if (!s) fail('gone', 'No such player.');
   if (s.status === 'ipo') fail('phase', 'This player is still in their IPO.');
   if (s.frozen) fail('frozen', 'Trading in this player is paused.');
+  if (o.system) return { ...{ short: openShort }[o.side](m, o, now), forced: settle(m, o.stockId) };
   const r = { buy: openLong, sell: closeLong, short: openShort, cover: closeShort }[o.side]?.(m, o, now) ?? fail('too_small', 'Unknown order.');
   if (o.expect && r.out < o.expect[0] * (1 - m.params.slippage)) fail('slippage', 'The price moved. Check the new one and try again.');
   r.forced = settle(m, o.stockId, now);
@@ -67,7 +68,7 @@ const fillOf = (m, o, before, side, n, coins, fee, reason = 'order') => ({ accou
 
 function checkCoins(m, o) {
   if (!(Number.isSafeInteger(o.coins) && o.coins > 0)) fail('too_small', 'Enter an amount.');
-  if (o.coins < m.params.minOrder * U) fail('too_small', `The smallest order is ${m.params.minOrder} coin per player.`);
+  if (o.coins < m.params.minOrder * U && !o.system) fail('too_small', `The smallest order is ${m.params.minOrder} coin per player.`);
   if (o.coins > m.accounts.get(o.accountId).cash) fail('cash', 'Not enough coins.', { max: m.accounts.get(o.accountId).cash });
   if (mine(m, o, o.side === 'buy' ? 'short' : 'long').length) fail('opposite_side', o.side === 'buy' ? 'You are shorting this. Cover first.' : 'You hold this. Sell first.');
 }
@@ -137,14 +138,14 @@ function openShort(m, o, now) {
   if (n <= 0) fail('too_small', 'That shorts nothing.');
   if (mine(m, o, 'short').length >= P.maxShortLegs) fail('short_limit', `You already have ${P.maxShortLegs} open shorts here. Cover some first.`);
   if (s0.shorts + n > Math.min(P.shortLimit * s0.longs, P.shortDepth * m.k * U)) fail('short_limit', 'Too many people are already shorting this player.');
-  useAllowance(m, o, now);
-  const q = sellQuote(s0.R, m.k, F, n), fee = Math.ceil(q.coins * P.fee);
+  if (!o.system) useAllowance(m, o, now);
+  const q = sellQuote(s0.R, m.k, F, n), fee = o.system ? 0 : Math.ceil(q.coins * P.fee);
   if (q.coins <= 0) fail('too_small', 'That shorts nothing.');
   const a = edit(m, 'accounts', o.accountId), s = edit(m, 'stocks', o.stockId);
   a.cash -= q.coins + fee; m.reserve += fee; s.R = q.R; s.shorts += n;
   const id = `s${++m.seq}`;
   put(m, 'legs', { id, accountId: o.accountId, stockId: o.stockId, teamId: o.teamId, side: 'short', n, locked: 2 * q.coins, cost: q.coins + fee, seq: m.seq });
-  checkCaps(m, o, 'short');
+  if (!o.system) checkCaps(m, o, 'short');
   return { fill: fillOf(m, o, before, 'short', n, q.coins, fee), out: q.coins };
 }
 

@@ -35,8 +35,12 @@ export default {
       let body; try { body = await req.json(); } catch { return json({ error: 'bad_request', message: 'Not JSON.' }, 400); }
       return answer(url.pathname.slice(5), who.id, body);
     }
+    // the owner's tools (docs/admin.md); anyone else gets the same answer as for a wrong address
+    if (url.pathname.startsWith('/api/admin/') && who && String(env.ADMIN_IDS || '').split(',').map((s) => s.trim()).includes(who.id)) {
+      if (req.method === 'GET' && url.pathname === '/api/admin/backup') return answer('backup');
+      if (req.method === 'POST' && sameOrigin(req)) { let body; try { body = await req.json(); } catch { return json({ error: 'bad_request', message: 'Not JSON.' }, 400); } return answer('admin', url.pathname.slice(11), body || {}); }
+    }
     return json({ error: 'not_found', message: 'Not found.' }, 404);
   },
-  // the market sets its own alarms; this only restarts them if one was ever lost
-  async scheduled(_, env) { await env.MARKET.get(env.MARKET.idFromName('main')).wake(); },
+  async scheduled(_, env) { await env.MARKET.get(env.MARKET.idFromName('main')).poll(); },
 };
