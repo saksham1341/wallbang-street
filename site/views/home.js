@@ -1,7 +1,7 @@
 // Home: the IPO board while pledging, a countdown before and after it, the market once trading opens, the podium at the end.
 import { h, fill, link, api, coins, cash, price, change, search, day, dayTime, percent, isThin } from '../lib.js';
 import { state, now, nameOf, playersOf } from '../store.js';
-import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState } from '../ui.js';
+import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState, pot } from '../ui.js';
 import { get } from '../api.js';
 import { openTicket } from '../ticket.js';
 
@@ -12,9 +12,9 @@ const PAGE = 24;
 const f = { kind: 'players', tier: '', region: '', q: '', sort: 'backed', shown: PAGE, mine: false }; // kept while you look at a player and come back
 
 export default function home(root) {
-  const top = h('div'), spots = h('div'), tools = h('div.tools'), list = h('div'), phase = state.market.phase;
+  const top = h('div'), money = h('div'), spots = h('div'), tools = h('div.tools'), list = h('div'), phase = state.market.phase;
   const board = phase === 'ipo' || phase === 'soon';
-  root.append(top, spots, h('section', h('h2.section', { id: 'all' }, phase === 'soon' ? 'Scout the rosters' : phase === 'ipo' ? 'Pick your players' : phase === 'ended' ? 'Final prices' : phase === 'closed' ? 'Opening prices' : 'The whole server'), tools, list));
+  root.append(top, money, spots, h('section', h('h2.section', { id: 'all' }, phase === 'soon' ? 'Scout the rosters' : phase === 'ipo' ? 'Pick your players' : phase === 'ended' ? 'Final prices' : phase === 'closed' ? 'Opening prices' : 'The whole server'), tools, list));
 
   const input = h('input', { type: 'search', placeholder: 'Find a player or team', 'aria-label': 'Find a player or team', value: f.q, oninput: (e) => { f.q = e.target.value; f.shown = PAGE; paintList(); } });
   const sort = h('select', { 'aria-label': 'Sort by', onchange: (e) => { f.sort = e.target.value; f.shown = PAGE; paintList(); } }, Object.entries(SORTS).filter(([v]) => phase === 'live' || !['up', 'down', 'hated'].includes(v)).map(([v, t]) => h('option', { value: v, selected: v === f.sort }, t)));
@@ -29,9 +29,10 @@ export default function home(root) {
     if (typing) input.focus();
   }
   function paintList() { repaint(list, board ? ipoBoard(phase, paintList) : marketList(paintList)); }
-  function paintTop() { fill(top, { soon, ipo: ipoTop, closed, live: liveTop, ended }[phase]()); if (phase === 'live') repaint(spots, spotlights()); }
+  function paintMoney() { if (phase !== 'soon') fill(money, pot()); }
+  function paintTop() { paintMoney(); fill(top, { soon, ipo: ipoTop, closed, live: liveTop, ended }[phase]()); if (phase === 'live') repaint(spots, spotlights()); }
   paintTop(); paintTools(); paintList();
-  return { update(what) { if (what === 'market' || what === 'me') { paintTop(); if (what === 'me') paintTools(); paintList(); } } };
+  return { update(what) { if (what === 'market' || what === 'me') { paintTop(); if (what === 'me') paintTools(); paintList(); } else if (what === 'prices') paintMoney(); } };
 }
 
 /* ---------- the top of the page, one per phase ---------- */

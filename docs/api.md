@@ -6,7 +6,7 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 
 | Call | Answer |
 |---|---|
-| `GET /api/market` | `{ season, now, phase, dates, checkpoints, accounts, rules, stocks, teams, swaps }` |
+| `GET /api/market` | `{ season, now, phase, dates, checkpoints, accounts, money, rules, stocks, teams, swaps }` |
 | `GET /api/stock?id=` | `{ stock, points: [[at, price]], trades }` |
 | `GET /api/team?id=` | `{ team, points: [[at, level]], trades }` |
 | `GET /api/boards` | `{ season: rows, checkpoint: { id, name, closesAt, rows } or null, closed: [{ id, name, closedAt, rows, results, season? }] }`; top 100 each. `results`: `{ fans, trades, climb: { id, change }, drop: { id, change }, held: { id, holders }, shorted: { id, shorted } }`, any of the last four may be null |
@@ -53,7 +53,7 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 
 ## Live prices
 
-WebSocket `/api/live`: `{ type: 'prices', at, prices: { stockId: price }, teams: { teamId: level } }`, only what changed, at most once a second. Send `ping`, get `pong`. After reconnecting, load `/api/market` again.
+WebSocket `/api/live`: `{ type: 'prices', at, money, prices: { stockId: price }, teams: { teamId: level } }`, only what changed, at most once a second. Send `ping`, get `pong`. After reconnecting, load `/api/market` again.
 
 ## Logging in
 

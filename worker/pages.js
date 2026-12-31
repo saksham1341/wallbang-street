@@ -38,7 +38,7 @@ export function describe(route, { market: m, boards: b, profile: p, recap: r }) 
   if (route.page === 'player' && stocks.has(route.id)) {
     const s = stocks.get(route.id), t = teams.get(s.team), who = t ? `${s.name} plays Valorant for ${t.name}${t.region ? ` (${t.region})` : ''}.` : `${s.name} is a Valorant pro without a team right now.`;
     const at = m.phase === 'soon' ? PHASE.soon(m) : s.price == null ? `Fans have invested ${coins(s.pledged)} coins in the IPO so far.` : m.phase === 'live' ? `Price now: ${price(s.price)} coins${today(s)}.` : `${m.phase === 'ended' ? 'Final' : 'Opening'} price: ${price(s.price)} coins.`;
-    const more = m.phase !== 'live' || s.price == null ? '' : `<p>${count(s.holders, 'fan holds', 'fans hold')} shares${s.shorted > 0.0005 ? `, and ${percent(s.shorted)} of shares are shorted` : ''}.${s.openPrice ? ` The season opened at ${price(s.openPrice)}.` : ''}${isThin(s) ? ' Thinly held: easy to pump.' : ''}</p>`;
+    const more = m.phase !== 'live' || s.price == null ? '' : `<p>${count(s.holders, 'fan holds', 'fans hold')} shares${s.shorted > 0.0005 ? `, and ${percent(s.shorted)} of shares are shorted` : ''}.${s.openPrice ? ` The season opened at ${price(s.openPrice)}.` : ''}${isThin(s) ? ' Thinly held.' : ''}</p>`;
     return { title: `${s.name} stock · ${NAME}`, description: `${who} ${at} Buy or short ${s.name} with free coins. ${HONEST}`, image: `/og${link('player', s.id)}.png`, crumbs: [...(t ? [[t.name, link('team', t.id)]] : []), [s.name, link('player', s.id)]],
       body: `<h1>${esc(s.name)}</h1><p>${esc(who)}</p><p>${esc(at)}</p>${more}${t ? `<p>Team: ${a(link('team', t.id), t.name)}</p>` : ''}<p>${HONEST} ${HOW}</p>` };
   }

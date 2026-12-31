@@ -36,7 +36,7 @@ export function block(spec, teamName, ...kids) {
   return h(`${spec}.block`, { class: `pat${look.pattern}`, vars: { '--team': look.colour, '--on': look.on, '--trim': look.second || 'transparent' } }, h('span.mono', { 'aria-hidden': 'true' }, look.mono), kids);
 }
 export const badge = (teamName) => { const l = teamLook(teamName); return h('span.badge', { vars: { '--team': l.colour, '--on': l.on }, 'aria-hidden': 'true' }, l.mono); };
-export const thin = (x) => (isThin(x) ? h('span.thin', { title: 'With few holders, one big order moves the price a lot.' }, 'Thinly held: easy to pump') : null);
+export const thin = (x) => (isThin(x) ? h('span.thin', 'Thinly held') : null);
 export const backers = (x) => h('span.quiet', count(x.holders, 'holder'));
 
 const long = (name) => (name.length > 12 ? 'xlong' : name.length > 9 ? 'long' : '');
@@ -111,6 +111,14 @@ export const emptyState = (title, text, ...actions) => h('div.empty', h('h2', ti
 export const loadingState = (n = 8) => h('div.grid.loading', { 'aria-label': 'Loading', role: 'status' }, Array.from({ length: n }, () => h('div.skeleton')));
 
 /** Replace a list's content without dropping keyboard focus. */
+/** All the money in the market. Counts up when it first shows and whenever it changes. */
+let shown = 0, rolling = 0;
+export function pot() {
+  const to = state.market.money ?? 0, out = h('b', { 'aria-hidden': 'true' }), el = h('p.pot', coin(), out, h('span.sr', coins(to)), h('span', 'coins in the market'));
+  const from = shown, start = performance.now(), run = ++rolling, still = from === to || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const step = (t) => { const k = still ? 1 : Math.min(1, Math.max(0, (t - start) / 900)); shown = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); fill(out, coins(shown)); if (k < 1 && run === rolling) requestAnimationFrame(step); else if (k < 1) fill(out, coins(to)); };
+  step(start); return el;
+}
 export function repaint(el, ...kids) {
   const k = el.contains(document.activeElement) ? document.activeElement.dataset.k : null;
   fill(el, ...kids);

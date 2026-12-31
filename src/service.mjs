@@ -295,6 +295,8 @@ export class Service {
   backup(after) { return dump(this.sql, after); }
 
   // ---- reading
+  /** All coins in the market: invested during an IPO, then what the players' pools hold. */
+  #money() { let t = 0; for (const s of this.m.stocks.values()) t += s.R; for (const p of this.m.pledges.values()) t += p.coins; return coins(t); }
   #price(s) { return price(s.R, this.m.k || this.m.params.minDepth, this.m.params.floor); }
   #who(id, m = this.m) { if (id.startsWith('team:')) return { id: null, name: `${id.slice(5)} roster change`, avatar: null }; const a = m.accounts.get(id); return { id, name: a?.name ?? 'someone', avatar: a?.avatar ?? null }; }
   #rows(b, m = this.m) { return b.slice(0, TOP).map((r) => ({ rank: r.rank, ...this.#who(r.accountId, m), score: score(r.gain === null ? r.value : 1 + r.gain, r.gain === null ? m.params.startCash * U : 1) })); }
@@ -318,7 +320,7 @@ export class Service {
       });
       const P = m.params;
       return { season: S.id, now: this.now(), phase: this.phase, dates: { ipoStart: S.ipoStart, pledgesLock: S.ipoEnd - P.ipoLockHours * HOUR, ipoEnd: S.ipoEnd, open: S.open, end: this.#checkpoints().at(-1).closesAt },
-        checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: m.accounts.size,
+        checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: m.accounts.size, money: this.#money(),
         rules: { startCash: P.startCash, fee: P.fee, maxOnePlayer: P.capValue, maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
         swaps: [...m.swaps.values()].filter((w) => w.status === 'running').map((w) => ({ team: w.teamId, out: w.outId, in: w.inId, done: w.done / w.slices.length })) };
     });
@@ -429,6 +431,6 @@ export class Service {
     const m = this.m, live = [...this.dirty].map((id) => m.stocks.get(id)).filter((s) => s?.status === 'live'); this.dirty.clear();
     if (!live.length || m.phase === 'ipo') return;
     const changed = new Set(live.map((s) => s.id));
-    this.send({ type: 'prices', at: this.now(), prices: Object.fromEntries(live.map((s) => [s.id, this.#price(s)])), teams: Object.fromEntries([...m.teams.values()].filter((t) => t.members.some((x) => changed.has(x))).map((t) => [t.id, indexLevel(m, t.id)])) });
+    this.send({ type: 'prices', at: this.now(), money: this.#money(), prices: Object.fromEntries(live.map((s) => [s.id, this.#price(s)])), teams: Object.fromEntries([...m.teams.values()].filter((t) => t.members.some((x) => changed.has(x))).map((t) => [t.id, indexLevel(m, t.id)])) });
   }
 }

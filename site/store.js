@@ -40,7 +40,8 @@ export async function loadMe() {
 export function setMe(part) { if (state.me) { Object.assign(state.me, part); tell('me'); } }
 
 const live = new Live({
-  onPrices({ prices, teams }) {
+  onPrices({ prices, teams, money }) {
+    if (money != null) state.market.money = money;
     const changed = { stock: new Map(), team: new Map() };
     for (const [map, news, key, out] of [[state.stocks, prices, 'price', changed.stock], [state.teams, teams, 'level', changed.team]]) {
       for (const [id, v] of Object.entries(news || {})) { const x = map.get(id); if (!x || x.status === 'ipo') continue; out.set(id, Math.sign(v - x[key])); x[key] = v; if (x.was) x.change24h = v / x.was - 1; }

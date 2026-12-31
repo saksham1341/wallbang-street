@@ -89,3 +89,10 @@ test('a refused investment leaves the list of investments as it was', () => {
   const was = s.me('0').pledges; for (const o of [{ id: 'a0', coins: 9000 }, { id: 'b2', coins: 9000 }]) assert.throws(() => s.pledge('0', { target: 'stock', ...o })); assert.deepEqual(s.me('0').pledges, was);
   s.pledge('0', { target: 'stock', id: 'a1', coins: 0 }); assert.deepEqual(s.me('0').pledges.map((p) => p.id), ['a0', 'b0']); assert.deepEqual(b.make().me('0').pledges, s.me('0').pledges);
 });
+test('the money in the market: what is invested during the IPO, what the players hold after it, live with the prices', () => {
+  const b = boot(), s = b.make(); s.seed(TEAMS); assert.equal(s.market().money, 0);
+  s.login({ id: '1', name: 'one' }); s.pledge('1', { target: 'stock', id: 'a0', coins: 1500 }); s.pledge('1', { target: 'team', id: 'B', coins: 1000 }); assert.equal(s.market().money, 2500);
+  const o = opened(), was = o.s.market().money; assert.ok(was > 100_000, `${was}`);
+  o.s.order('0', buy()); const now = o.s.market().money; assert.ok(now > was + 90 && now <= was + 100, `${now - was}`);
+  o.s.flush(); assert.equal(o.sent.findLast((m) => m.type === 'prices').money, now);
+});
