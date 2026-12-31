@@ -21,7 +21,7 @@ node scripts/dev-setup.mjs live 60      # or soon, ipo, closed, ended
 
 1. Create an application at discord.com/developers and add the redirect `https://<site>/auth/callback`.
 2. Set the secrets with `npx wrangler secret put`: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `SESSION_KEY`, and optionally `ALERT_WEBHOOK`. Never set `DEV_LOGIN` there.
-3. In `wrangler.jsonc`, set `ADMIN_IDS` to your Discord user id and check `ROSTERS_URL`. The calendar with `/api/rosters/` must be online first.
+3. Set the secret `ADMIN_IDS` to your Discord user id, and check `ROSTERS_URL` and `SITE_ORIGIN` in `wrangler.jsonc`. The calendar with `/api/rosters/` must be online first.
 4. `npx wrangler deploy`.
 5. In the Cloudflare dashboard, under Security, add a rate limiting rule for the site's `/api/` paths (the free plan has one): 100 requests in 10 seconds from one address, then block. Requests it blocks don't count towards the 100,000 a day.
 

@@ -13,7 +13,7 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS recaps (account TEXT, checkpoint TEXT, json TEXT NOT NULL, PRIMARY KEY (account, checkpoint)) WITHOUT ROWID',
 ];
 const one = (rows) => (rows[0] ? JSON.parse(rows[0].json) : undefined);
-const CHUNK = 500, DAY = 864e5;
+const CHUNK = 500, HOUR = 36e5, DAY = 24 * HOUR;
 const ROWS = TABLES.filter((t) => t !== 'legs' && t !== 'pledges'); // those two are kept together, one row per account ('held')
 const KEPT = ['voids', 'aliases']; // not worked out from the events
 const row = (r) => ({ seq: r.seq, at: r.at, type: r.type, by: r.by, data: JSON.parse(r.data), out: r.out ? JSON.parse(r.out) : null });
@@ -89,16 +89,16 @@ export class Store {
       const page = this.sql.exec('SELECT seq, type, data, out FROM events WHERE seq > ? ORDER BY seq LIMIT 1000', after);
       if (!page.length) return;
       after = page.at(-1).seq;
-      for (const r of page) if (!/^(joined|profile-|account-|checkpoint-|rule-|season-)/.test(r.type)) { const d = fix(r.data), o = fix(r.out); if (d !== r.data || o !== r.out) this.sql.exec('UPDATE events SET data = ?, out = ? WHERE seq = ?', d, o, r.seq); }
+      for (const r of page) if (!/^(joined|profile-|account-|checkpoint-|rule-|season-|team-changed)/.test(r.type)) { const d = fix(r.data), o = fix(r.out); if (d !== r.data || o !== r.out) this.sql.exec('UPDATE events SET data = ?, out = ? WHERE seq = ?', d, o, r.seq); }
     }
   }
   get(k) { return one(this.sql.exec('SELECT json FROM meta WHERE k = ?', k)); }
   set(k, v) { this.sql.exec('INSERT OR REPLACE INTO meta (k, json) VALUES (?, ?)', k, JSON.stringify(v)); }
   addHour(at, v) { this.sql.exec('INSERT OR REPLACE INTO hours (at, json) VALUES (?, ?)', at, JSON.stringify(v)); }
   hour(at) { return one(this.sql.exec('SELECT json FROM hours WHERE at <= ? ORDER BY at DESC LIMIT 1', at)); }
-  /** Everyone's prices: every hour since `from`, one a day between `start` and then. Asks for exactly those rows: each one read counts. */
-  hours(start, from) {
-    const days = []; for (let t = Math.ceil(start / DAY) * DAY; t < from; t += DAY) days.push(t);
+  /** Everyone's prices: one a day from `start`, every fourth hour from `fine`, every hour from `from`. Asks for exactly those rows: each one read counts, and takes memory. */
+  hours(start, fine, from) {
+    const days = []; for (let t = Math.ceil(start / DAY) * DAY; t < from; t += t < fine ? DAY : 4 * HOUR) days.push(t);
     return [...(days.length ? this.sql.exec(`SELECT at, json FROM hours WHERE at IN (${days.join()}) ORDER BY at`) : []), ...this.sql.exec('SELECT at, json FROM hours WHERE at >= ? ORDER BY at', from)].map((r) => ({ at: r.at, ...JSON.parse(r.json) }));
   }
   addSample(at, values) { const all = [...values]; for (let i = 0; i * CHUNK < all.length; i++) this.sql.exec('INSERT OR REPLACE INTO samples (at, part, json) VALUES (?, ?, ?)', at, i, JSON.stringify(all.slice(i * CHUNK, (i + 1) * CHUNK))); }

@@ -1,5 +1,5 @@
 // The market on Cloudflare: static site + one Durable Object that runs the market.
-// Secrets: DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, SESSION_KEY, ALERT_WEBHOOK (optional).
+// Secrets: DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, SESSION_KEY, ADMIN_IDS, ALERT_WEBHOOK (optional).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wallbang-street",
@@ -11,6 +11,6 @@
   "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }],
   "triggers": { "crons": ["*/15 * * * *"] },
   // SITE_ORIGIN: the public address, like "https://example.com", for canonical links and previews; empty: the one asked for
-  "vars": { "ROSTERS_URL": "https://vct.sxm.li/api/rosters/2027.json", "ADMIN_IDS": "", "SITE_ORIGIN": "" },
+  "vars": { "ROSTERS_URL": "https://vct.sxm.li/api/rosters/2027.json", "SITE_ORIGIN": "https://wallbang.sxm.li" },
   "observability": { "enabled": true }
 }

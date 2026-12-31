@@ -27,9 +27,9 @@ test('a position closed or an investment taken back is gone after a restart too'
 });
 test('a chart reads each hour once, not again for every player or trade', () => {
   const b = boot(30).open(); for (let h = 1; h <= 24 * 20; h++) { b.clock.t = S.open + h * HOUR; b.s.tick(); }
-  const first = b.read(() => b.s.stock('a0')); assert.ok(first < 24 * 14 + 30, `${first} rows`);
+  const first = b.read(() => b.s.stock('a0')); assert.ok(first < 24 * 3 + 6 * 11 + 10, `${first} rows`);
   const more = b.read(() => { for (const p of ['a0', 'b0', 'c0', 'd1', 'd2']) { buy(b.s, '1', 'a0', 5); b.s.stock(p); } b.s.team('D'); }); assert.ok(more < 20, `${more} rows`);
-  const { points } = b.s.stock('a0'), days = points.filter(([t]) => t < b.clock.t - 14 * 24 * HOUR); assert.equal(days.length, 6, 'one a day before the last two weeks'); assert.ok(points.length > 24 * 14);
+  const { points } = b.s.stock('a0'), days = points.filter(([t]) => t < b.clock.t - 14 * 24 * HOUR); assert.equal(days.length, 6, 'one a day before the last two weeks'); assert.ok(points.length > 24 * 3 + 6 * 11);
   b.clock.t += HOUR; b.s.tick(); assert.ok(b.s.stock('a0').points.some(([t]) => t === b.clock.t));
 });
 test('what changes nothing is not stored: the same investment again, dust', () => {
@@ -58,4 +58,12 @@ test('the owner may be logged in while putting a backup back; a market in use is
 test('a log that cannot be replayed says so instead of trying forever', () => {
   const b = boot(2), d = dump(b.sql), sql = nodeSql(new DatabaseSync(':memory:')), pledge = d.events.find((e) => e[2] === 'pledged'); pledge[1] = S.open + HOUR;
   restorePage(sql, { ...d, next: null }, true); assert.throws(() => new Service({ sql, now: () => b.clock.t }), { code: 'phase' });
+});
+test('one account cannot use up the writes: 120 at once, then one a minute, also after a restart, and less when the day runs out', async () => {
+  const { Limiter } = await import('../src/limiter.mjs'), kept = {}; let l = new Limiter(null, (v) => { Object.assign(kept, { v: structuredClone(v) }); }), t = 1e12; const go = (n, tight) => { let k = 0; for (let i = 0; i < n; i++) if (l.take('x', t, tight)) k++; return k; };
+  assert.equal(go(200), 120); t += 60_000; assert.equal(go(5), 1); assert.ok(l.take('y', t)); l = new Limiter(kept.v, () => {}); assert.ok(go(200) <= 31, 'a restart does not hand out a new burst');
+  l = new Limiter(null, () => {}); assert.equal(go(50, true), 15); t += 864e5; assert.equal(go(500), 120);
+});
+test('data kept in an older shape is worked out again from the log', () => {
+  const b = boot(3); b.sql.exec("DELETE FROM recs WHERE tbl = 'held'"); b.sql.exec("DELETE FROM meta WHERE k = 'format'"); const s = b.make(); assert.equal(s.me('1').pledges.length, 4); assert.equal(s.admin('verify').same, true);
 });

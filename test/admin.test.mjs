@@ -140,3 +140,17 @@ test('the owner hears of every roster change, and can say it is the same person 
   assert.equal(b.s.m.swaps.size, 0); assert.equal(b.s.m.stocks.get(was).name, 'Fresh Nick'); assert.equal(b.s.admin('verify').same, true);
   b.s.admin('relabel', { id: was, label: 'Player 9' }); assert.ok(!JSON.stringify(b.s.events({ limit: 1e5 })).includes('Fresh Nick'), 'erasing covers the later name'); b.s.setRosters(l); assert.equal(b.s.m.stocks.get('Player 9').name, 'Player 9'); assert.equal(b.s.m.swaps.size, 0);
 });
+// ---- two people with one name
+const two = () => { const b = live(), l = copy(), a = l.find((t) => t.players.length === 5 && b.s.m.teams.has(t.team)), was = a.players[0].id; a.players[0] = { id: `${was} (Brazilian player)`, name: was }; return { b, l, was, home: a.team, other: l.find((t) => t.team !== a.team && t.players.length === 5) }; };
+const settle = (b, l) => { b.s.setRosters(l); b.clock.t += 7 * HOUR; b.s.setRosters(l); b.s.setRosters(l); };
+test('a renamed player whose old name is still on a card that cannot be used does not send the market in circles', () => {
+  const { b, l, was, home } = two(); l.push({ team: 'Messy', region: 'EMEA', tier: 'qualifier', players: [{ id: was, name: was }, { id: 'q1', name: 'q1' }, { id: 'q1', name: 'q1' }] });
+  settle(b, l); assert.equal(b.s.events({ type: 'player-moved' }).events.length, 1); assert.equal(b.s.m.stocks.get(was).teamId, home); assert.equal(b.s.m.swaps.size, 0); assert.ok(!b.s.m.teams.has('Messy'));
+});
+test('someone new with the old name of a renamed player never becomes that player, whichever comes first', () => {
+  for (const later of [true, false]) {
+    const { b, l, was, home, other } = two(); if (later) settle(b, l); other.players[0] = { id: was, name: was }; b.alerts.length = 0; settle(b, l);
+    assert.equal(b.s.m.stocks.get(was).teamId, home); assert.equal(b.s.m.swaps.size, 0); assert.equal(b.alerts.filter((a) => a.includes(other.team) && a.includes('add-swap')).length, 1); assert.equal(b.s.admin('verify').same, true);
+  }
+  const { b, l, was, home } = two(); settle(b, l); settle(b, copy()); assert.equal(b.s.m.stocks.get(was).teamId, home); assert.equal(b.s.m.swaps.size, 0, 'the wiki taking the brackets off again changes nothing');
+});

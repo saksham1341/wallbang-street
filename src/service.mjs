@@ -13,7 +13,7 @@ import { Store, dump } from './store.mjs';
 import { diffRosters, observe, pickSlices, dueSwaps } from './engine/swap.mjs';
 import { validateLaunch, oddities, okId, withoutOddQualifiers, okColours } from './rosters.mjs';
 
-const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, TOP = 100;
+const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 2, TOP = 100;
 const coins = (x) => Math.round(x / 1e4) / 100; // millionths to coins with cents
 const bad = (msg) => { throw new OrderError('bad_request', msg); };
 /** The whole state as text, for comparing two markets. */
@@ -41,7 +41,8 @@ export class Service {
     this.flows = null; // read from the log when needed
     this.voids = new Set(this.store.get('voids') || []); this.aliases = this.store.get('aliases') || {};
     this.#derived();
-    if (!this.lastSeq && this.store.events({ limit: 1 }).length) this.#rebuild(); // a restored log
+    if (this.lastSeq ? this.store.get('format') !== FORMAT : this.store.events({ limit: 1 }).length) this.#rebuild(); // written by older code, or a restored log
+    if (!this.lastSeq) this.store.set('format', FORMAT);
   }
   #derived() {
     this.trades = null; this.history = null; // read when first needed
@@ -126,7 +127,7 @@ export class Service {
       const picks = keys.map((k) => { const [, target, x, side] = /^(stock|team):([^]*):(long|short)$/.exec(k); return { target, id: x, side, profit: coins((is[k] || 0) - (was[k] || 0) + (f.by[k] || 0)) }; }).sort((a, b) => b.profit - a.profit);
       this.store.setRecap(id, checkpoint, { rank: r?.rank ?? null, of: ranks.length, gain: r?.gain ?? value / start - 1, start: coins(start), value: coins(value), trades: f.orders, picks });
     }
-    const live = [...m.stocks.values()].filter((s) => s.status === 'live').map((s) => ({ id: s.id, change: price(s.R, m.k, m.params.floor) / (since.prices[s.id] ?? s.openPrice) - 1, shorted: s.longs ? s.shorts / s.longs : 0, holders: new Set(stockLegs(m, s.id).filter((l) => l.side === 'long').map((l) => l.accountId)).size }));
+    const live = [...m.stocks.values()].filter((s) => s.status === 'live').sort((a, b) => (a.id < b.id ? -1 : 1)).map((s) => ({ id: s.id, change: price(s.R, m.k, m.params.floor) / (since.prices[s.id] ?? s.openPrice) - 1, shorted: s.longs ? s.shorts / s.longs : 0, holders: new Set(stockLegs(m, s.id).filter((l) => l.side === 'long').map((l) => l.accountId)).size }));
     const steady = live.filter((s) => s.holders >= 10), from = steady.length ? steady : live; // a price a few fans can push around is no highlight
     const top = (k, sign = 1) => { const s = from.reduce((a, b) => (sign * b[k] > sign * (a?.[k] ?? 0) ? b : a), null); return s && { id: s.id, [k]: s[k] }; };
     return { fans: ranks.length, trades, climb: top('change'), drop: top('change', -1), held: top('holders'), shorted: top('shorted') };
@@ -140,9 +141,9 @@ export class Service {
     this.closed = []; this.lastHour = 0; this.flows = new Map();
     try { this.store.rework(() => {
       const r = replay(events, { voids: this.voids, each: (m, e, x) => { const out = outOf(x); if (JSON.stringify(out) !== JSON.stringify(e.out)) this.store.setOut(e.seq, out); this.#project(m, { ...e, out }); } });
-      dropped = r.dropped; for (const seq of dropped) this.store.setOut(seq, null); this.m = r.m; this.lastSeq = r.seq; if (this.lastHour) this.store.set('lastHour', this.lastHour);
+      dropped = r.dropped; for (const seq of dropped) this.store.setOut(seq, null); this.m = r.m; this.lastSeq = r.seq; this.store.set('format', FORMAT); if (this.lastHour) this.store.set('lastHour', this.lastHour);
       return { m: r.m, seq: this.lastSeq };
-    }); } catch (e) { if (this.store.get('market')) this.reload(); throw e; } finally { this.sampled = null; } // if it failed nothing was stored: go on with the market as it was
+    }); } catch (e) { if (this.store.get('format') === FORMAT) this.reload(); throw e; } finally { this.sampled = null; } // if it failed nothing was stored: go on with the market as it was
     this.#derived(); for (const id of this.m.stocks.keys()) this.dirty.add(id);
     return dropped;
   }
@@ -155,10 +156,13 @@ export class Service {
     if (!a) this.#emit('joined', { name, avatar }, id); else if (a.name !== name || a.avatar !== avatar) this.#emit('profile-changed', { name, avatar }, id);
   }
   /** The source's current rosters (every 15 minutes). First time: the launch list. During the IPO they apply at once, later as swaps. */
-  setRosters(source) {
+  setRosters(source, again = false) {
     if (!Array.isArray(source) || !source.length || !source.every((t) => t && typeof t.team === 'string' && Array.isArray(t.players))) return;
-    const m = this.m, now = this.now(), P = m.params, listed = new Set(source.flatMap((t) => t.players.map((p) => p?.id)));
-    const teams = withoutOddQualifiers(source.map((t) => ({ team: t.team, region: t.region ?? null, tier: t.tier === 'qualifier' ? 'qualifier' : 'vct', colours: okColours(t.colours), players: t.players.map((p) => (Object.hasOwn(this.aliases, p?.id) ? { id: this.aliases[p.id], name: this.aliases[p.id] } : Object.hasOwn(m.roster.same, p?.id) && !listed.has(m.roster.same[p.id]) ? { id: m.roster.same[p.id], name: p.name } : { id: p?.id, name: p?.name })) })));
+    const m = this.m, now = this.now(), P = m.params, given = source
+    const renamed = (id) => Object.hasOwn(m.roster.same, id), taken = new Set(source.flatMap((t) => t.players.filter((p) => renamed(p?.id)).map((p) => m.roster.same[p.id]))), others = [];
+    // someone else now goes by the old name of a renamed player: they can't have that player's stock, so they wait for the owner
+    source = source.map((t) => ({ ...t, players: t.players.filter((p) => { const other = taken.has(p?.id) && !renamed(p.id); if (other) others.push(`${p.id} of ${t.team}`); return !other; }) }));
+    const teams = withoutOddQualifiers(source.map((t) => ({ team: t.team, region: t.region ?? null, tier: t.tier === 'qualifier' ? 'qualifier' : 'vct', colours: okColours(t.colours), players: t.players.map((p) => (Object.hasOwn(this.aliases, p?.id) ? { id: this.aliases[p.id], name: this.aliases[p.id] } : renamed(p?.id) ? { id: m.roster.same[p.id], name: p.name } : { id: p?.id, name: p?.name })) })));
     if (!m.stocks.size) {
       const { problems } = validateLaunch(teams);
       if (problems.length) this.#warn(`The player list can't be used yet: ${problems.slice(0, 5).join(' ')}`); else this.seed(teams);
@@ -168,10 +172,11 @@ export class Service {
     const wrong = oddities(teams);
     if (wrong.length) { this.#warn(`A roster update can't be used and is ignored until it is fixed: ${wrong.slice(0, 5).join(' ')}`); return; }
     this.warned = null;
-    if (m.phase !== 'ended') { // someone new who is called the same as someone who left the same team is that person, on a renamed page
-      const here = new Set(players.map((p) => p.id)), moved = teams.flatMap((t) => { const gone = (m.teams.get(t.team)?.members || []).filter((id) => !here.has(id)).map((id) => m.stocks.get(id)); return t.players.filter((p) => !m.stocks.has(p.id)).flatMap((p) => { const i = gone.findIndex((s) => alike(s, p)); return i < 0 ? [] : [{ id: gone.splice(i, 1)[0].id, now: p.id }]; }); });
+    if (others.join() !== this.others) { this.others = others.join(); if (others.length) this.alert(`Not listed, because a player here had that name before: ${others.join(', ')}. To bring them in, use add-swap with an id of your own.`); }
+    if (m.phase !== 'ended' && !again) { // someone new who is called the same as someone who left the same team is that person, on a renamed page
+      const moved = teams.flatMap((t) => { const gone = (m.teams.get(t.team)?.members || []).filter((id) => !t.players.some((p) => p.id === id)).map((id) => m.stocks.get(id)); return t.players.filter((p) => !m.stocks.has(p.id)).flatMap((p) => { const i = gone.findIndex((s) => alike(s, p)); return i < 0 ? [] : [{ id: gone.splice(i, 1)[0].id, now: p.id }]; }); });
       for (const x of moved) this.#emit('player-moved', x);
-      if (moved.length) return this.setRosters(source);
+      if (moved.length) return this.setRosters(given, true);
     }
     for (const p of players) if (m.stocks.has(p.id) && m.stocks.get(p.id).name !== p.name) this.#emit('player-renamed', { id: p.id, name: p.name });
     if (m.phase !== 'ended') for (const t of teams) { // what is known about a team; never back to qualifier, never back to nothing
@@ -319,7 +324,7 @@ export class Service {
     });
   }
   /** One player's or team's chart. The hours are read once and serve every chart until the next one. */
-  #points(kind, id) { this.history ??= this.store.hours(S.open, this.now() - 14 * DAY); return this.history.map((h) => [h.at, h[kind][id]]).filter(([, v]) => v != null); }
+  #points(kind, id) { this.history ??= this.store.hours(S.open, this.now() - 14 * DAY, this.now() - 3 * DAY); return this.history.map((h) => [h.at, h[kind][id]]).filter(([, v]) => v != null); }
   stock(id) {
     const s = this.market().stocks.find((x) => x.id === id) || bad('No such player.');
     return { stock: s, points: [...this.#points('prices', id), ...(s.price ? [[this.now(), s.price]] : [])], trades: this.log.filter((t) => t.stockId === id).slice(-20).reverse().map((t) => this.#trade(t)) };
