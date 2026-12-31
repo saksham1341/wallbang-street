@@ -13,14 +13,14 @@ export default function boards(root) {
   }
   function paint() {
     const m = state.market, live = m.phase === 'live', started = live || m.phase === 'ended', final = data.closed.find((c) => c.season);
-    if (!started) { fill(el, emptyState('No leaderboard yet', 'They start when trading opens. Everyone begins with the same coins.', h('a.btn', { href: link() }, 'Back to the players'))); return; }
+    if (!started) { fill(el, emptyState('No leaderboard yet', 'Starts when trading opens.', h('a.btn', { href: link() }, 'Back to the players'))); return; }
     const tabs = [...(data.checkpoint ? [['now', data.checkpoint.name]] : []), ['season', 'Season'], ...data.closed.map((c) => [c.id, `${c.name} ✓`]).reverse()];
     if (!tabs.some(([v]) => v === tab)) tab = data.checkpoint ? 'now' : 'season';
     const past = data.closed.find((c) => c.id === tab), rows = tab === 'now' ? data.checkpoint.rows : tab === 'season' ? final?.season || data.season : past.rows, byGain = tab !== 'season';
     fill(el, pills('Board', tabs, tab, (v) => { tab = v; paint(); el.querySelector('.pills [aria-pressed=true]')?.focus(); }),
-      h('p.lede', tab === 'now' ? ['Biggest gain since the last checkpoint wins. Closes ', dayTime(data.checkpoint.closesAt), '. What counts is your average over the last three days, so a last-minute pump won’t save you.'] : tab === 'season' ? (final ? 'Final. These are the best of the season.' : 'Who is worth the most right now.') : `Finished ${day(past.closedAt)}. Ranked by gain.`),
+      h('p.lede', tab === 'now' ? ['Biggest gain wins, averaged over the last 3 days. Closes ', dayTime(data.checkpoint.closesAt), '.'] : tab === 'season' ? (final ? 'Final' : 'Ranked by worth') : `Finished ${day(past.closedAt)}. Ranked by gain.`),
       rows.length ? [podium(rows.slice(0, 3), byGain), h('ol.board', { start: 4 }, rows.slice(3).map((r) => line(r, byGain)))] : emptyState('Nobody here', 'This one had no players.'),
-      state.me && !rows.some((r) => r.id === state.me.id) ? h('p.note.info', tab === 'season' && state.me.rank ? `You’re #${state.me.rank}. The list shows the top 100.` : 'You’re not on this list. It shows the top 100 who were there from its start.') : null);
+      state.me && !rows.some((r) => r.id === state.me.id) ? h('p.note.info', tab === 'season' && state.me.rank ? `You’re #${state.me.rank}.` : 'You’re not in this top 100.') : null);
   }
   const score = (r, byGain) => (byGain ? moveChip(r.gain) : h('span.money', coin(), coins(r.value)));
   const you = (r) => (r.id === state.me?.id ? 'me' : '');

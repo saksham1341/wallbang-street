@@ -9,16 +9,15 @@ export default function portfolio(root) {
   function paint() {
     const me = state.me, m = state.market;
     if (!state.meKnown) { fill(el, loadingState(4)); return; }
-    if (!me) { fill(el, emptyState('Your portfolio lives here', `Log in to get ${coins(m.rules.startCash)} free coins and start picking.`, loginButton(), h('a.btn.ghost', { href: link() }, 'Just looking'))); return; }
+    if (!me) { fill(el, emptyState('Your portfolio lives here', `Log in for ${coins(m.rules.startCash)} free coins.`, loginButton(), h('a.btn.ghost', { href: link() }, 'Just looking'))); return; }
     const start = m.rules.startCash, before = !['live', 'ended'].includes(m.phase), long = me.positions.filter((p) => p.side === 'long').sort((a, b) => b.value - a.value), short = me.positions.filter((p) => p.side === 'short').sort((a, b) => b.value - a.value);
     repaint(el,
-      h('section.worth', h('div', h('h1', m.phase === 'ended' ? 'You finished with' : 'You’re worth'), h('b.huge', coin(), coins(me.value)), before ? null : moveChip(me.value / start - 1, `since your first ${coins(start)}`)),
+      h('section.worth', h('div', h('h1', m.phase === 'ended' ? 'You finished with' : 'You’re worth'), h('b.huge', coin(), coins(me.value)), before ? null : moveChip(me.value / start - 1, 'this season')),
         h('dl', h('div', h('dt', 'Coins to spend'), h('dd', cash(me.cash))), !before && me.rank && h('div', h('dt', 'Season rank'), h('dd', `#${me.rank}`)))),
       me.pledges.length ? h('section', h('h2.section', 'My investments'), h('div.grid', me.pledges.map(pledgeCard))) : null,
-      me.positions.length ? h('p.quiet.hint', 'Each number is what you’d walk away with if you closed it right now. Big sales push the price down a bit, and that’s already counted.') : null,
       long.length ? h('section', h('h2.section', 'Holding'), h('div.grid', long.map(card))) : null,
       short.length ? h('section', h('h2.section', 'Shorting'), h('div.grid', short.map(card))) : null,
-      !me.pledges.length && !me.positions.length && emptyState(...{ soon: ['Nothing yet', 'The IPO hasn’t started. Have a look at who’s playing.'], ipo: ['Nothing invested yet', 'Pick a player you believe in and put some coins on them.'], closed: ['You sat this one out', 'No worries. You can buy as soon as trading opens.'], live: ['Full save', 'You have coins and no shares. Time for a buy round.'], ended: ['Nothing left', 'You ended the season in coins. Safe play.'] }[m.phase], h('a.btn', { href: link() }, m.phase === 'live' ? 'Go to the market' : 'See the players')),
+      !me.pledges.length && !me.positions.length && emptyState(...{ soon: ['Nothing yet', null], ipo: ['Nothing invested yet', null], closed: ['You sat this one out', null], live: ['Full save', 'Time for a buy round.'], ended: ['Nothing left', null] }[m.phase], h('a.btn', { href: link() }, m.phase === 'live' ? 'Go to the market' : 'See the players')),
       me.trades.length ? h('section.panel', h('h2', 'What you did'), feed(me.trades, { you: true })) : null);
   }
   function card(p) {

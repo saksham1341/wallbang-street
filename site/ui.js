@@ -103,9 +103,9 @@ export function feed(trades, { hideWhat = false, you = false } = {}) {
 
 /** Every Discord button comes with what it does and doesn't see. */
 export const loginButton = () => h('div.login', h('a.btn.big', { href: '/auth/login', rel: 'nofollow', onclick: () => { try { sessionStorage.setItem('back', location.pathname); } catch { /* private mode */ } } }, 'Log in with Discord'),
-  h('p', 'We only see your Discord name and picture. No email, no messages, no servers. You can look around without logging in.'));
+  h('p', 'We only see your Discord name and picture.'));
 export const note = (cls, ...kids) => h('p.note', { class: cls }, kids);
-export const emptyState = (title, text, ...actions) => h('div.empty', h('h2', title), h('p', text), h('div.actions', actions));
+export const emptyState = (title, text, ...actions) => h('div.empty', h('h2', title), text && h('p', text), h('div.actions', actions));
 export const loadingState = (n = 8) => h('div.grid.loading', { 'aria-label': 'Loading', role: 'status' }, Array.from({ length: n }, () => h('div.skeleton')));
 
 /** Replace a list's content without dropping keyboard focus. */

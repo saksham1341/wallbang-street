@@ -18,9 +18,9 @@ function page(root, target, id) {
     const x = thing(target, id), name = isTeam ? x.name : teamName(x), swap = (state.market.swaps || []).filter((w) => (isTeam ? w.team === id : w.in === id || w.out === id));
     repaint(top,
       block('header.banner', name, isTeam ? h('span.team', x.region) : state.teams.has(x.team) ? h('a.team', { href: link('team', x.team), 'data-k': 'team' }, `${name} · ${x.region}`) : h('span.team', 'No team right now'), h('h1', { class: x.name.length > 12 ? 'long' : '' }, x.name)),
-      swap.map((w) => note('info', h('b', 'Roster change: '), h('a', { href: link('player', w.out) }, nameOf('stock', w.out)), ' out, ', h('a', { href: link('player', w.in) }, nameOf('stock', w.in)), ` in. ${percent(w.done)} done. `, isTeam ? 'Everyone who holds this team is moved over bit by bit, nothing to do.' : `Coins invested in ${nameOf('team', w.team)} move over bit by bit.`)),
-      isTeam && x.players.length < 5 && note('info', x.players.length ? `Only ${count(x.players.length, 'player')} confirmed. Buying this team splits your coins over them.` : 'No players confirmed yet, so there is nothing to buy.'),
-      !isTeam && x.frozen && note('warn', 'Trading in this player is paused for now.'));
+      swap.map((w) => note('info', h('b', 'Roster change: '), h('a', { href: link('player', w.out) }, nameOf('stock', w.out)), ' out, ', h('a', { href: link('player', w.in) }, nameOf('stock', w.in)), ` in. ${percent(w.done)} done. `, isTeam ? 'Your shares move over by themselves.' : null)),
+      isTeam && x.players.length < 5 && note('info', x.players.length ? `Only ${count(x.players.length, 'player')} confirmed.` : 'No players confirmed yet.'),
+      !isTeam && x.frozen && note('warn', 'Trading paused.'));
   }
   function paintAct() {
     const x = thing(target, id), m = state.market, can = openFor(target, x), ipo = m.phase === 'soon' || m.phase === 'ipo' || (isTeam ? x.level == null : x.status === 'ipo');
@@ -32,10 +32,10 @@ function page(root, target, id) {
     const buttons = can === 'pledge' ? actButton(target, x, pledge ? `Change my investment (${coins(pledge.coins)})` : isTeam ? 'Invest in team' : 'Invest', { cls: 'btn big' })
       : can === 'trade' ? (!held ? [actButton(target, x, isTeam ? 'Buy team' : 'Buy', { side: 'buy', cls: 'btn big' }), actButton(target, x, isTeam ? 'Short team' : 'Short', { side: 'short', cls: 'btn big short' })]
         : held.side === 'long' ? [actButton(target, x, 'Buy more', { side: 'buy', cls: 'btn big' }), actButton(target, x, 'Sell', { side: 'sell', cls: 'btn big calm' })] : [actButton(target, x, 'Close short', { side: 'cover', cls: 'btn big short' }), actButton(target, x, 'Short more', { side: 'short', cls: 'btn ghost' })]) : null;
-    const why = can ? null : state.me?.frozen ? 'Your account is frozen, so you can look but not trade.' : m.phase === 'soon' ? `The IPO opens ${dayTime(m.dates.ipoStart)}.` : m.phase === 'closed' ? `Trading opens ${dayTime(m.dates.open)}.` : m.phase === 'ended' ? 'The season is over. This is the final price.' : isTeam && x.players.length && x.players.some((p) => state.stocks.get(p)?.status === 'ipo') ? 'Some of these players are still in their IPO. Pick players one by one until it ends.' : null;
+    const why = can ? null : state.me?.frozen ? 'Your account is frozen.' : m.phase === 'soon' ? `The IPO opens ${dayTime(m.dates.ipoStart)}.` : m.phase === 'closed' ? `Trading opens ${dayTime(m.dates.open)}.` : m.phase === 'ended' ? 'Final price.' : isTeam && x.players.length && x.players.some((p) => state.stocks.get(p)?.status === 'ipo') ? 'Some players here are still in their IPO. Buy the others one by one.' : null;
     const mixed = !isTeam && can === 'trade' && held?.side !== 'short' ? state.me?.positions.find((p) => p.target === 'team' && p.players.some((q) => q.id === id)) : null;
     repaint(act, h('div.actcard', big, h('div.actions', buttons), why && h('p.quiet', why),
-      m.phase === 'live' && ipo && closes && h('div.listing', h('p', h('b', 'New on the market. '), 'Invest now; everyone gets the same opening price when this runs out:'), clock(closes, 'IPO closes in')),
+      m.phase === 'live' && ipo && closes && h('div.listing', h('p', h('b', 'New on the market. '), 'IPO open now.'), clock(closes, 'IPO closes in')),
       held && h('div.held', { class: held.side }, h('span.tagline', held.side === 'long' ? 'You own' : 'Your short'), h('b', money(coins(held.value))), h('span', { class: `move ${held.profit < 0 ? 'down' : held.profit > 0 ? 'up' : 'flat'}` }, `${held.profit < 0 ? '▼' : held.profit > 0 ? '▲' : ''} ${signed(held.profit)} coins`),
         held.closesAtPrice && h('p.quiet', `Closes by itself if the price hits ${price(held.closesAtPrice)}.`)),
       mixed && h('p.quiet', `You’re also ${mixed.side === 'long' ? 'holding' : 'short on'} ${who} through ${nameOf('team', mixed.id)}.`),

@@ -33,39 +33,39 @@ export default function home(root) {
 }
 
 /* ---------- the top of the page, one per phase ---------- */
-const hero = (title, text, actions, side) => h('section.hero', h('div.say', h('h1', title), h('p', text), actions && h('div.actions', actions)), side);
+const hero = (title, text, actions, side) => h('section.hero', h('div.say', h('h1', title), text && h('p', text), actions && h('div.actions', actions)), side);
 const until = (title, when, text) => h('div.until', h('h2', title), clock(when, title), h('p', text));
 const pitch = () => (state.me || !state.meKnown ? null : loginButton());
 const howLink = () => h('a.btn.ghost', { href: link('how') }, 'How it works');
 
 function soon() {
   const d = state.market.dates;
-  return hero('Buy phase is coming', 'Get 10,000 free coins. Buy the pros you believe in, short the ones you don’t, and climb the leaderboard all season.', [pitch(), howLink()], until('IPO opens in', d.ipoStart, `The IPO opens ${dayTime(d.ipoStart)}. No rush: early or late, everyone pays the same.`));
+  return hero('Buy phase is coming', '10,000 free coins. Buy your pros, short the rest.', [pitch(), howLink()], until('IPO opens in', d.ipoStart, dayTime(d.ipoStart)));
 }
 function ipoTop() {
   const m = state.market, d = m.dates, locked = now() >= d.pledgesLock, me = state.me;
-  const side = until('IPO closes in', d.ipoEnd, locked ? 'Final hours: you can only add coins now.' : `You can change your mind until ${dayTime(d.pledgesLock)}. After that, you can only add coins.`);
+  const side = until('IPO closes in', d.ipoEnd, locked ? 'Final hours: add only' : `Changes lock ${dayTime(d.pledgesLock)}`);
   if (locked) side.classList.add('hot');
-  if (!me) return hero('Buy phase', 'Put coins on the players you believe in. When the IPO ends, coins turn into shares. The more a player gets, the higher their price starts.', [pitch(), howLink()], side);
+  if (!me) return hero('Buy phase', 'Invest before trading opens. More hype, higher opening price.', [pitch(), howLink()], side);
   const spent = me.pledges.reduce((t, p) => t + p.coins, 0);
-  return [hero('Buy phase', spent ? 'Coins you leave here can still be used once trading opens.' : 'Put coins on players or whole teams below. The more a player gets, the higher their price starts.', null, side),
+  return [hero('Buy phase', spent ? null : 'More hype, higher opening price.', null, side),
     h('section.wallet', h('div', h('span.quiet', 'Coins left'), h('b.big', coin(), cash(me.cash))), h('div.bar', { role: 'img', 'aria-label': `${coins(spent)} of ${coins(spent + me.cash)} coins invested` }, h('i', { vars: { '--w': `${(100 * spent) / (spent + me.cash || 1)}%` } })),
-      h('div.pledges', me.pledges.length ? me.pledges.map((p) => h('button', { type: 'button', 'data-k': `my:${p.target}:${p.id}`, onclick: () => openTicket(p), 'aria-label': `Change investment in ${nameOf(p.target, p.id)}, ${coins(p.coins)} coins` }, badge(p.target === 'team' ? nameOf('team', p.id) : teamName(state.stocks.get(p.id) || {})), nameOf(p.target, p.id), h('b', coins(p.coins)))) : h('span.quiet', 'Nothing invested yet. Who’s your first pick?')))];
+      h('div.pledges', me.pledges.length ? me.pledges.map((p) => h('button', { type: 'button', 'data-k': `my:${p.target}:${p.id}`, onclick: () => openTicket(p), 'aria-label': `Change investment in ${nameOf(p.target, p.id)}, ${coins(p.coins)} coins` }, badge(p.target === 'team' ? nameOf('team', p.id) : teamName(state.stocks.get(p.id) || {})), nameOf(p.target, p.id), h('b', coins(p.coins)))) : h('span.quiet', 'Who’s your first pick?')))];
 }
 function closed() {
   const d = state.market.dates;
-  return hero('Weapons down', 'The IPO is over and shares are handed out. These are the opening prices. Buying, selling and shorting start soon.', state.me ? h('a.btn.big', { href: link('portfolio') }, 'See what I got') : [pitch(), howLink()], until('Trading opens in', d.open, dayTime(d.open)));
+  return hero('Weapons down', 'Opening prices are in.', state.me ? h('a.btn.big', { href: link('portfolio') }, 'See what I got') : [pitch(), howLink()], until('Trading opens in', d.open, dayTime(d.open)));
 }
 function liveTop() {
   const m = state.market, c = m.checkpoints.find((x) => !x.closed), me = state.me, i = m.checkpoints.indexOf(c);
   const side = c && until(`${c.name} ends in`, c.closesAt, [`Biggest gain ${i ? `since ${m.checkpoints[i - 1].name}` : 'since the start'} wins it. `, h('a', { href: link('boards') }, 'See the leaderboard')]);
-  if (!me) return hero('Buy your pros. Short the hype.', 'The stock market for Valorant esports, played with 10,000 free coins. Prices move only when fans buy and sell.', [pitch(), howLink()], side);
-  return hero(['You’re worth ', h('span.nowrap', coins(me.value))], [`${cash(me.cash)} coins ready to spend.`, me.rank ? ` You’re #${me.rank} of ${coins(m.accounts)} this season.` : ''], [h('a.btn.big', { href: link('portfolio') }, 'Portfolio'), me.positions.length ? null : howLink()], side);
+  if (!me) return hero('Buy your pros. Short the hype.', '10,000 free coins. Prices move only when fans buy and sell.', [pitch(), howLink()], side);
+  return hero(['You’re worth ', h('span.nowrap', coins(me.value))], [`${cash(me.cash)} coins to spend.`, me.rank ? ` You’re #${me.rank} of ${coins(m.accounts)} this season.` : ''], [h('a.btn.big', { href: link('portfolio') }, 'Portfolio'), me.positions.length ? null : howLink()], side);
 }
 let finale = null;
 function ended() {
   if (finale && finale.me === state.me?.id) return finale.el;
-  const side = h('div.until'), el = hero('GG. Season over', 'Trading is closed for good. Thanks for playing. Everyone starts fresh next season.', [h('a.btn.big', { href: link('boards') }, 'Final leaderboard'), state.me ? h('a.btn.ghost', { href: link('portfolio') }, 'My season') : null], side);
+  const side = h('div.until'), el = hero('GG. Season over', 'Thanks for playing. Fresh start next season.', [h('a.btn.big', { href: link('boards') }, 'Final leaderboard'), state.me ? h('a.btn.ghost', { href: link('portfolio') }, 'My season') : null], side);
   fill(side, h('h2', 'Season champion'), h('div.skeleton.short'));
   get(api('boards')).then((b) => { const r = b.closed.find((c) => c.season)?.season[0]; if (r) fill(side, h('h2', 'Season champion'), h('a.champ', { href: link('profile', r.id) }, face(r), h('b', r.name)), h('p', 'Finished with ', money(coins(r.value)), '. Respect.')); else side.remove(); }).catch(() => side.remove());
   finale = { me: state.me?.id, el };
@@ -80,7 +80,7 @@ function spotlights() {
   const on = state.market.stocks.filter((s) => s.status === 'live' && s.price), best = (key) => on.reduce((a, b) => (key(b) > (a ? key(a) : 0) ? b : a), null);
   const up = best((s) => s.change24h || 0), down = best((s) => -(s.change24h || 0)), hated = best((s) => s.shorted), loved = best((s) => s.holders);
   return h('div.spots',
-    spot('Popping off', up, up && [moveChip(up.change24h), h('small', 'biggest climb today')], 'Nobody has climbed today. Yet.'),
+    spot('Popping off', up, up && [moveChip(up.change24h), h('small', 'biggest climb today')], 'Nobody yet'),
     spot('Eco round', down, down && [moveChip(down.change24h), h('small', 'biggest drop today')], 'Nobody has dropped today.'),
     spot('Most hated', hated, hated && [h('b', percent(hated.shorted)), h('small', 'of shares shorted')], 'No haters yet. Be the first.'),
     spot('Most held', loved, loved && [h('b', coins(loved.holders)), h('small', 'holders')], 'Nobody holds anything yet.'));
