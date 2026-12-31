@@ -35,3 +35,8 @@ test('one address asking too often is refused before it reaches the market; file
   for (const path of ['/api/market', '/api/live', '/api/me', '/auth/login', '/valorant']) { const r = await go(path, '1.1.1.1'); assert.equal(r.status, 429, path); assert.equal(r.headers.get('retry-after'), '10'); }
   assert.equal(asked, 0); assert.equal((await go('/api/market', '2.2.2.2')).status, 200); assert.equal(asked, 1);
 });
+test('the plain http address leads to the https one, except on the owner’s own machine', async () => {
+  const { get } = setup(), go = (u) => worker.fetch(new Request(u), { DEV_LOGIN: 'on', MARKET: { idFromName: () => 1, get: () => ({ call: async () => ({ status: 200, body: {} }) }) } }, {});
+  const r = await go('http://site.example/valorant?a=1'); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), 'https://site.example/valorant?a=1');
+  assert.equal((await go('http://localhost:8790/api/market')).status, 200); assert.equal((await get('/valorant')).status, 200);
+});

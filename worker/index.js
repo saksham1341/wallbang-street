@@ -78,6 +78,7 @@ export default {
   async fetch(req, env, ctx) {
     seen++;
     const url = new URL(req.url), market = env.MARKET.get(env.MARKET.idFromName('main'));
+    if (url.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(url.hostname)) { url.protocol = 'https:'; return new Response(null, { status: 301, headers: { location: url.href } }); }
     // per address, counted by Cloudflare in each data centre; keeps a flood away from the market, though it still counts as requests
     const from = req.headers.get('cf-connecting-ip');
     if (from && env.ADDRESSES && !(await env.ADDRESSES.limit({ key: from })).success) return json({ error: 'busy', message: 'Too many requests. Try again in a moment.' }, 429, { 'retry-after': '10' });
