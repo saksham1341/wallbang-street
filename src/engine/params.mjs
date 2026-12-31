@@ -8,12 +8,12 @@ export const params = {
   maxMove: 0.15,         // one order moves a stock at most this much
   slippage: 0.02,        // how much worse than its quote an order may fill
   maintenance: 1.30,     // a short closes when its locked coins fall below this times the cost to buy back
-  shortLimit: 0.20,      // no new shorts past this share of what holders own
+  shortLimit: 0.50,      // no new shorts past this share of what holders own
   shortDepth: 0.10,      // nor past this times the depth: 1.15 (one order) x e^0.10 (every short bought back) < 1.30, so
                          // collateral always covers a chain of forced closes
   maxShortLegs: 10,      // open shorts one account may have in one player
   minOrder: 1,           // coins per player
-  recallLimit: 0.25,     // past this, the newest shorts are closed
+  recallLimit: 0.60,     // past this, the newest shorts are closed
   capValue: 0.25,        // of an account's value, in one player
   capShares: 0.10,       // of a player's shares, for one account
   alwaysAllowed: 1_000,  // a position this small ignores both caps
@@ -27,7 +27,7 @@ export const params = {
 };
 
 const at = (s) => Date.parse(`${s}:00Z`);
-export const season = {
+export const season = { // configureSeason() replaces dates for rehearsals
   id: 2027,
   ipoStart: at('2027-01-07T00:00'), ipoEnd: at('2027-01-10T00:00'), open: at('2027-01-10T12:00'),
   checkpoints: [
@@ -39,3 +39,6 @@ export const season = {
     { id: 'champions', name: 'Champions', closesAt: at('2027-10-12T00:00') },
   ],
 };
+
+/** Replace dates (a rehearsal runs the whole season in minutes). Dates are ms. */
+export function configureSeason(over) { Object.assign(season, over); }

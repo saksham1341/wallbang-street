@@ -49,9 +49,9 @@ test('one liquidation can set off the next', () => {
   assert.equal(most, 2);
   checkInvariants(m);
 });
-test('holders selling recalls the newest shorts first, back to 25%', () => {
+test('holders selling recalls the newest shorts first, back to the limit', () => {
   const m = liveMarket({ accounts: ['u', 'w'] }); rich(m, 'u', 'w', 'whale');
-  m.params.shortDepth = 1; trade(m, order('u', 'short', 8000), NOW); trade(m, order('w', 'short', 4000), NOW);
+  Object.assign(m.params, { shortDepth: 1, shortLimit: 0.2, recallLimit: 0.25 }); trade(m, order('u', 'short', 8000), NOW); trade(m, order('w', 'short', 4000), NOW);
   let forced = []; for (let i = 0; i < 8 && !forced.length; i++) forced = trade(m, order('whale', 'sell', 0.12), NOW).forced;
   assert.equal(forced[0].reason, 'recalled'); assert.equal(forced[0].accountId, 'w');
   const s = m.stocks.get('a'); assert.ok(s.shorts <= 0.25 * s.longs);

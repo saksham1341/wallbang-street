@@ -9,7 +9,7 @@ From `node sim/sim.mjs <users>` and the comparison runs behind it. Simulated peo
 | Minimum depth | 300 | 1,500 | Small crowds were far too jumpy |
 | Target opening price | 100 | 50 | Same coins, deeper market |
 | Liquidation line | 125% | 130% | With the depth limit on shorts, closings are always covered |
-| Shorts per player | 20% of shares | also under 0.1 x depth | Same reason |
+| Shorts per player | 20% of shares | 50% of shares, and under 0.1 x depth | 20% left almost nothing to short in small crowds. The depth limit is what keeps losses covered |
 | New-account limit | 500 a day | 200 a day | Weakens alts made after the IPO |
 
 ## What it looks like

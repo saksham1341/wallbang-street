@@ -92,7 +92,7 @@ Available for players and teams once trading opens. Not available during the IPO
 - **Collateral:** sale proceeds are locked, plus an equal amount of the user's cash.
 - **Cover:** buy the shares back at the normal curve from the locked coins. Whatever remains goes to the user.
 - **Liquidation:** if locked coins fall below 130% of the cost to buy back, the position closes automatically **(tuned)**. Users see their liquidation price before confirming.
-- **Limit:** new shorts are blocked when borrowed shares reach 20% of shares held by longs, or a tenth of the market's depth. The second limit guarantees that a chain of forced closes is always covered by collateral. One account can have 10 open shorts per player, and the smallest order is 1 coin per player. If holders sell and it passes 25%, the newest shorts are closed until it is back within 25% **(tune)**. This guarantees enough shares always exist to repay lenders.
+- **Limit:** new shorts are blocked when borrowed shares reach 50% of shares held by longs, or a tenth of the market's depth. The second limit guarantees that a chain of forced closes is always covered by collateral. One account can have 10 open shorts per player, and the smallest order is 1 coin per player. If holders sell and it passes 60%, the newest shorts are closed until it is back within 60% **(tuned)**. This guarantees enough shares always exist to repay lenders.
 - **Squeezes are intended.** A forced buy-back pushes the price up and can trigger more. Liquidations run one at a time, inside the order that caused them.
 - **Losses beyond collateral** are paid by the fee reserve. If the reserve is empty, the system covers it, logs it publicly, and it counts as the only case where coins are created.
 

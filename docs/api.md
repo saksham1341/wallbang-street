@@ -1,0 +1,51 @@
+# Market API
+
+Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Player and team ids can contain spaces and brackets: always `encodeURIComponent` them. Errors are `{ error, message, stockId?, max? }`; `message` is ready to show, `max` is the largest amount that would have worked (coins, or a fraction for sell and cover).
+
+## Reading
+
+| Call | Answer |
+|---|---|
+| `GET /api/market` | `{ season, now, phase, dates, checkpoints, accounts, rules, stocks, teams }` |
+| `GET /api/stock?id=` | `{ stock, points: [[at, price]], trades }` |
+| `GET /api/team?id=` | `{ team, points: [[at, level]], trades }` |
+| `GET /api/boards` | `{ season: rows, checkpoint: { id, name, closesAt, rows } or null, closed: [{ id, name, closedAt, rows, season? }] }`; top 100 each |
+| `GET /api/profile?id=` | `{ id, name, avatar, joined, value, rank, holds: [{ target, id, side, gain }], finishes: [{ checkpoint, rank }] }` |
+| `GET /api/me` | The logged-in user, below. 401 `login` when logged out |
+
+- `phase`: `soon` (before the IPO), `ipo`, `closed` (between IPO and opening), `live`, `ended`.
+- `dates`: `{ ipoStart, pledgesLock, ipoEnd, open, end }`. After `pledgesLock`, pledges only go up.
+- `checkpoints`: `[{ id, name, closesAt, closed }]`.
+- `rules`: `{ startCash, fee, maxOnePlayer, maxMove, minOrder, floor }`; fractions are 0 to 1.
+- **stock**: `{ id, name, team, region, status, frozen, price, openPrice, change24h, holders, shorted, pledged, closesAt }`. `status` is `ipo` or `live`. `price` and `change24h` are null during an IPO; `holders` then counts pledgers. `change24h` 0.05 means up 5%. `shorted` is the borrowed share of what holders own. `closesAt` is set only for a later listing with its own IPO.
+- **team**: `{ id, name, region, players: [stock id], level, change24h, holders, pledged }`. `level` starts at 100. A team may have under five players.
+- **trade**: `{ at, who: { id, name, avatar }, stockId, teamId, side, shares, coins, price, reason }`. `reason` is `order`, `liquidated`, `recalled` or `swap`. A team order shows as one trade per player.
+- **board row**: `{ rank, id, name, avatar, value, gain }`. `gain` is null on season boards.
+- `avatar` is a Discord hash: `https://cdn.discordapp.com/avatars/<id>/<avatar>.png?size=64`, or null.
+
+`GET /api/me`: `{ id, name, avatar, cash, value, rank, frozen, positions, pledges, trades }`
+- **position**: `{ target: 'stock' | 'team', id, side: 'long' | 'short', value, cost, profit, locked, closesAtPrice, players: [{ id, name, shares, value, closesAtPrice }] }`
+- **pledge**: `{ target, id, coins }`
+
+## Acting (logged in)
+
+| Call | Body | Answer |
+|---|---|---|
+| `POST /api/pledge` | `{ target, id, coins }`; sets the total, 0 removes it | `{ cash, pledges }` |
+| `POST /api/quote` | `{ target, id, side, coins or fraction }` | `{ coins, shares, fee, expect, fills, closesAt }` |
+| `POST /api/order` | the same plus `clientId` and `expect` | `{ coins, shares, fee, expect, fills }` |
+
+- `side`: `buy` and `short` take `coins`; `sell` and `cover` take `fraction` (0 to 1, 1 is everything).
+- For a short, `coins` is what the user puts in, fee included. It stays locked with the sale's coins.
+- Send the quote's `expect` with the order: it is refused (`slippage`) if the price got over 2% worse.
+- `clientId`: a fresh random string per order. Reuse the same one when retrying after a lost connection; it never trades twice.
+- `fills`: `[{ stockId, shares, coins, averagePrice, priceBefore, priceAfter }]`. A quote for a short has `closesAt: [{ stockId, price }]`, where each player's short closes by itself.
+- Error codes: `phase, frozen, cash, too_small, move_limit, slippage, cap_value, cap_shares, new_account, opposite_side, short_limit, gone, login, forbidden, bad_request, broken`.
+
+## Live prices
+
+WebSocket `/api/live`: `{ type: 'prices', at, prices: { stockId: price }, teams: { teamId: level } }`, only what changed, at most once a second. Send `ping`, get `pong`. After reconnecting, load `/api/market` again.
+
+## Logging in
+
+`GET /auth/login` goes to Discord and returns to `/`. `POST /auth/logout`. Locally: `/auth/dev?id=7&name=you`.

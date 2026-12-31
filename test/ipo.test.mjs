@@ -106,3 +106,14 @@ test('opening does not lift a freeze', () => {
 test('unknown pledge targets and crumbs are refused', () => {
   const m = ipoMarket(['a'], 1); assert.throws(() => pledge(m, 0, 'a', 100, T0, 'stock2'), code('gone')); assert.throws(() => pledge(m, 0, 'a', 0.5), code('too_small'));
 });
+test('after a roster change, a team pledge is judged player by player', () => {
+  const five = ['a', 'b', 'c', 'd', 'e'], m = ipoMarket([...five, 'f'], 1, { T: five });
+  pledge(m, 0, 'T', 5000, T0, 'team'); pledge(m, 0, 'f', 2000);
+  transact(m, () => { edit(m, 'teams', 'T').members = ['a', 'b', 'c', 'd', 'f']; });
+  assert.throws(() => pledge(m, 0, 'T', 5000, T0, 'team'), code('cap_value')); // same total, but f would hold 3,000
+  assert.throws(() => pledge(m, 0, 'T', 5100, season.ipoEnd - HOUR, 'team'), code('phase')); // e would lose its coins in the locked hours
+});
+test('a paused player takes no pledges, directly or through the team', () => {
+  const m = ipoMarket(['a', 'b'], 1, { T: ['a', 'b'] }); transact(m, () => { edit(m, 'stocks', 'a').frozen = true; });
+  assert.throws(() => pledge(m, 0, 'a', 100), code('frozen')); assert.throws(() => pledge(m, 0, 'T', 100, T0, 'team'), code('frozen'));
+});

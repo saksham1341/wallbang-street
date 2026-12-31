@@ -1,0 +1,35 @@
+// Local testing: a season in any phase, with made-up people who pledged and traded for a few days.
+import { season as S } from '../src/engine/params.mjs';
+const HOUR = 36e5, DAY = 24 * HOUR;
+const NAMES = ['jett diff', 'eco frag', 'sage main btw', 'one tap andy', 'whiffmaster', 'spike rusher', 'lurk or feed', 'no comms', 'ace dreamer', 'silver forever', 'op crutch', 'util dump'];
+
+export function fillWithCrowd(service, { phase, teams, crowd, clock, dates }) {
+  service.seed(teams);
+  if (phase === 'soon') return;
+  const at = (t) => clock(t), pick = (a) => a[Math.floor(Math.random() * a.length)], calm = (fn) => { try { fn(); } catch (e) { if (!e.code) throw e; } };
+  const players = teams.flatMap((t) => t.players.map((p) => p.id)), fame = players.map(() => Math.random() ** 4 + 0.02), total = fame.reduce((a, b) => a + b);
+  const famous = () => { let x = Math.random() * total; return players[Math.max(0, fame.findIndex((f) => (x -= f) <= 0))]; };
+  const ids = Array.from({ length: crowd }, (_, i) => String(1000 + i));
+  at(dates.ipoStart + HOUR);
+  ids.forEach((id, i) => service.login({ id, name: `${NAMES[i % NAMES.length]}${i >= NAMES.length ? ` ${Math.ceil(i / NAMES.length)}` : ''}` }));
+  for (const id of ids) for (let i = 0; i < 9; i++) { const team = Math.random() < 0.3; calm(() => service.pledge(id, { target: team ? 'team' : 'stock', id: team ? pick(teams).team : famous(), coins: Math.round(200 + Math.random() * 1300) })); }
+  if (phase === 'ipo') return;
+  at(dates.ipoEnd); service.tick();
+  if (phase === 'closed') return;
+  at(dates.open); service.tick();
+  const end = Math.min(Date.now(), S.checkpoints.at(-1).closesAt); let n = 0;
+  for (let t = dates.open + HOUR; t <= end; t += HOUR) {
+    at(t); service.tick();
+    const hot = famous(), mood = Math.random() < 0.5;
+    for (let i = 0; i < crowd / 6; i++) {
+      const id = pick(ids), on = Math.random() < 0.4 ? hot : famous(), side = on === hot ? (mood ? 'buy' : pick(['sell', 'short'])) : pick(['buy', 'buy', 'sell', 'short', 'cover']), team = Math.random() < 0.15;
+      calm(() => service.order(id, { target: team ? 'team' : 'stock', id: team ? pick(teams).team : on, side, clientId: `d${n++}`, ...(side === 'buy' || side === 'short' ? { coins: Math.round(20 + Math.random() * 400) } : { fraction: pick([0.5, 1]) }) }));
+    }
+  }
+  at(Date.now()); service.tick();
+}
+/** Season dates that put `now` in the wanted phase. */
+fillWithCrowd.dates = (phase, now) => {
+  const start = { soon: now + 2 * DAY, ipo: now - 1.5 * DAY, closed: now - 3.2 * DAY, live: now - 9 * DAY, ended: now - 40 * DAY }[phase], ends = phase === 'ended' ? 5 : 21, open = start + 3.5 * DAY;
+  return { ipoStart: start, ipoEnd: start + 3 * DAY, open, checkpoints: S.checkpoints.map((c, i) => ({ id: c.id, name: c.name, closesAt: Math.ceil((open + (i === 0 && phase === 'live' ? 3 : ends * (i + 1)) * DAY) / HOUR) * HOUR })) };
+};
