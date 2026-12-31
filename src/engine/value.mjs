@@ -24,3 +24,25 @@ export function accountValue(m, accountId) {
   for (const w of m.swaps.values()) v += w.proceeds?.[accountId] || 0;
   return v;
 }
+
+/** Every account's value now. */
+export const sampleValues = (m) => new Map([...m.accounts.keys()].map((id) => [id, accountValue(m, id)]));
+
+/**
+ * A leaderboard from value samples (the hourly ones of the last 72 hours; for a live board, just the current one).
+ * With a baseline it ranks by gain since then, and accounts that did not exist then are left out.
+ */
+export function board(samples, { baseline = null, exclude = new Set() } = {}) {
+  const sum = new Map();
+  for (const s of samples) for (const [id, v] of s) { const x = sum.get(id) || [0, 0]; x[0] += v; x[1]++; sum.set(id, x); }
+  const rows = [];
+  for (const [accountId, [t, n]] of sum) {
+    if (exclude.has(accountId) || (baseline && !baseline.get(accountId))) continue;
+    const value = t / n;
+    rows.push({ accountId, value, gain: baseline ? value / baseline.get(accountId) - 1 : null });
+  }
+  const by = baseline ? 'gain' : 'value';
+  rows.sort((a, b) => b[by] - a[by] || (a.accountId < b.accountId ? -1 : 1));
+  rows.forEach((r, i) => { r.rank = i && rows[i - 1][by] === r[by] ? rows[i - 1].rank : i + 1; });
+  return rows;
+}
