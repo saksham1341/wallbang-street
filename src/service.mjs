@@ -24,6 +24,8 @@ const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'short
 /** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */
 const keyOf = (kind, t) => [kind, t.team, ...t.players.map((p) => p.id).sort()].join('|');
 
+/** A score, for everyone to see: gain as a fraction, to 0.1%. */
+const score = (value, from) => Math.round((value / from - 1) * 1000) / 1000 || 0;
 export class Service {
   constructor({ sql, now = Date.now, send = () => {}, alert = () => {} }) {
     Object.assign(this, { now, send, alert, sql, store: new Store(sql), dirty: new Set() });
@@ -259,7 +261,7 @@ export class Service {
   // ---- reading
   #price(s) { return price(s.R, this.m.k || this.m.params.minDepth, this.m.params.floor); }
   #who(id, m = this.m) { if (id.startsWith('team:')) return { id: null, name: `${id.slice(5)} roster change`, avatar: null }; const a = m.accounts.get(id); return { id, name: a?.name ?? 'someone', avatar: a?.avatar ?? null }; }
-  #rows(b, m = this.m) { return b.slice(0, TOP).map((r) => ({ rank: r.rank, ...this.#who(r.accountId, m), value: coins(r.value), gain: r.gain })); }
+  #rows(b, m = this.m) { return b.slice(0, TOP).map((r) => ({ rank: r.rank, ...this.#who(r.accountId, m), score: score(r.gain === null ? r.value : 1 + r.gain, r.gain === null ? m.params.startCash * U : 1) })); }
   /** For everyone to see, so without who it was; only roster changes are named. */
   #trade(t) { return { at: t.at, who: t.accountId.startsWith('team:') ? this.#who(t.accountId) : null, stockId: t.stockId, teamId: t.teamId, side: t.side, shares: t.n / U, coins: coins(t.coins), price: t.priceAfter, reason: t.reason }; }
 
@@ -313,11 +315,12 @@ export class Service {
     return { ...this.#who(id), cash: coins(a.cash), value: coins(value), frozen: a.frozen, rank: this.#live().season.find((r) => r.accountId === id)?.rank ?? null, positions: this.#positions(id),
       recaps: this.closed.length ? ((has) => this.closed.map((c) => c.id).filter((c) => has.has(c)))(new Set(this.store.recapsOf(id))) : [], pledges: [...this.m.pledges.values()].filter((p) => p.accountId === id).map((p) => ({ target: p.target, id: p.targetId, coins: coins(p.coins) })), trades: this.log.filter((t) => t.accountId === id).slice(-30).reverse().map((t) => this.#trade(t)) };
   }
+  /** Everyone's score and rank, as of the last full hour: live ones would drop by the fee the moment someone trades, and so tell whose trade it was. */
   #live() {
     return this.#memo('live', 120_000, () => {
-      const now = [sampleValues(this.m)], c = this.#checkpoints().find((x) => !this.closed.some((y) => y.id === x.id)), exclude = this.#excluded();
+      const now = this.lastHour ? this.store.samples(this.lastHour - 1, this.lastHour) : [sampleValues(this.m)], c = this.#checkpoints().find((x) => !this.closed.some((y) => y.id === x.id)), exclude = this.#excluded();
       const base = c && this.store.get(`baseline:${c.id}`);
-      return { season: board(now, { exclude }), checkpoint: base && { id: c.id, name: c.name, closesAt: c.closesAt, rows: board(now, { exclude, baseline: new Map(base) }) } };
+      return { values: now[0] || new Map(), season: board(now, { exclude }), checkpoint: base && { id: c.id, name: c.name, closesAt: c.closesAt, rows: board(now, { exclude, baseline: new Map(base) }) } };
     });
   }
   boards() { const l = this.#live(); return { season: this.#rows(l.season), checkpoint: l.checkpoint ? { ...l.checkpoint, rows: this.#rows(l.checkpoint.rows) } : null, closed: this.closed }; }
@@ -332,7 +335,8 @@ export class Service {
   recap(key) {
     const [, checkpoint, id] = /^([^-]+)-(.+)$/.exec(key ?? '') || [];
     if (!this.m.accounts.get(id)?.shared?.includes(checkpoint)) throw new OrderError('gone', 'No such recap.');
-    return this.#recap(id, checkpoint);
+    const { start, value, ...r } = this.#recap(id, checkpoint); // what someone is worth is theirs to know
+    return r;
   }
   share(id, body) {
     const { checkpoint, on } = body || {}, r = this.mine(id, checkpoint);
@@ -341,7 +345,7 @@ export class Service {
   }
   profile(id) {
     const a = this.m.accounts.get(id) || bad('No such account.');
-    return { ...this.#who(id), joined: a.createdAt, value: coins(accountValue(this.m, id)), rank: this.#live().season.find((r) => r.accountId === id)?.rank ?? null,
+    return { ...this.#who(id), joined: a.createdAt, score: score(this.#live().values.get(id) ?? this.m.params.startCash * U, this.m.params.startCash * U), rank: this.#live().season.find((r) => r.accountId === id)?.rank ?? null,
       finishes: this.closed.flatMap((c) => { const r = c.rows.find((x) => x.id === id); return r ? [{ checkpoint: c.name, rank: r.rank }] : []; }) };
   }
 

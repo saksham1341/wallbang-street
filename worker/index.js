@@ -9,11 +9,11 @@ export { Market } from './market.js';
 export { Painter } from './painter.js';
 
 const json = (v, status = 200, headers = {}) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
-const PUBLIC = { '/api/market': 5, '/api/stock': 10, '/api/team': 10, '/api/boards': 60, '/api/profile': 30, '/api/recap': 30 }; // seconds in the edge cache
+const PUBLIC = { '/api/market': 5, '/api/stock': 10, '/api/team': 10, '/api/boards': 60, '/api/profile': 30, '/api/recap': 0 }; // seconds in the edge cache; a recap's owner can take it back, so it is asked for every time
 
 /** One public API answer, from this data centre's cache when it's fresh enough. */
 async function publicAnswer(name, id, origin, env) {
-  const path = `/api/${name}`, keyed = new Request(`${origin}${path}${id && `?id=${encodeURIComponent(id)}`}`), cache = env.DEV_LOGIN === 'on' ? null : caches.default;
+  const path = `/api/${name}`, keyed = new Request(`${origin}${path}${id && `?id=${encodeURIComponent(id)}`}`), cache = env.DEV_LOGIN === 'on' || !PUBLIC[path] ? null : caches.default;
   const hit = await cache?.match(keyed);
   if (hit) return new Response(hit.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
   const { status, body } = await env.MARKET.get(env.MARKET.idFromName('main')).call(name, ...(id ? [id] : [])), res = json(body, status);
@@ -36,12 +36,14 @@ async function page(req, url, env, ctx) {
   if (url.pathname.length > 1 && url.pathname.endsWith('/')) return new Response(null, { status: 301, headers: { location: url.pathname.replace(/^\/+/, '/').replace(/\/+$/, '') || '/' } });
   const image = imageRoute(url.pathname), file = FILES[url.pathname], route = image || parseRoute(url.pathname), origin = originOf(url, env), lost = route.page === 'lost' && !file;
   // one entry per real address, whatever the query or spelling; the asked-for host is part of it, so hosts never mix
-  const key = lost ? null : new Request(`${url.origin}/__kept${image ? '/og' : ''}${file ? url.pathname : pathOf(route)}`), cache = env.DEV_LOGIN === 'on' || lost ? null : caches.default;
-  const reply = (res) => { const out = new Response(req.method === 'HEAD' ? null : res.body, res); for (const [k, v] of Object.entries({ ...SAFE, 'cache-control': image ? `public, max-age=${IMAGE_KEPT}` : 'no-cache' })) out.headers.set(k, v); return out; };
-  const hit = await cache?.match(key);
+  const key = lost ? null : new Request(`${url.origin}/__kept${image ? '/og' : ''}${file ? url.pathname : pathOf(route)}`), personal = route.page === 'recap', cache = env.DEV_LOGIN === 'on' || lost || (personal && !image) ? null : caches.default;
+  const reply = (res) => { const out = new Response(req.method === 'HEAD' ? null : res.body, res); for (const [k, v] of Object.entries({ ...SAFE, 'cache-control': image && !personal ? `public, max-age=${IMAGE_KEPT}` : 'no-cache' })) out.headers.set(k, v); return out; };
+  const read = async (name, id = '') => { const r = await publicAnswer(name, id, url.origin, env); if (r.ok) return r.json(); if (r.status < 500) return null; throw new Error(`${name}: ${r.status}`); };
+  let recap = null;
+  if (personal) try { recap = await read('recap', route.id); if (image && !recap) return new Response('Not found', { status: 404, headers: { 'x-robots-tag': 'noindex', 'cache-control': 'no-store' } }); } catch (e) { console.error('recap', e.message); if (image) return new Response('Try again in a moment', { status: 503, headers: { 'retry-after': '30' } }); }
+  const hit = await cache?.match(key); // a recap's picture only gets here while it is shared
   if (hit) return reply(hit);
 
-  const read = async (name, id = '') => { const r = await publicAnswer(name, id, url.origin, env); if (r.ok) return r.json(); if (r.status < 500) return null; throw new Error(`${name}: ${r.status}`); };
   const shell = async () => (await env.ASSETS.fetch(new Request(`${url.origin}/`))).text();
   const reading = (type) => ({ 'content-type': `${type}; charset=utf-8` });
   let made;
@@ -49,13 +51,13 @@ async function page(req, url, env, ctx) {
     const market = await read('market');
     if (file) made = new Response(file[0](origin, market), { headers: reading(file[1]) });
     else if (image) {
-      const recap = route.page === 'recap' && await read('recap', route.id), team = route.page === 'team', x = recap || route.id && route.page !== 'recap' && (team ? market.teams : market.stocks).find((t) => t.id === route.id);
+      const team = route.page === 'team', x = recap || route.id && route.page !== 'recap' && (team ? market.teams : market.stocks).find((t) => t.id === route.id);
       if (route.id && !x) return new Response('Not found', { status: 404, headers: { 'x-robots-tag': 'noindex' } });
       const svg = route.page === 'front' ? frontImage() : route.page === 'home' ? homeImage(market) : recap ? recapImage(recap, new Map([...market.stocks, ...market.teams].map((t) => [t.id, t.name]))) : route.page === 'boards' ? boardsImage(await read('boards'))
         : assetImage({ kind: route.page, x, teamName: team ? x.name : market.teams.find((t) => t.id === x.team)?.name, phase: market.phase, points: ['live', 'ended'].includes(market.phase) ? (await read(team ? 'team' : 'stock', route.id))?.points : [] });
       made = new Response(await env.PAINTER.get(env.PAINTER.idFromName('main')).paint(svg), { headers: { 'content-type': 'image/png', 'x-robots-tag': 'noindex' } });
     } else {
-      const about = describe(route, { market, boards: route.page === 'boards' ? await read('boards') : null, profile: route.page === 'profile' ? await read('profile', route.id) : null, recap: route.page === 'recap' ? await read('recap', route.id) : null });
+      const about = describe(route, { market, boards: route.page === 'boards' ? await read('boards') : null, profile: route.page === 'profile' ? await read('profile', route.id) : null, recap });
       made = new Response(render(await shell(), route, about, origin, Date.now()), { status: about.status || 200, headers: { ...reading('text/html'), ...(about.noindex ? { 'x-robots-tag': 'noindex' } : {}) } });
     }
   } catch (e) {

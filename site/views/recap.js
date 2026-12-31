@@ -25,7 +25,7 @@ export default function recap(root, { id: key }) {
     const card = (title, p, none) => (p ? h('a.spot', { href: to(p) }, block('div.top', teamOf(p), h('span.team', title), h('h3', { class: nameOf(p.target, p.id).length > 9 ? 'long' : '' }, nameOf(p.target, p.id))), h('div.fact', h('b', { class: way(p.profit) }, signed(p.profit)), h('small', p.side === 'short' ? 'coins, short' : 'coins'))) : h('div.spot.none', h('span.team', title), h('p', none)));
     fill(el,
       h('section.worth', h('div', h('h1', `${r.checkpoint.name} recap`), h('b.huge', gainText(r.gain)), h('a.by', { href: link('profile', r.id) }, face(r), r.name)),
-        h('dl', r.rank && h('div', h('dt', 'Rank'), h('dd', `#${r.rank}`, h('small', ` of ${coins(r.of)}`))), h('div', h('dt', 'Worth'), h('dd', coins(r.value))), h('div', h('dt', 'Orders'), h('dd', coins(r.trades))))),
+        h('dl', r.rank && h('div', h('dt', 'Rank'), h('dd', `#${r.rank}`, h('small', ` of ${coins(r.of)}`))), mine && h('div', h('dt', 'Worth'), h('dd', coins(r.value))), h('div', h('dt', 'Orders'), h('dd', coins(r.trades))))),
       mine && sharing(r),
       h('div.spots.two', card('Best trade', best, 'No winners'), card('Worst trade', worst, 'No losers')),
       h('section.panel', h('h2', count(r.picks.length, 'pick')), h('ul.mates', r.picks.map((p) => h('li', h('a', { href: to(p) }, badge(teamOf(p)), h('b', nameOf(p.target, p.id), p.side === 'short' && h('small', ' short')), h('span.gain', { class: way(p.profit) }, signed(p.profit))))))));

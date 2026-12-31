@@ -10,7 +10,7 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 | `GET /api/stock?id=` | `{ stock, points: [[at, price]], trades }` |
 | `GET /api/team?id=` | `{ team, points: [[at, level]], trades }` |
 | `GET /api/boards` | `{ season: rows, checkpoint: { id, name, closesAt, rows } or null, closed: [{ id, name, closedAt, rows, results, season? }] }`; top 100 each. `results`: `{ fans, trades, climb: { id, change }, drop: { id, change }, held: { id, holders }, shorted: { id, shorted } }`, any of the last four may be null |
-| `GET /api/profile?id=` | `{ id, name, avatar, joined, value, rank, finishes: [{ checkpoint, rank }] }` |
+| `GET /api/profile?id=` | `{ id, name, avatar, joined, score, rank, finishes: [{ checkpoint, rank }] }` |
 | `GET /api/recap?id=kickoff-<account id>` | A recap its owner shares, below; 409 `gone` for any other |
 | `GET /api/mine?id=kickoff` | Your own recap, with `shared` |
 | `GET /api/me` | The logged-in user, below. 401 `login` when logged out |
@@ -23,7 +23,7 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 - **team**: `{ id, name, region, players: [stock id], level, change24h, holders, pledged }`. `level` starts at 100. A team may have under five players.
 - **swaps**: running roster changes, `[{ team, out: stock id, in: stock id, done }]`, `done` from 0 to 1.
 - **trade**: `{ at, who: { id, name, avatar }, stockId, teamId, side, shares, coins, price, reason }`. `reason` is `order`, `liquidated`, `recalled` or `swap`. For `swap`, `who.id` is null and `who.name` is the team's roster change. A team order shows as one trade per player.
-- **board row**: `{ rank, id, name, avatar, value, gain }`. `gain` is null on season boards.
+- **board row**: `{ rank, id, name, avatar, score }`. `score` is the gain as a fraction (0.05 is 5%): since the checkpoint began, or on season boards since the start. Scores and ranks are as of the last full hour, to 0.1%; nobody else's worth is public. Your own `value` in `/api/me` is live and exact.
 - `avatar` is a Discord hash: `https://cdn.discordapp.com/avatars/<id>/<avatar>.png?size=64`, or null.
 
 `GET /api/me`: `{ id, name, avatar, cash, value, rank, frozen, positions, pledges, trades }`
@@ -31,7 +31,7 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 - **pledge**: `{ target, id, coins }`
 - `recaps`: ids of the finished checkpoints there is a recap for
 
-**Recap**: `{ id, name, avatar, checkpoint: { id, name, closedAt }, rank, of, gain, start, value, trades, picks: [{ target, id, side, profit }] }`, best pick first. The profits add up to `value - start`. `rank` is null for someone who joined midway.
+**Recap**: `{ id, name, avatar, checkpoint: { id, name, closedAt }, rank, of, gain, start, value, trades, picks: [{ target, id, side, profit }] }`, best pick first. The profits add up to `value - start`. `rank` is null for someone who joined midway. A shared recap comes without `start` and `value`.
 
 **What stays private**: `trades` in public answers have `who: null` (roster changes keep their name), and nobody's positions are public.
 

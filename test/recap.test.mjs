@@ -24,7 +24,7 @@ const sum = (r) => r.picks.reduce((t, p) => t + p.profit, 0);
 test('nobody can see who traded or what someone holds', () => {
   const { s, go } = opened(); go(3, 'buy', 'a0', 200); go(4, 'short', 'c0', 200); go(5, 'buy', 'A', 300, 'team');
   for (const x of [s.stock('a0'), s.stock('c0'), s.team('A')]) { assert.ok(x.trades.length); assert.doesNotMatch(JSON.stringify(x.trades), /user \d|"id"|avatar/); assert.equal(x.trades[0].who, null); }
-  const p = s.profile('4'); assert.deepEqual(Object.keys(p).sort(), ['avatar', 'finishes', 'id', 'joined', 'name', 'rank', 'value']);
+  const p = s.profile('4'); assert.deepEqual(Object.keys(p).sort(), ['avatar', 'finishes', 'id', 'joined', 'name', 'rank', 'score']);
   assert.ok(s.me('4').positions.length && s.me('4').trades.length, 'you still see your own');
 });
 test('a recap’s picks add up to what the account gained, through buys, sells, shorts and teams', () => {
@@ -67,7 +67,7 @@ test('a recap is private until its owner shares it, and again after they stop', 
   const b = opened(), s = b.s; b.go(1, 'buy', 'a1', 300); refused(() => s.mine('1', 'kickoff')); refused(() => s.share('1', { checkpoint: 'kickoff', on: true })); b.close(K);
   refused(() => s.recap('kickoff-1')); assert.equal(s.mine('1', 'kickoff').shared, false);
   s.share('1', { checkpoint: 'kickoff', on: true }); assert.equal(s.recap('kickoff-1').name, 'user 1'); assert.equal(s.mine('1', 'kickoff').shared, true);
-  assert.doesNotMatch(JSON.stringify(s.recap('kickoff-1')), /held|shared/); refused(() => s.recap('kickoff-2'));
+  assert.doesNotMatch(JSON.stringify(s.recap('kickoff-1')), /held|shared|"value"|"start"/); refused(() => s.recap('kickoff-2'));
   assert.ok(b.make().recap('kickoff-1')); s.admin('rebuild'); assert.ok(s.recap('kickoff-1')); assert.equal(s.admin('verify').same, true);
   s.share('1', { checkpoint: 'kickoff', on: false }); refused(() => s.recap('kickoff-1'));
   for (const x of ['', 'kickoff', 'kickoff-', '-1', 'kickoff-__proto__', 'nope-1', undefined]) refused(() => s.recap(x));
@@ -76,4 +76,11 @@ test('someone who joined midway gets a recap from their first coins, without a r
   const b = opened(); b.clock.t += HOUR; b.s.login({ id: '99', name: 'late' }); b.go(99, 'buy', 'a0', 100); b.close(K);
   const x = b.s.mine('99', 'kickoff'); assert.equal(x.rank, null); assert.equal(x.start, 10_000); assert.ok(Math.abs(sum(x) - (x.value - x.start)) < 0.1);
   b.s.login({ id: '98', name: 'idle' }); refused(() => b.s.mine('98', 'kickoff'));
+});
+test('a trade does not show up in anyone’s public worth until the hour, and then only roughly', () => {
+  const { s, go, clock } = opened(), seen = () => { clock.t += 3 * 6e4; return JSON.stringify([s.profile('3'), s.boards().season, s.boards().checkpoint]); };
+  clock.t += 6e4; const before = seen(), own = s.me('3').value; assert.ok(go(3, 'buy', 'a0', 200)); assert.ok(s.me('3').value < own, 'you see your own at once'); assert.equal(seen(), before);
+  s.login({ id: '77', name: 'new' }); assert.equal(s.profile('77').score, 0);
+  clock.t = S.open + HOUR; s.tick(); clock.t += 3 * 6e4; const p = s.profile('3'), r = s.boards().season.find((x) => x.id === '3'); assert.equal(r.score, p.score); assert.notEqual(p.score, 0);
+  for (const x of [p, ...s.boards().season, ...s.boards().checkpoint.rows]) { assert.equal(x.score, Math.round(x.score * 1000) / 1000); assert.ok(!('value' in x) && !('gain' in x)); }
 });

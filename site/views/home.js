@@ -1,7 +1,7 @@
 // Home: the IPO board while pledging, a countdown before and after it, the market once trading opens, the podium at the end.
 import { h, fill, link, api, coins, cash, price, change, search, day, dayTime, percent } from '../lib.js';
 import { state, now, nameOf, playersOf } from '../store.js';
-import { playerCard, teamCard, block, clock, coin, money, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState } from '../ui.js';
+import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState } from '../ui.js';
 import { get } from '../api.js';
 import { openTicket } from '../ticket.js';
 
@@ -67,7 +67,7 @@ function ended() {
   if (finale && finale.me === state.me?.id) return finale.el;
   const side = h('div.until'), el = hero('GG. Season over', 'Thanks for playing. Fresh start next season.', [h('a.btn.big', { href: link('boards') }, 'Final leaderboard'), state.me ? h('a.btn.ghost', { href: link('portfolio') }, 'My season') : null], side);
   fill(side, h('h2', 'Season champion'), h('div.skeleton.short'));
-  get(api('boards')).then((b) => { const r = b.closed.find((c) => c.season)?.season[0]; if (r) fill(side, h('h2', 'Season champion'), h('a.champ', { href: link('profile', r.id) }, face(r), h('b', r.name)), h('p', 'Finished with ', money(coins(r.value)), '. Respect.')); else side.remove(); }).catch(() => side.remove());
+  get(api('boards')).then((b) => { const r = b.closed.find((c) => c.season)?.season[0]; if (r) fill(side, h('h2', 'Season champion'), h('a.champ', { href: link('profile', r.id) }, face(r), h('b', r.name)), h('p', 'Finished at ', moveChip(r.score), '. Respect.')); else side.remove(); }).catch(() => side.remove());
   finale = { me: state.me?.id, el };
   return el;
 }
