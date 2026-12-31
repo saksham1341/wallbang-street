@@ -18,8 +18,8 @@ function page(root, target, id) {
     const x = thing(target, id), name = isTeam ? x.name : teamName(x), swap = (state.market.swaps || []).filter((w) => (isTeam ? w.team === id : w.in === id || w.out === id));
     repaint(top,
       block('header.banner', name, isTeam ? h('span.team', x.region) : state.teams.has(x.team) ? h('a.team', { href: link('team', x.team), 'data-k': 'team' }, `${name} · ${x.region}`) : h('span.team', 'No team right now'), h('h1', { class: x.name.length > 12 ? 'long' : '' }, x.name)),
-      swap.map((w) => note('info', h('b', 'Roster change: '), h('a', { href: link('player', w.out) }, nameOf('stock', w.out)), ' out, ', h('a', { href: link('player', w.in) }, nameOf('stock', w.in)), ` in. ${percent(w.done)} done. `, isTeam ? 'Everyone backing this team is moved over bit by bit, nothing to do.' : `Coins backing ${nameOf('team', w.team)} move over bit by bit.`)),
-      isTeam && x.players.length < 5 && note('info', x.players.length ? `Only ${count(x.players.length, 'player')} confirmed. Backing this team splits your coins over them.` : 'No players confirmed yet, so there is nothing to back.'),
+      swap.map((w) => note('info', h('b', 'Roster change: '), h('a', { href: link('player', w.out) }, nameOf('stock', w.out)), ' out, ', h('a', { href: link('player', w.in) }, nameOf('stock', w.in)), ` in. ${percent(w.done)} done. `, isTeam ? 'Everyone who holds this team is moved over bit by bit, nothing to do.' : `Coins invested in ${nameOf('team', w.team)} move over bit by bit.`)),
+      isTeam && x.players.length < 5 && note('info', x.players.length ? `Only ${count(x.players.length, 'player')} confirmed. Buying this team splits your coins over them.` : 'No players confirmed yet, so there is nothing to buy.'),
       !isTeam && x.frozen && note('warn', 'Trading in this player is paused for now.'));
   }
   function paintAct() {
@@ -27,23 +27,23 @@ function page(root, target, id) {
     const held = state.me?.positions.find((p) => p.target === target && p.id === id), pledge = state.me?.pledges.find((p) => p.target === target && p.id === id), who = isTeam ? 'the team' : x.name;
     const closes = isTeam ? x.players.map((p) => state.stocks.get(p)?.closesAt).find(Boolean) : x.closesAt;
     const big = m.phase === 'soon' ? h('div.now', h('h2', 'Not open yet')) : ipo
-      ? h('div.now', h('span.quiet', 'Pledged so far'), h('b.huge', coin(), coins(x.pledged)), h('span.quiet', count(x.holders, 'fan')))
+      ? h('div.now', h('span.quiet', 'Invested so far'), h('b.huge', coin(), coins(x.pledged)), h('span.quiet', count(x.holders, 'fan')))
       : h('div.now', h('span.quiet', isTeam ? 'Team level (started at 100)' : 'Price per share'), livePrice(target, id, 'b.huge'), liveMove(target, id, 'today'));
-    const buttons = can === 'pledge' ? actButton(target, x, pledge ? `Change my pledge (${coins(pledge.coins)})` : isTeam ? 'Back the whole team' : 'Pledge coins', { cls: 'btn big' })
-      : can === 'trade' ? (!held ? [actButton(target, x, isTeam ? 'Back the team' : 'Buy', { side: 'buy', cls: 'btn big' }), actButton(target, x, ['Bet against', h('small', 'short')], { side: 'short', cls: 'btn big short' })]
-        : held.side === 'long' ? [actButton(target, x, 'Buy more', { side: 'buy', cls: 'btn big' }), actButton(target, x, 'Sell', { side: 'sell', cls: 'btn big calm' })] : [actButton(target, x, 'Close the bet', { side: 'cover', cls: 'btn big short' }), actButton(target, x, 'Bet more', { side: 'short', cls: 'btn ghost' })]) : null;
-    const why = can ? null : state.me?.frozen ? 'Your account is frozen, so you can look but not trade.' : m.phase === 'soon' ? `Pledges open ${dayTime(m.dates.ipoStart)}.` : m.phase === 'closed' ? `Trading opens ${dayTime(m.dates.open)}.` : m.phase === 'ended' ? 'The season is over. This is the final price.' : isTeam && x.players.length && x.players.some((p) => state.stocks.get(p)?.status === 'ipo') ? 'Some of these players are still in their IPO. Pick players one by one until it ends.' : null;
+    const buttons = can === 'pledge' ? actButton(target, x, pledge ? `Change my investment (${coins(pledge.coins)})` : isTeam ? 'Invest in team' : 'Invest', { cls: 'btn big' })
+      : can === 'trade' ? (!held ? [actButton(target, x, isTeam ? 'Buy team' : 'Buy', { side: 'buy', cls: 'btn big' }), actButton(target, x, isTeam ? 'Short team' : 'Short', { side: 'short', cls: 'btn big short' })]
+        : held.side === 'long' ? [actButton(target, x, 'Buy more', { side: 'buy', cls: 'btn big' }), actButton(target, x, 'Sell', { side: 'sell', cls: 'btn big calm' })] : [actButton(target, x, 'Close short', { side: 'cover', cls: 'btn big short' }), actButton(target, x, 'Short more', { side: 'short', cls: 'btn ghost' })]) : null;
+    const why = can ? null : state.me?.frozen ? 'Your account is frozen, so you can look but not trade.' : m.phase === 'soon' ? `The IPO opens ${dayTime(m.dates.ipoStart)}.` : m.phase === 'closed' ? `Trading opens ${dayTime(m.dates.open)}.` : m.phase === 'ended' ? 'The season is over. This is the final price.' : isTeam && x.players.length && x.players.some((p) => state.stocks.get(p)?.status === 'ipo') ? 'Some of these players are still in their IPO. Pick players one by one until it ends.' : null;
     const mixed = !isTeam && can === 'trade' && held?.side !== 'short' ? state.me?.positions.find((p) => p.target === 'team' && p.players.some((q) => q.id === id)) : null;
     repaint(act, h('div.actcard', big, h('div.actions', buttons), why && h('p.quiet', why),
-      m.phase === 'live' && ipo && closes && h('div.listing', h('p', h('b', 'New on the market. '), 'Pledge now; everyone gets the same opening price when this runs out:'), clock(closes, 'IPO closes in')),
-      held && h('div.held', { class: held.side }, h('span.tagline', held.side === 'long' ? 'You own' : 'You’re betting against'), h('b', money(coins(held.value))), h('span', { class: `move ${held.profit < 0 ? 'down' : held.profit > 0 ? 'up' : 'flat'}` }, `${held.profit < 0 ? '▼' : held.profit > 0 ? '▲' : ''} ${signed(held.profit)} coins`),
+      m.phase === 'live' && ipo && closes && h('div.listing', h('p', h('b', 'New on the market. '), 'Invest now; everyone gets the same opening price when this runs out:'), clock(closes, 'IPO closes in')),
+      held && h('div.held', { class: held.side }, h('span.tagline', held.side === 'long' ? 'You own' : 'Your short'), h('b', money(coins(held.value))), h('span', { class: `move ${held.profit < 0 ? 'down' : held.profit > 0 ? 'up' : 'flat'}` }, `${held.profit < 0 ? '▼' : held.profit > 0 ? '▲' : ''} ${signed(held.profit)} coins`),
         held.closesAtPrice && h('p.quiet', `Closes by itself if the price hits ${price(held.closesAtPrice)}.`)),
-      mixed && h('p.quiet', `You’re also ${mixed.side === 'long' ? 'backing' : 'betting against'} ${who} through ${nameOf('team', mixed.id)}.`),
-      m.phase === 'live' && !ipo && h('div.facts', h('span', count(x.holders, 'backer')), !isTeam && h('span', x.shorted > 0.0005 ? `${percent(x.shorted)} of shares bet against` : 'No haters yet'), thin(x))));
+      mixed && h('p.quiet', `You’re also ${mixed.side === 'long' ? 'holding' : 'short on'} ${who} through ${nameOf('team', mixed.id)}.`),
+      m.phase === 'live' && !ipo && h('div.facts', h('span', count(x.holders, 'holder')), !isTeam && h('span', x.shorted > 0.0005 ? `${percent(x.shorted)} of shares shorted` : 'No haters yet'), thin(x))));
   }
   function paintAbout() {
     const x = thing(target, id), ids = isTeam ? x.players : (state.teams.get(x.team)?.players || []).filter((p) => p !== id);
-    repaint(about, ids.length ? h('section.panel', h('h2', isTeam ? 'The roster' : 'Teammates'), h('ul.mates', ids.map((p) => { const s = state.stocks.get(p); return s && h('li', h('a', { href: link('player', p), 'data-k': `p:${p}` }, badge(teamName(s)), h('b', s.name), s.status === 'ipo' ? state.market.phase !== 'soon' && h('span.quiet', `${coins(s.pledged)} pledged`) : [livePrice('stock', p), liveMove('stock', p)])); }))) : null,
+    repaint(about, ids.length ? h('section.panel', h('h2', isTeam ? 'The roster' : 'Teammates'), h('ul.mates', ids.map((p) => { const s = state.stocks.get(p); return s && h('li', h('a', { href: link('player', p), 'data-k': `p:${p}` }, badge(teamName(s)), h('b', s.name), s.status === 'ipo' ? state.market.phase !== 'soon' && h('span.quiet', `${coins(s.pledged)} invested`) : [livePrice('stock', p), liveMove('stock', p)])); }))) : null,
       isTeam && h('p.out', h('a', { href: calendarTeam(state.market.season, x.name), target: '_blank', rel: 'noopener' }, `${x.name}’s matches on the calendar ↗`)));
   }
   async function load() {

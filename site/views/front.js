@@ -5,15 +5,15 @@ import { clock, livePrice, liveMove, repaint, teamName } from '../ui.js';
 import { spot } from './home.js';
 
 const NOW = {
-  soon: (m) => ['The buy phase is about to start. First pledges open in:', m.dates.ipoStart, 'Scout the rosters'],
+  soon: (m) => ['The buy phase is about to start. The IPO opens in:', m.dates.ipoStart, 'Scout the rosters'],
   ipo: (m) => ['Buy phase is on. Put your coins on players before the clock runs out:', m.dates.ipoEnd, 'Pick your players'],
   closed: (m) => ['Opening prices are in. Trading starts in:', m.dates.open, 'See the prices'],
   live: () => ['Trading is open. The biggest movers right now:', null, 'Enter the market'],
-  ended: () => ['GG. The season is over and the final ranks are in.', null, 'See how it ended'],
+  ended: () => ['GG. The season is over and the final leaderboard is in.', null, 'See how it ended'],
 };
 export default function front(root) {
   const door = h('section.door');
-  root.append(h('div.lobby', h('h1', h('span', 'Fake coins. '), h('span', 'Real opinions.')), h('p.lede', 'The stock market for esports fans: buy the pros you believe in, bet against the ones you don’t, and prove you read the game best.'),
+  root.append(h('div.lobby', h('h1', h('span', 'Fake coins. '), h('span', 'Real opinions.')), h('p.lede', 'The stock market for esports fans: buy the pros you believe in, short the ones you don’t, and prove you read the game best.'),
     h('div.doors', door, h('section.door.later', h('h2', 'CS2'), h('p', 'Coming soon')))));
   function paint() {
     const m = state.market, [text, until, go] = NOW[m.phase](m);

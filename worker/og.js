@@ -59,8 +59,8 @@ export function assetImage({ kind, x, teamName, phase, points }) {
   return frame(`${block('a', 0, 0, W, 300, teamName, 400)}
 ${line(team ? `Team · ${x.region ?? 'Valorant'}` : [teamName, x.region].filter(Boolean).join(' · ') || 'Valorant pro', 40, 76, { size: 50, min: 40, max: 900, font: 'sans', fill: teamLook(teamName).on })}
 ${line(plain(x.name) || (team ? 'Team' : 'Player'), 36, 264, { size: 184, min: 96, max: 1120, fill: teamLook(teamName).on })}
-${phase === 'soon' ? line('Pledges open soon', 40, 475, { size: 120 })
-    : ipo ? `${coin(88, 408, 48)}${line(coins(x.pledged), 156, 460, { size: 140, max: 1000 })}${line('coins pledged so far', 42, 530, { size: 50, font: 'sans', fill: MUTED })}`
+${phase === 'soon' ? line('IPO opens soon', 40, 475, { size: 120 })
+    : ipo ? `${coin(88, 408, 48)}${line(coins(x.pledged), 156, 460, { size: 140, max: 1000 })}${line('coins invested so far', 42, 530, { size: 50, font: 'sans', fill: MUTED })}`
       : `${team ? '' : coin(88, 408, 48)}${line(price(now), team ? 40 : 156, 460, { size: 140, max: 480 })}${phase === 'live' ? move(42, 532, 54, x.change24h, team ? 'today, from 100' : 'today') : line(phase === 'ended' ? 'final price' : 'opening price', 42, 530, { size: 50, font: 'sans', fill: MUTED })}${graph(points || [], team ? 100 : x.openPrice, 660, 340, 480, 180)}`}`);
 }
 
@@ -73,18 +73,18 @@ export const frontImage = () => frame(`${wordmark(60, 292, Math.min(230, Math.fl
 /** Valorant's market: a date before trading, the biggest movers while it's on. */
 export function homeImage(m) {
   const names = new Map(m.teams.map((t) => [t.id, t.name])), at = (title, when) => paper(title, `${DATE(when)}, in ${inTime(when - m.now)}`);
-  if (m.phase === 'soon') return frame(banner('Back your Valorant pros', 'Get free coins. Bet against the hype.') + at('First pledges open', m.dates.ipoStart));
-  if (m.phase === 'ipo') return frame(banner('Buy phase is on', 'Put free coins on the Valorant pros you believe in.') + at('Pledges close', m.dates.ipoEnd));
+  if (m.phase === 'soon') return frame(banner('Buy your Valorant pros', 'Get free coins. Short the hype.') + at('The IPO opens', m.dates.ipoStart));
+  if (m.phase === 'ipo') return frame(banner('Buy phase is on', 'Put free coins on the Valorant pros you believe in.') + at('The IPO closes', m.dates.ipoEnd));
   if (m.phase === 'closed') return frame(banner('Weapons down', 'The opening prices of Valorant’s pros are in.') + at('Trading opens', m.dates.open));
-  if (m.phase === 'ended') return frame(banner('GG. Season over', 'The final prices and ranks are in.') + paper('The Valorant market', 'See who won it all'));
+  if (m.phase === 'ended') return frame(banner('GG. Season over', 'The final prices and leaderboard are in.') + paper('The Valorant market', 'See who won it all'));
   const moved = m.stocks.filter((s) => s.status === 'live' && s.price && Math.abs(s.change24h || 0) >= 0.0005).sort((a, b) => Math.abs(b.change24h) - Math.abs(a.change24h)).slice(0, 3);
-  if (moved.length < 3) return frame(banner('Back your pros', 'Bet against the hype.') + paper('Trading is open', 'The Valorant market'));
+  if (moved.length < 3) return frame(banner('Buy your pros', 'Short the hype.') + paper('Trading is open', 'The Valorant market'));
   return frame(`${box(0, 0, W, 136, RED)}${line('Valorant’s biggest movers today', 40, 104, { size: 92, min: 60, max: 1120, fill: INK })}${moved.map((s, i) => { const x = 40 + i * 380, t = names.get(s.team) ?? ''; return `${block(`m${i}`, x, 166, 360, 200, t, 210)}${line(t || 'No team', x + 20, 214, { size: 38, min: 30, max: 320, font: 'sans', fill: teamLook(t).on })}${line(plain(s.name) || 'Player', x + 18, 338, { size: 90, min: 54, max: 324, fill: teamLook(t).on })}${box(x, 366, 360, 166, PANEL)}${move(x + 22, 464, 88, s.change24h, '')}${line(`now ${price(s.price)} coins`, x + 22, 513, { size: 40, font: 'sans', fill: MUTED })}`; }).join('')}`);
 }
 /** The top three of the board being played, or of the finished season. */
 export function boardsImage(b) {
   const final = b.closed.find((c) => c.season), now = !final && b.checkpoint, rows = (final?.season || now?.rows || []).slice(0, 3), title = final ? 'Season champions' : `Race to win ${now?.name}`;
-  if (!rows.length) return frame(banner('The ranks', 'Everyone starts with the same free coins.') + paper('Valorant market', 'Who reads the game best?'));
+  if (!rows.length) return frame(banner('The leaderboard', 'Everyone starts with the same free coins.') + paper('Valorant market', 'Who reads the game best?'));
   const place = [{ x: 420, y: 160 }, { x: 40, y: 204 }, { x: 800, y: 224 }], gain = (g) => `${g > 0 ? '+' : g < 0 ? '−' : ''}${percent(Math.abs(Math.round(g * 1000) / 1000))}`;
   return frame(`${line(title, 40, 112, { size: 92, min: 60, max: 1120 })}${rows.map((r, i) => { const { x, y } = place[i], ink = i ? BONE : INK; return `${box(x, y, 360, 532 - y, i ? PANEL : GOLD)}${line(String(r.rank), x + 180, y + 138, { size: 130, fill: ink, anchor: 'middle' })}${line(plain(r.name) || `Player ${r.rank}`, x + 180, y + 206, { size: 52, min: 36, max: 320, font: 'sans', fill: ink, anchor: 'middle' })}${line(r.gain == null ? coins(r.value) : gain(r.gain), x + 180, y + 286, { size: 72, fill: ink, anchor: 'middle' })}`; }).join('')}`);
 }

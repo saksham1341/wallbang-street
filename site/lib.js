@@ -116,7 +116,7 @@ export function teamLook(name) {
 /* ---------- the market in words ---------- */
 export const THIN = 10;
 export const isThin = (x) => x.holders < THIN;
-const VERB = { buy: 'bought', sell: 'sold', short: 'bet against', cover: 'closed a bet against' };
+const VERB = { buy: 'bought', sell: 'sold', short: 'shorted', cover: 'closed a short on' };
 /** A team order arrives as one trade per player; show it as one line. */
 export function groupTrades(trades) {
   const out = [];
@@ -127,8 +127,8 @@ export function groupTrades(trades) {
   return out;
 }
 export function tradeWords(t) {
-  if (t.reason === 'liquidated') return { verb: 'had a bet closed on', note: 'the price climbed too high' };
-  if (t.reason === 'recalled') return { verb: 'had a bet closed on', note: 'too few shares left to borrow' };
+  if (t.reason === 'liquidated') return { verb: 'had a short closed on', note: 'the price climbed too high' };
+  if (t.reason === 'recalled') return { verb: 'had a short closed on', note: 'too few shares left to borrow' };
   if (t.reason === 'swap') return { verb: t.side === 'sell' || t.side === 'cover' ? 'moved out of' : 'moved into', note: 'roster change' };
   return { verb: VERB[t.side] || t.side, note: '' };
 }

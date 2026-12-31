@@ -71,7 +71,7 @@ function checkCoins(m, o) {
   if (!(Number.isSafeInteger(o.coins) && o.coins > 0)) fail('too_small', 'Enter an amount.');
   if (o.coins < m.params.minOrder * U && !o.system) fail('too_small', `The smallest order is ${m.params.minOrder} coin per player.`);
   if (o.coins > m.accounts.get(o.accountId).cash) fail('cash', 'Not enough coins.', { max: m.accounts.get(o.accountId).cash });
-  if (mine(m, o, o.side === 'buy' ? 'short' : 'long').length) fail('opposite_side', o.side === 'buy' ? 'You are shorting this. Cover first.' : 'You hold this. Sell first.');
+  if (mine(m, o, o.side === 'buy' ? 'short' : 'long').length) fail('opposite_side', o.side === 'buy' ? 'You are shorting this. Close your short first.' : 'You own this. Sell it first.');
 }
 function checkFraction(m, o, side) {
   const legs = mine(m, o, side);
@@ -137,7 +137,7 @@ function openShort(m, o, now) {
   if (want > room) fail('move_limit', 'Too big for one order. Split it up.', { max: Math.floor(room * (1 + P.fee)) });
   const n = want < s0.R ? sharesFor(s0.R, m.k, F, want) : Infinity;
   if (n <= 0) fail('too_small', 'That shorts nothing.');
-  if (mine(m, o, 'short').length >= P.maxShortLegs) fail('short_limit', `You already have ${P.maxShortLegs} open shorts here. Cover some first.`);
+  if (mine(m, o, 'short').length >= P.maxShortLegs) fail('short_limit', `You already have ${P.maxShortLegs} open shorts here. Close some first.`);
   if (s0.shorts + n > Math.min(P.shortLimit * s0.longs, P.shortDepth * m.k * U)) fail('short_limit', 'Too many people are already shorting this player.');
   if (!o.system) useAllowance(m, o, now);
   const q = sellQuote(s0.R, m.k, F, n), fee = o.system ? 0 : Math.ceil(q.coins * P.fee);
@@ -162,10 +162,10 @@ function closeShort(m, o) {
     if (part === l.n) drop(m, 'legs', id); else { l.cost -= Math.floor((l.cost * part) / l.n); l.n -= part; l.locked -= locked; }
     n += part; coins += cost; fee += f; back += locked - cost - f;
   }
-  if (!n) fail('too_small', 'That covers nothing.');
+  if (!n) fail('too_small', 'That closes nothing.');
   const after = at(m, m.stocks.get(o.stockId));
   if (after > before * (1 + P.maxMove)) fail('move_limit', 'Too big for one order. Split it up.');
-  if (m.accounts.get(o.accountId).cash < 0) fail('cash', 'Not enough coins to cover.');
+  if (m.accounts.get(o.accountId).cash < 0) fail('cash', 'Not enough coins to close this short.');
   return { fill: fillOf(m, o, before, 'cover', n, coins, fee), out: back };
 }
 

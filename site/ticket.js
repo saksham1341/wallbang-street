@@ -1,4 +1,4 @@
-// The one order form: a paper slip for buying, selling, betting against, closing a bet, and pledging.
+// The one order form: a paper slip for buying, selling, shorting, closing a short, and investing in an IPO.
 import { h, fill, link, coins, cash, price, shares, percent, signed, count, typed, change, inWords, dayTime, pledgeMax } from './lib.js';
 import { state, now, on, thing, nameOf, playersOf, loadMe, loadMarket, setMe } from './store.js';
 import { post } from './api.js';
@@ -40,16 +40,16 @@ export function openTicket({ target, id, side }) {
   if (can === 'pledge') pledgeForm(target, x); else if (can === 'trade') tradeForm(target, x, side);
 }
 
-/* ---------- buy, sell, bet against, close the bet ---------- */
+/* ---------- buy, sell, short, close a short ---------- */
 const mine = (target, id) => state.me?.positions.find((p) => p.target === target && p.id === id);
 
-/** What lands back in your pocket: a sale's coins less the fee, or a bet's locked coins less what buying back costs. */
+/** What lands back in your pocket: a sale's coins less the fee, or a short's locked coins less what buying back costs. */
 const payout = (side, held, part, q) => (side === 'sell' ? 0 : held.locked * part) + (side === 'sell' ? q.coins : -q.coins) - q.fee;
 
 function tradeForm(target, x, wish, preset) {
   const held = mine(target, x.id), sides = !held ? ['buy', 'short'] : held.side === 'long' ? ['buy', 'sell'] : ['short', 'cover'];
   let side = sides.includes(wish) ? wish : sides[0], value = preset ?? '', part = null, quote = null, wantsMax = false, tries = 0, problem = null;
-  const names = { buy: held ? 'Buy more' : target === 'team' ? 'Back the team' : 'Buy', sell: 'Sell', short: held ? 'Bet more' : 'Bet against', cover: 'Close the bet' };
+  const names = { buy: held ? 'Buy more' : target === 'team' ? 'Buy team' : 'Buy', sell: 'Sell', short: held ? 'Short more' : 'Short', cover: 'Close short' };
   const opening = () => side === 'buy' || side === 'short';
   const body = () => {
     if (opening()) { const c = typed(value); return c > 0 ? { target, id: x.id, side, coins: c } : null; }
@@ -83,19 +83,19 @@ function tradeForm(target, x, wish, preset) {
   function setSide(s) { side = s; part = s === 'cover' ? 1 : null; quote = null; problem = null; paint(); requote(); show(); }
 
   function paint() {
-    fill(tabs, sides.map((s) => h('button', { type: 'button', class: s, 'aria-pressed': String(s === side), onclick: () => { if (s !== side) { setSide(s); tabs.querySelector('[aria-pressed=true]').focus(); } } }, names[s], s === 'short' && !held ? h('small', 'short') : null)));
+    fill(tabs, sides.map((s) => h('button', { type: 'button', class: s, 'aria-pressed': String(s === side), onclick: () => { if (s !== side) { setSide(s); tabs.querySelector('[aria-pressed=true]').focus(); } } }, names[s])));
     fill(why, {
       buy: target === 'team' ? h('p', `Your coins are split equally over ${count(x.players.length, 'player')}. Win when their prices go up.`) : h('p', 'You win when the price goes up.'),
       short: [h('p', target === 'team' ? 'You win when these players’ prices go down.' : 'You win when the price goes down.'), h('p.risk', h('b', 'Careful: '), 'if the price climbs instead, you can lose everything you put in.')],
       sell: h('p', 'Turn your shares back into coins.'),
-      cover: h('p', 'End the bet and take back what is left of it.'),
+      cover: h('p', 'Close your short and take back what is left of it.'),
     }[side]);
     if (opening()) {
       const input = h('input', { id: 'slip-amount', inputmode: 'decimal', autocomplete: 'off', enterkeyhint: 'done', value, placeholder: '0', oninput: (e) => { value = e.target.value; problem = null; wantsMax = false; quote = null; requote(); show(); } });
       fill(ask, h('label', { for: 'slip-amount' }, 'How many coins?'), h('div.amount', coin(), input),
         h('div.quick', [100, 250, 500, 1000].filter((c) => c <= state.me.cash).map((c) => h('button', { type: 'button', onclick: () => { wantsMax = false; setCoins(c); } }, coins(c))), h('button', { type: 'button', onclick: () => { wantsMax = true; tries = 0; setCoins(Math.floor(state.me.cash)); } }, 'Max')),
         h('p.quiet', `You have ${cash(state.me.cash)} coins to spend.`));
-    } else { fill(ask, h('p.label', side === 'sell' ? 'How much of it?' : 'How much of the bet?'), h('div.quick.parts')); paintParts(); }
+    } else { fill(ask, h('p.label', side === 'sell' ? 'How much of it?' : 'How much of the short?'), h('div.quick.parts')); paintParts(); }
   }
   function paintParts() {
     const row = ask.querySelector('.parts'); if (!row) return;
@@ -112,7 +112,7 @@ function tradeForm(target, x, wish, preset) {
       fill(out, {
         buy: () => h('p', 'You get about ', h('b', `${shares(q.shares)} shares`)),
         sell: () => h('p', 'You get back ', h('b', money(coins(q.coins - q.fee)))),
-        short: () => (target === 'stock' ? h('p', 'Closes by itself if the price hits ', h('b', money(price(q.closesAt[0].price)))) : h('p', 'Each player’s bet closes by itself if their price climbs about ', h('b', percent(rise)))),
+        short: () => (target === 'stock' ? h('p', 'Closes by itself if the price hits ', h('b', money(price(q.closesAt[0].price)))) : h('p', 'Each player’s short closes by itself if their price climbs about ', h('b', percent(rise)))),
         cover: () => h('p', 'You get back ', h('b', money(coins(payout(side, held, part, q))))),
       }[side]());
       const row = (a, b) => [h('dt', a), h('dd', b)];
@@ -125,7 +125,7 @@ function tradeForm(target, x, wish, preset) {
     } else { fill(out, h('p.quiet', form.classList.contains('asking') ? 'Checking the price…' : problem ? '' : opening() ? 'Pick an amount to see what you get.' : 'Pick how much.')); fill(moreBody, h('dt', 'Nothing to show yet.')); }
     const c = typed(value), ready = Boolean(quote) && !sender.busy;
     go.disabled = !ready; go.className = `btn big go ${side === 'buy' || side === 'sell' ? side : 'short'}`;
-    fill(go, sender.busy ? 'Sending…' : { buy: c > 0 ? `${target === 'team' ? 'Back them' : 'Buy'} for ${coins(c)} coins` : names.buy, short: c > 0 ? `Bet ${coins(c)} coins against` : 'Bet against', sell: part ? `Sell ${partWords()}` : 'Sell', cover: part === 1 ? 'Close the bet' : part ? `Close ${partWords()} of it` : 'Close the bet' }[side]);
+    fill(go, sender.busy ? 'Sending…' : { buy: c > 0 ? `${target === 'team' ? 'Buy team' : 'Buy'} for ${coins(c)} coins` : names.buy, short: c > 0 ? `Short for ${coins(c)} coins` : 'Short', sell: part ? `Sell ${partWords()}` : 'Sell', cover: part === 1 ? 'Close short' : part ? `Close ${partWords()} of it` : 'Close short' }[side]);
   }
   function offer(e) {
     if (e.network) return h('button.small', { type: 'button', onclick: () => { problem = null; requote(); show(); } }, 'Check again');
@@ -171,19 +171,19 @@ function done(memo, r) {
   const gain = closing && memo.held ? back - memo.held.cost * (memo.part ?? 1) : 0, team = memo.target === 'team';
   const [stamp, text] = {
     buy: ['Locked in', [`You own ${shares(r.shares)} more shares of ${memo.name}. Now go make some noise.`]],
-    short: ['Bet’s on', [`You’re betting against ${memo.name}. Hope they whiff.`]],
+    short: ['Short’s on', [`You’re short on ${memo.name}. Hope they whiff.`]],
     sell: ['Sold', ['You got ', money(coins(back)), ' back.']],
-    cover: ['Bet closed', ['You got ', money(coins(back)), ' back.']],
+    cover: ['Short closed', ['You got ', money(coins(back)), ' back.']],
   }[memo.side];
   shell(head(memo.target, thing(memo.target, memo.id), memo.words), h('div.form.done', { role: 'status' },
     h('p.stamp', { class: memo.side }, stamp), h('p', text), !closing && h('p.quiet', `You start slightly down. That’s the ${percent(state.market.rules.fee)} fee, nothing to worry about.`),
     closing && Math.abs(gain) >= 0.01 && h('p.gain', { class: gain > 0 ? 'up' : 'down' }, h('b', `${signed(gain)} coins`), gain > 0 ? ' profit. GG.' : ' this time. Eco round next.'),
-    h('div.actions', h('button.btn.big', { type: 'button', onclick: () => dialog.close() }, 'Done'), h('a.btn.ghost', { href: link('portfolio'), onclick: () => dialog.close() }, 'See my picks'))));
+    h('div.actions', h('button.btn.big', { type: 'button', onclick: () => dialog.close() }, 'Done'), h('a.btn.ghost', { href: link('portfolio'), onclick: () => dialog.close() }, 'See my portfolio'))));
   dialog.querySelector('.actions .btn')?.focus();
   loadMe().catch(() => {});
 }
 
-/* ---------- pledging in an IPO ---------- */
+/* ---------- investing in an IPO (the API says pledge) ---------- */
 function pledgeForm(target, x) {
   const m = state.market, me = state.me, main = m.phase === 'ipo', players = target === 'team' ? x.players : [x.id];
   const was = me.pledges.find((p) => p.target === target && p.id === x.id)?.coins || 0, ends = main ? m.dates.ipoEnd : Math.min(...players.map((id) => state.stocks.get(id).closesAt || Infinity));
@@ -195,21 +195,21 @@ function pledgeForm(target, x) {
   const put = (c) => { value = String(c); input.value = value; problem = null; show(); };
   const plus = (c) => put(Math.max(was, Math.min(Math.max(max, was), (typed(value) || 0) + c)));
   const form = h('form.form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); send(typed(value)); } },
-    h('div.why', h('p', target === 'team' ? `Your coins are split equally over ${count(players.length, 'player')}.` : 'When the IPO ends, your coins become shares.'), h('p', 'Everyone who pledges pays the same opening price, early or late.'),
-      locked() ? h('p.risk', h('b', 'Final hours: '), 'pledges can only go up now, so be sure.') : null),
-    h('label', { for: 'slip-amount' }, was ? 'Your total pledge' : 'How many coins?'), h('div.amount', coin(), input),
+    h('div.why', h('p', target === 'team' ? `Your coins are split equally over ${count(players.length, 'player')}.` : 'When the IPO ends, your coins become shares.'), h('p', 'Everyone who invests pays the same opening price, early or late.'),
+      locked() ? h('p.risk', h('b', 'Final hours: '), 'you can only add coins now, so be sure.') : null),
+    h('label', { for: 'slip-amount' }, was ? 'Your total investment' : 'How many coins?'), h('div.amount', coin(), input),
     h('div.quick', [100, 500, 1000].map((c) => h('button', { type: 'button', onclick: () => plus(c) }, `+${coins(c)}`)), h('button', { type: 'button', onclick: () => put(Math.max(max, was)) }, 'Max')),
     h('p.quiet', `You have ${cash(me.cash)} coins left. One player can take at most ${percent(m.rules.maxOnePlayer)} of your coins.`),
     out, oops, go, was && !locked() ? h('button.plain', { type: 'button', onclick: () => send(0) }, `Take back my ${coins(was)} coins`) : null);
-  shell(head(target, x, [`${coins(x.pledged)} pledged so far · closes ${dayTime(ends)}`]), form);
+  shell(head(target, x, [`${coins(x.pledged)} invested so far · closes ${dayTime(ends)}`]), form);
 
   function show() {
     const c = typed(value), diff = c - was;
     fill(out, c > 0 && diff !== 0 ? h('p', was ? (diff > 0 ? `Adds ${coins(diff)} coins.` : `Frees up ${coins(-diff)} coins.`) : target === 'team' ? ['Each player gets ', h('b', money(coins(c / players.length)))] : [`${inWords(ends - now())} to change your mind.`]) : h('p.quiet', was ? 'Change the total, up or down.' : 'Pick an amount.'));
     const less = c < was && locked();
-    fill(oops, less ? h('p', 'Pledges can only go up this close to the end.') : problem && [h('p', problem.message), problem.max >= 1 && Math.floor(problem.max) !== c ? h('button.small', { type: 'button', onclick: () => put(Math.floor(problem.max)) }, `Use ${coins(Math.floor(problem.max))} instead`) : problem.code === 'cap_value' && max > 0 && max !== c ? h('button.small', { type: 'button', onclick: () => put(max) }, `Use ${coins(max)} instead`) : null]);
+    fill(oops, less ? h('p', 'You can only add coins this close to the end.') : problem && [h('p', problem.message), problem.max >= 1 && Math.floor(problem.max) !== c ? h('button.small', { type: 'button', onclick: () => put(Math.floor(problem.max)) }, `Use ${coins(Math.floor(problem.max))} instead`) : problem.code === 'cap_value' && max > 0 && max !== c ? h('button.small', { type: 'button', onclick: () => put(max) }, `Use ${coins(max)} instead`) : null]);
     go.disabled = busy || !(c > 0) || diff === 0 || less;
-    fill(go, busy ? 'Sending…' : was ? (c > 0 && diff ? `${diff > 0 ? 'Raise' : 'Lower'} to ${coins(c)} coins` : 'Change pledge') : c > 0 ? `Pledge ${coins(c)} coins` : 'Pledge');
+    fill(go, busy ? 'Sending…' : was ? (c > 0 && diff ? `${diff > 0 ? 'Raise' : 'Lower'} to ${coins(c)} coins` : 'Change investment') : c > 0 ? `Invest ${coins(c)} coins` : 'Invest');
   }
   async function send(c) {
     if (busy || !(c >= 0)) return;
@@ -220,8 +220,8 @@ function pledgeForm(target, x) {
       if (target === 'team') for (const id of players) { const s = state.stocks.get(id); if (s) s.pledged += (c - was) / players.length; } else { const t = state.teams.get(x.team); if (t) t.pledged += c - was; }
       if (!was && c) { x.holders += 1; if (target === 'team') for (const id of players) { const s = state.stocks.get(id); if (s && !me.pledges.some((p) => (p.target === 'stock' ? p.id === id : playersOf(p.id).includes(id)))) s.holders += 1; } }
       setMe(r);
-      shell(head(target, x, `${coins(x.pledged)} pledged so far`), h('div.form.done', { role: 'status' }, h('p.stamp.buy', c ? 'Pledged' : 'Taken back'), h('p', c ? `${coins(c)} coins are riding on ${x.name}. ${cash(r.cash)} left to spend.` : `Your coins are back: ${cash(r.cash)} to spend.`),
-        h('div.actions', h('button.btn.big', { type: 'button', onclick: () => dialog.close() }, 'Done'), h('a.btn.ghost', { href: link('portfolio'), onclick: () => dialog.close() }, 'See my pledges'))));
+      shell(head(target, x, `${coins(x.pledged)} invested so far`), h('div.form.done', { role: 'status' }, h('p.stamp.buy', c ? 'Invested' : 'Taken back'), h('p', c ? `${coins(c)} coins are riding on ${x.name}. ${cash(r.cash)} left to spend.` : `Your coins are back: ${cash(r.cash)} to spend.`),
+        h('div.actions', h('button.btn.big', { type: 'button', onclick: () => dialog.close() }, 'Done'), h('a.btn.ghost', { href: link('portfolio'), onclick: () => dialog.close() }, 'See my investments'))));
       dialog.querySelector('.actions .btn')?.focus();
     } catch (e) {
       busy = false; form.inert = false; problem = e; show();

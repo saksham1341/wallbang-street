@@ -33,8 +33,8 @@ export function block(spec, teamName, ...kids) {
   return h(`${spec}.block`, { class: `pat${look.pattern}`, vars: { '--team': look.colour, '--on': look.on, '--trim': look.second || 'transparent' } }, h('span.mono', { 'aria-hidden': 'true' }, look.mono), kids);
 }
 export const badge = (teamName) => { const l = teamLook(teamName); return h('span.badge', { vars: { '--team': l.colour, '--on': l.on }, 'aria-hidden': 'true' }, l.mono); };
-export const thin = (x) => (isThin(x) ? h('span.thin', { title: 'With few backers, one big order moves the price a lot.' }, 'Thinly held: easy to pump') : null);
-export const backers = (x) => h('span.quiet', count(x.holders, 'backer'));
+export const thin = (x) => (isThin(x) ? h('span.thin', { title: 'With few holders, one big order moves the price a lot.' }, 'Thinly held: easy to pump') : null);
+export const backers = (x) => h('span.quiet', count(x.holders, 'holder'));
 
 const long = (name) => (name.length > 12 ? 'xlong' : name.length > 9 ? 'long' : '');
 export const teamName = (s) => state.teams.get(s.team)?.name ?? s.team;
@@ -56,20 +56,20 @@ export function playerCard(s) {
     h('a.cover', { href: link('player', s.id), 'data-k': `p:${s.id}` }, block('div.top', teamName(s), h('span.team', teamName(s) || 'No team'), h('h3', { class: long(s.name) }, s.name))),
     h('div.body',
       s.status === 'ipo'
-        ? [h('div.price', coin(), coins(s.pledged)), h('span.quiet', 'pledged so far')]
+        ? [h('div.price', coin(), coins(s.pledged)), h('span.quiet', 'invested so far')]
         : [livePrice('stock', s.id, 'div.price'), liveMove('stock', s.id, 'today')],
       h('p.foot', s.frozen ? h('span.thin', 'Trading paused') : isThin(s) ? thin(s) : backers(s)),
-      can && actButton('stock', s, can === 'trade' ? 'Buy' : 'Pledge', { label: `${can === 'trade' ? 'Buy' : 'Pledge to'} ${s.name}` })));
+      can && actButton('stock', s, can === 'trade' ? 'Buy' : 'Invest', { label: `${can === 'trade' ? 'Buy' : 'Invest in'} ${s.name}` })));
 }
 export function teamCard(t) {
   const can = openFor('team', t);
   return h('article.card.wide',
     h('a.cover', { href: link('team', t.id), 'data-k': `t:${t.id}` }, block('div.top', t.name, h('span.team', t.region), h('h3', { class: long(t.name) }, t.name))),
     h('div.body',
-      t.level == null ? [h('div.price', coin(), coins(t.pledged)), h('span.quiet', 'pledged so far')] : [livePrice('team', t.id, 'div.price'), liveMove('team', t.id, 'today')],
+      t.level == null ? [h('div.price', coin(), coins(t.pledged)), h('span.quiet', 'invested so far')] : [livePrice('team', t.id, 'div.price'), liveMove('team', t.id, 'today')],
       h('p.names', t.players.map((id) => nameOf('stock', id)).join(' · ')),
       h('p.foot', isThin(t) ? thin(t) : backers(t)),
-      can && actButton('team', t, can === 'trade' ? 'Back the team' : 'Pledge to team', { label: `${can === 'trade' ? 'Back' : 'Pledge to'} ${t.name}` })));
+      can && actButton('team', t, can === 'trade' ? 'Buy team' : 'Invest in team', { label: `${can === 'trade' ? 'Buy' : 'Invest in'} ${t.name}` })));
 }
 
 export function face(who, spec = 'span.face') {

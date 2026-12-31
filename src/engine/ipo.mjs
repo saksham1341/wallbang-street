@@ -26,16 +26,16 @@ export function setPledge(m, { accountId, target, id, coins }, now) {
     const stocks = ids.map((s) => m.stocks.get(s) || fail('gone', 'No such player.'));
     if (!stocks.length) fail('gone', 'This team has no players listed yet.');
     if (stocks.some((s) => s.status !== 'ipo')) fail('phase', 'The IPO is over.');
-    if (coins && coins < P.minOrder * U * ids.length) fail('too_small', `The smallest pledge is ${P.minOrder} coin per player.`);
+    if (coins && coins < P.minOrder * U * ids.length) fail('too_small', `The smallest investment is ${P.minOrder} coin per player.`);
     if (coins && stocks.some((s) => s.frozen)) fail('frozen', 'This player is paused.');
-    if (stocks.some((s) => s.closesAt !== stocks[0].closesAt)) fail('phase', 'These players open at different times. Pledge to them one by one.');
+    if (stocks.some((s) => s.closesAt !== stocks[0].closesAt)) fail('phase', 'These players open at different times. Invest in them one by one.');
     const main = m.phase === 'ipo', ends = main ? S.ipoEnd : Math.min(...stocks.map((s) => s.closesAt));
     if (now >= ends || (main && now < S.ipoStart)) fail('phase', now >= ends ? 'The IPO is over.' : 'The IPO has not started.');
     const key = pledgeId({ accountId, target, targetId: id }), old = m.pledges.get(key), was = old?.coins || 0;
     // judged player by player: the team's five may have changed since the pledge was made
     const next = split(ids, coins), had = new Map(old?.split), rise = next.map(([s, c]) => [s, c - (had.get(s) || 0)]).filter(([, d]) => d > 0);
     const falls = [...had].some(([s, c]) => c > (new Map(next).get(s) || 0));
-    if (falls && now > ends - (main ? P.ipoLockHours : P.listingLockHours) * HOUR) fail('phase', 'Pledges can only go up this close to the end.');
+    if (falls && now > ends - (main ? P.ipoLockHours : P.listingLockHours) * HOUR) fail('phase', 'You can only add coins this close to the end.');
     if (coins - was > a.cash) fail('cash', 'Not enough coins.', { max: was + a.cash });
     edit(m, 'accounts', accountId).cash -= coins - was;
     if (coins) put(m, 'pledges', { id: key, accountId, target, targetId: id, teamId: team ? id : null, coins, split: next }); else drop(m, 'pledges', key);

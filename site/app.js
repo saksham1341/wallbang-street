@@ -16,7 +16,7 @@ const VIEWS = { front, home, player, team, portfolio, boards, profile, how, lost
 const main = document.querySelector('main'), bar = document.getElementById('notices'), user = document.getElementById('user'), menu = document.getElementById('menu');
 let view = {}, route = null;
 
-const TITLES = { home: 'Valorant market', portfolio: 'My picks', boards: 'Ranks', how: 'How it works', lost: 'Not found', profile: 'Profile' };
+const TITLES = { home: 'Valorant market', portfolio: 'Portfolio', boards: 'Leaderboard', how: 'How it works', lost: 'Not found', profile: 'Profile' };
 function show() {
   view.leave?.(); closeTicket();
   route = parseRoute(location.pathname);
@@ -50,7 +50,7 @@ function paintUser() {
   const mine = document.getElementById('mine'); mine.hidden = !me; if (me) mine.href = link('profile', me.id);
 }
 function paintNotices() {
-  fill(bar, state.link === 'lost' && h('p.lost', h('b', 'Connection lost.'), ' Prices may be old. Reconnecting…'), state.me?.frozen && h('p.frozen', h('b', 'Your account is frozen.'), ' You can look around, but not trade or pledge. Ask the admins if you think that’s wrong.'));
+  fill(bar, state.link === 'lost' && h('p.lost', h('b', 'Connection lost.'), ' Prices may be old. Reconnecting…'), state.me?.frozen && h('p.frozen', h('b', 'Your account is frozen.'), ' You can look around, but not trade or invest. Ask the admins if you think that’s wrong.'));
 }
 on((what, detail) => {
   if (what === 'prices') onPrices(detail);

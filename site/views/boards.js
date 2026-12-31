@@ -6,14 +6,14 @@ import { face, coin, moveChip, pills, clock, emptyState } from '../ui.js';
 
 let tab = null;
 export default function boards(root) {
-  const el = h('div', h('div.skeleton.short')); root.append(h('h1.page', 'Ranks'), el);
+  const el = h('div', h('div.skeleton.short')); root.append(h('h1.page', 'Leaderboard'), el);
   let data, gone = false;
   async function load() {
-    try { data = await get(api('boards')); if (!gone) paint(); } catch (e) { if (!gone) fill(el, emptyState('Can’t load the ranks', e.message, h('button.btn', { type: 'button', onclick: load }, 'Try again'))); }
+    try { data = await get(api('boards')); if (!gone) paint(); } catch (e) { if (!gone) fill(el, emptyState('Can’t load the leaderboard', e.message, h('button.btn', { type: 'button', onclick: load }, 'Try again'))); }
   }
   function paint() {
     const m = state.market, live = m.phase === 'live', started = live || m.phase === 'ended', final = data.closed.find((c) => c.season);
-    if (!started) { fill(el, emptyState('No ranks yet', 'They start when trading opens. Everyone begins with the same coins.', h('a.btn', { href: link() }, 'Back to the players'))); return; }
+    if (!started) { fill(el, emptyState('No leaderboard yet', 'They start when trading opens. Everyone begins with the same coins.', h('a.btn', { href: link() }, 'Back to the players'))); return; }
     const tabs = [...(data.checkpoint ? [['now', data.checkpoint.name]] : []), ['season', 'Season'], ...data.closed.map((c) => [c.id, `${c.name} ✓`]).reverse()];
     if (!tabs.some(([v]) => v === tab)) tab = data.checkpoint ? 'now' : 'season';
     const past = data.closed.find((c) => c.id === tab), rows = tab === 'now' ? data.checkpoint.rows : tab === 'season' ? final?.season || data.season : past.rows, byGain = tab !== 'season';

@@ -16,11 +16,11 @@ const date = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', mo
 const today = (x) => (x.change24h == null ? '' : `, ${change(x.change24h).words} today`);
 
 const PHASE = {
-  soon: (m) => `Pledges open on ${date(m.dates.ipoStart)}.`,
-  ipo: (m) => `The IPO is on: pledge coins to players until ${date(m.dates.ipoEnd)}.`,
+  soon: (m) => `The IPO opens on ${date(m.dates.ipoStart)}.`,
+  ipo: (m) => `The IPO is on: invest coins in players until ${date(m.dates.ipoEnd)}.`,
   closed: (m) => `The IPO is over. Trading opens on ${date(m.dates.open)}.`,
   live: (m) => { const c = m.checkpoints.find((x) => !x.closed); return c ? `Trading is open. ${c.name} closes on ${date(c.closesAt)}.` : 'Trading is open.'; },
-  ended: () => 'The season is over. Final prices and ranks are in.',
+  ended: () => 'The season is over. The final prices and leaderboard are in.',
 };
 const movers = (m) => { const top = m.phase === 'live' ? m.stocks.filter((s) => s.price && s.change24h).sort((x, y) => Math.abs(y.change24h) - Math.abs(x.change24h)).slice(0, 5) : []; return top.length ? `<h2>Biggest movers today</h2>${list(top.map((s) => `${a(link('player', s.id), s.name)}: ${price(s.price)} coins${today(s)}`))}` : ''; };
 const IMAGE = `/og${GAME}.png`, HOW = a(link('how'), 'How it works');
@@ -29,37 +29,37 @@ const IMAGE = `/og${GAME}.png`, HOW = a(link('how'), 'How it works');
 export function describe(route, { market: m, boards: b, profile: p }) {
   const start = coins(m.rules.startCash), stocks = new Map(m.stocks.map((s) => [s.id, s])), teams = new Map(m.teams.map((t) => [t.id, t]));
   if (route.page === 'front') {
-    const line = 'The stock market for esports fans: buy the pros you believe in, bet against the ones you don’t, all with free fake coins.';
+    const line = 'The stock market for esports fans: buy the pros you believe in, short the ones you don’t, all with free fake coins.';
     return { title: `${NAME}: the play-money stock market for esports fans`, description: `${line} Now playing: Valorant. ${HONEST}`, image: '/og/front.png', site: true,
       body: `<h1>Fake coins. Real opinions.</h1><p>${line}</p><h2>${a(link(), 'Valorant')}</h2><p>${esc(PHASE[m.phase](m))} Everyone starts with ${start} coins.</p>${movers(m)}<h2>CS2</h2><p>Coming soon.</p><p>${HONEST} ${HOW}</p>` };
   }
-  if (route.page === 'home') return { title: `Valorant stock market: back pros and teams with fake coins · ${NAME}`, description: `Get ${start} free coins, back Valorant pros and teams, and bet against the hype. ${PHASE[m.phase](m)} ${HONEST}`, image: IMAGE, crumbs: [],
-    body: `<h1>Back your pros. Bet against the hype.</h1><p>A free stock market for Valorant esports, played with ${start} fake coins. Prices move only when fans buy and sell.</p><p>${esc(PHASE[m.phase](m))} ${HONEST}</p>${movers(m)}<h2>Teams</h2>${list(m.teams.map((t) => a(link('team', t.id), t.name)))}<p>${HOW} · ${a(link('boards'), 'Ranks')}</p>` };
+  if (route.page === 'home') return { title: `Valorant stock market: buy pros and teams with fake coins · ${NAME}`, description: `Get ${start} free coins, buy Valorant pros and teams, and short the hype. ${PHASE[m.phase](m)} ${HONEST}`, image: IMAGE, crumbs: [],
+    body: `<h1>Buy your pros. Short the hype.</h1><p>A free stock market for Valorant esports, played with ${start} fake coins. Prices move only when fans buy and sell.</p><p>${esc(PHASE[m.phase](m))} ${HONEST}</p>${movers(m)}<h2>Teams</h2>${list(m.teams.map((t) => a(link('team', t.id), t.name)))}<p>${HOW} · ${a(link('boards'), 'Leaderboard')}</p>` };
   if (route.page === 'player' && stocks.has(route.id)) {
     const s = stocks.get(route.id), t = teams.get(s.team), who = t ? `${s.name} plays Valorant for ${t.name}${t.region ? ` (${t.region})` : ''}.` : `${s.name} is a Valorant pro without a team right now.`;
-    const at = m.phase === 'soon' ? PHASE.soon(m) : s.price == null ? `Fans have pledged ${coins(s.pledged)} coins in the IPO so far.` : m.phase === 'live' ? `Price now: ${price(s.price)} coins${today(s)}.` : `${m.phase === 'ended' ? 'Final' : 'Opening'} price: ${price(s.price)} coins.`;
+    const at = m.phase === 'soon' ? PHASE.soon(m) : s.price == null ? `Fans have invested ${coins(s.pledged)} coins in the IPO so far.` : m.phase === 'live' ? `Price now: ${price(s.price)} coins${today(s)}.` : `${m.phase === 'ended' ? 'Final' : 'Opening'} price: ${price(s.price)} coins.`;
     const more = m.phase !== 'live' || s.price == null ? '' : `<p>${count(s.holders, 'fan holds', 'fans hold')} shares${s.shorted > 0.0005 ? `, and ${percent(s.shorted)} of shares are bet against` : ''}.${s.openPrice ? ` The season opened at ${price(s.openPrice)}.` : ''}${isThin(s) ? ' Thinly held: easy to pump.' : ''}</p>`;
-    return { title: `${s.name} stock · ${NAME}`, description: `${who} ${at} Back or bet against ${s.name} with free coins. ${HONEST}`, image: `/og${link('player', s.id)}.png`, crumbs: [...(t ? [[t.name, link('team', t.id)]] : []), [s.name, link('player', s.id)]],
+    return { title: `${s.name} stock · ${NAME}`, description: `${who} ${at} Buy or short ${s.name} with free coins. ${HONEST}`, image: `/og${link('player', s.id)}.png`, crumbs: [...(t ? [[t.name, link('team', t.id)]] : []), [s.name, link('player', s.id)]],
       body: `<h1>${esc(s.name)}</h1><p>${esc(who)}</p><p>${esc(at)}</p>${more}${t ? `<p>Team: ${a(link('team', t.id), t.name)}</p>` : ''}<p>${HONEST} ${HOW}</p>` };
   }
   if (route.page === 'team' && teams.has(route.id)) {
     const t = teams.get(route.id), five = t.players.map((id) => stocks.get(id)).filter(Boolean);
-    const at = m.phase === 'soon' ? PHASE.soon(m) : t.level == null || m.phase === 'ipo' ? `Fans have pledged ${coins(t.pledged)} coins to its players so far.` : `Team level: ${price(t.level)}${m.phase === 'live' ? today(t) : ''}. It started at 100 and follows its players’ prices.`;
-    return { title: `${t.name} stock and roster · ${NAME}`, description: `Back all of ${t.name} at once${five.length ? `: ${five.map((s) => s.name).join(', ')}` : ''}. ${at} ${HONEST}`, image: `/og${link('team', t.id)}.png`, crumbs: [[t.name, link('team', t.id)]],
-      body: `<h1>${esc(t.name)}</h1><p>${esc([t.region && `Region: ${t.region}.`, at].filter(Boolean).join(' '))}</p>${five.length ? `<h2>Players</h2>${list(five.map((s) => `${a(link('player', s.id), s.name)}${s.price != null ? `: ${price(s.price)} coins` : ''}`))}` : '<p>No players confirmed yet.</p>'}<p>Backing a team splits your coins equally over its players. ${HONEST} ${HOW}</p>` };
+    const at = m.phase === 'soon' ? PHASE.soon(m) : t.level == null || m.phase === 'ipo' ? `Fans have invested ${coins(t.pledged)} coins in its players so far.` : `Team level: ${price(t.level)}${m.phase === 'live' ? today(t) : ''}. It started at 100 and follows its players’ prices.`;
+    return { title: `${t.name} stock and roster · ${NAME}`, description: `Buy all of ${t.name} at once${five.length ? `: ${five.map((s) => s.name).join(', ')}` : ''}. ${at} ${HONEST}`, image: `/og${link('team', t.id)}.png`, crumbs: [[t.name, link('team', t.id)]],
+      body: `<h1>${esc(t.name)}</h1><p>${esc([t.region && `Region: ${t.region}.`, at].filter(Boolean).join(' '))}</p>${five.length ? `<h2>Players</h2>${list(five.map((s) => `${a(link('player', s.id), s.name)}${s.price != null ? `: ${price(s.price)} coins` : ''}`))}` : '<p>No players confirmed yet.</p>'}<p>Buying a team splits your coins equally over its players. ${HONEST} ${HOW}</p>` };
   }
   if (route.page === 'boards') {
     // no names here: these are people's Discord names, and this page is meant for search engines
-    const c = b?.checkpoint, best = c?.rows[0], done = (b?.closed || []).map((x) => x.name), say = m.phase === 'ended' ? 'The season is over and the final ranks are in.' : c ? `${c.name} is being played now and closes on ${date(c.closesAt)}. The biggest gain wins it.${best?.gain > 0 ? ` The leader is ${change(best.gain).words}.` : ''}` : 'Ranks start when trading opens.';
-    return { title: `Valorant market ranks: who reads the game best? · ${NAME}`, description: `${say} Everyone starts with ${start} free coins. ${HONEST}`, image: `/og${link('boards')}.png`, crumbs: [['Ranks', link('boards')]],
-      body: `<h1>Ranks</h1><p>${esc(say)}</p>${done.length ? `<p>Finished: ${esc(done.join(', '))}.</p>` : ''}<p>What counts is each player’s average over the last three days. ${HONEST} ${HOW}</p>` };
+    const c = b?.checkpoint, best = c?.rows[0], done = (b?.closed || []).map((x) => x.name), say = m.phase === 'ended' ? 'The season is over and the final leaderboard is in.' : c ? `${c.name} is being played now and closes on ${date(c.closesAt)}. The biggest gain wins it.${best?.gain > 0 ? ` The leader is ${change(best.gain).words}.` : ''}` : 'The leaderboard starts when trading opens.';
+    return { title: `Valorant market leaderboard: who reads the game best? · ${NAME}`, description: `${say} Everyone starts with ${start} free coins. ${HONEST}`, image: `/og${link('boards')}.png`, crumbs: [['Leaderboard', link('boards')]],
+      body: `<h1>Leaderboard</h1><p>${esc(say)}</p>${done.length ? `<p>Finished: ${esc(done.join(', '))}.</p>` : ''}<p>What counts is each player’s average over the last three days. ${HONEST} ${HOW}</p>` };
   }
   if (route.page === 'how') {
     const faq = questions(m);
-    return { title: `How it works: prices, the IPO, betting against players · ${NAME}`, description: `How a play-money stock market for Valorant esports works: what moves prices, the IPO, backing teams, and betting against players. ${HONEST}`, image: IMAGE, crumbs: [['How it works', link('how')]], faq,
+    return { title: `How it works: prices, the IPO, shorting players · ${NAME}`, description: `How a play-money stock market for Valorant esports works: what moves prices, the IPO, buying teams, and shorting players. ${HONEST}`, image: IMAGE, crumbs: [['How it works', link('how')]], faq,
       body: `<h1>How it works</h1>${faq.map((x) => `<h2 id="${x.id}">${esc(x.q)}</h2>${x.a.map((t) => `<p>${esc(t)}</p>`).join('')}`).join('')}<p>${a(link(), 'To the players')}</p>` };
   }
-  if (route.page === 'portfolio') return { title: `My picks · ${NAME}`, description: `Your coins, your players and your bets. ${HONEST}`, noindex: true, image: IMAGE, body: `<h1>My picks</h1><p>Log in to see your coins and players. You can look around without logging in.</p><p>${a(link(), 'To the market')}</p>` };
+  if (route.page === 'portfolio') return { title: `Portfolio · ${NAME}`, description: `Your coins, your players and your shorts. ${HONEST}`, noindex: true, image: IMAGE, body: `<h1>Portfolio</h1><p>Log in to see your coins and players. You can look around without logging in.</p><p>${a(link(), 'To the market')}</p>` };
   if (route.page === 'profile' && p) return { title: `${p.name} · ${NAME}`, description: `Worth ${coins(p.value)} play-money coins in the Valorant market${p.rank && ['live', 'ended'].includes(m.phase) ? `, #${p.rank} this season` : ''}. ${HONEST}`, noindex: true, image: IMAGE, body: `<h1>${esc(p.name)}</h1><p>Worth ${coins(p.value)} play-money coins.</p>` };
   return { status: 404, title: `Page not found · ${NAME}`, description: HONEST, noindex: true, image: '/og/front.png', body: `<h1>Wrong site</h1><p>Nothing here. The link may be old, or the name changed.</p><p>${a(link(), 'Back to the market')}</p>` };
 }
