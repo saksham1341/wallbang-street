@@ -21,7 +21,7 @@ export const HANDLERS = {
   'players-listed': (m, e) => { for (const t of e.data.teams) { for (const p of t.players) addStock(m, { id: p.id, name: p.name, teamId: t.team }); addTeam(m, { id: t.team, name: t.team, region: t.region, members: t.players.map((p) => p.id) }); } },
   /** During the IPO the teams simply become what the source says. */
   'roster-followed': (m, e) => {
-    for (const t of e.data.teams) if (Object.hasOwn(m.roster.pending, `follow|${t.team}`)) settled(m, `follow|${t.team}`);
+    for (const key of e.data.keys) settled(m, key, e.data.counts ? e.at : 0); // before the IPO nothing is at stake, so it doesn't count
     for (const t of e.data.teams) for (const id of m.teams.get(t.team)?.members || []) if (!t.players.some((p) => p.id === id)) edit(m, 'stocks', id).teamId = null;
     for (const t of e.data.teams) {
       for (const p of t.players) if (m.stocks.has(p.id)) edit(m, 'stocks', p.id).teamId = t.team; else addStock(m, { id: p.id, name: p.name, teamId: t.team });

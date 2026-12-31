@@ -30,6 +30,7 @@ Changing engine code changes what a replay gives. After an engine change, run `v
 | `freeze-account`, `exclude` (from leaderboards) | `{ id, on }` |
 | `freeze-stock` | `{ id, on }` |
 | `relabel` (erase a player's name everywhere, history included) | `{ id, label }` |
+| `roster` | `{}`: the exact changes waiting or approved. Look here before resuming |
 | `pause-swaps`, `resume-swaps` | `{}`; resuming lets through the changes waiting now |
 | `cancel-swap` | `{ id }` |
 | `add-swap` | `{ team, out, in: { id, name } }` |

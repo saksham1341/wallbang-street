@@ -99,3 +99,20 @@ test('a second relabel still recognises the source\'s player, and the old name i
   s.setRosters(copy()); b.clock.t += 7 * HOUR; s.setRosters(copy()); s.tick(); assert.equal(s.m.swaps.size, 0); assert.ok(s.m.teams.get('T1').members.includes('Player 13'));
   assert.ok(!/TenZ|Player 12/.test(JSON.stringify(s.events({}).events))); assert.equal(s.admin('verify', {}).same, true); checkInvariants(s.m);
 });
+test('during the IPO, changes trickling in over a day count together', () => {
+  const b = boot(); b.s.setRosters(copy()); b.clock.t = S.ipoStart + HOUR; const l = copy();
+  for (let i = 0; i < 8; i++) { change(l, i); b.s.setRosters(l); b.clock.t += HOUR; }
+  assert.ok(b.s.m.stocks.has('n5') && !b.s.m.stocks.has('n6')); assert.ok(b.s.m.roster.paused); assert.equal(b.alerts.length, 1);
+});
+test('an approval covers exactly the roster that was waiting', () => {
+  const b = boot(); b.s.setRosters(copy()); b.clock.t = S.ipoStart + HOUR; const l = copy(); for (let i = 0; i < 7; i++) change(l, i); b.s.setRosters(l);
+  assert.equal(Object.keys(b.s.admin('roster', {}).pending).length, 7); b.s.admin('resume-swaps', {});
+  l.filter((t) => t.players.length === 5)[0].players[1] = { id: 'other', name: 'other' }; b.s.setRosters(l); assert.ok(b.s.m.stocks.has('n1')); assert.ok(b.s.m.roster.allow.length === 0);
+  const again = copy(); for (let i = 7; i < 14; i++) change(again, i); b.s.setRosters(again); assert.ok(b.s.m.roster.paused); b.s.setRosters(copy()); assert.equal(b.s.m.stocks.has('n8'), false);
+  assert.ok(Object.keys(b.s.m.roster.pending).every((k) => !k.includes('n8'))); assert.equal(b.s.admin('verify', {}).same, true);
+});
+test('a new team whose players change waits its 6 hours again', () => {
+  const b = live(), l = [...copy(), { team: 'Fresh', region: 'EMEA', players: [1, 2, 3, 4, 5].map((i) => ({ id: `q${i}`, name: `q${i}` })) }];
+  b.s.setRosters(l); b.clock.t += 5 * HOUR; l.at(-1).players[0] = { id: 'q9', name: 'q9' }; b.s.setRosters(l); b.clock.t += HOUR; b.s.setRosters(l); assert.ok(!b.s.m.teams.has('Fresh'));
+  b.clock.t += 5 * HOUR; b.s.setRosters(l); assert.ok(b.s.m.stocks.has('q9') && !b.s.m.stocks.has('q1'));
+});

@@ -21,6 +21,9 @@ const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]
 const outOf = (r) => (r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}) } : null);
 const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capValue', 'capShares', 'alwaysAllowed', 'newAccountDays', 'newAccountDaily', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams'];
 
+/** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */
+const keyOf = (kind, t) => [kind, t.team, ...t.players.map((p) => p.id).sort()].join('|');
+
 export class Service {
   constructor({ sql, now = Date.now, send = () => {}, alert = () => {} }) {
     Object.assign(this, { now, send, alert, sql, store: new Store(sql), dirty: new Set() });
@@ -107,13 +110,14 @@ export class Service {
     this.warned = null;
     for (const p of players) if (m.stocks.has(p.id) && m.stocks.get(p.id).name !== p.name) this.#emit('player-renamed', { id: p.id, name: p.name });
     if (m.phase === 'ipo') {
-      const changed = teams.filter((t) => t.players.length && t.players.map((p) => p.id).join('|') !== m.teams.get(t.team)?.members.join('|')), keys = changed.map((t) => `follow|${t.team}`);
+      const changed = teams.filter((t) => t.players.length && t.players.map((p) => p.id).join('|') !== m.teams.get(t.team)?.members.join('|')), keys = changed.map((t) => keyOf('follow', t));
       if (this.phase === 'ipo') { // people have pledged by now, so a wiki gone wild needs a look
-        for (const key of keys) if (!Object.hasOwn(m.roster.pending, key) && (m.roster.paused || changed.length > P.swapMaxTeams)) this.#emit('roster-change-seen', { key });
+        for (const key of Object.keys(m.roster.pending)) if (!keys.includes(key)) this.#emit('roster-change-gone', { key });
+        for (const key of keys) if (!Object.hasOwn(m.roster.pending, key)) this.#emit('roster-change-seen', { key });
         if (this.#tooMany(keys, now)) return;
       }
-      const go = changed.filter((t) => !m.roster.paused || m.roster.allow.includes(`follow|${t.team}`));
-      if (go.length) this.#emit('roster-followed', { teams: go });
+      const go = changed.filter((t) => !m.roster.paused || m.roster.allow.includes(keyOf('follow', t)));
+      if (go.length) this.#emit('roster-followed', { teams: go, keys: go.map((t) => keyOf('follow', t)), counts: this.phase === 'ipo' });
       return;
     }
     if (m.phase !== 'live') return;
@@ -121,7 +125,7 @@ export class Service {
     const d = diffRosters(m, teams), all = new Map();
     for (const s of d.swaps) all.set(`swap|${s.teamId}|${s.outId}|${s.inPlayer.id}`, ['swap-started', () => ({ ...s, slices: pickSlices(m, now) })]);
     for (const j of d.joins) if (!m.stocks.get(j.player.id)?.closesAt) all.set(`join|${j.teamId}|${j.player.id}`, ['player-added', () => j]); // unless in its IPO already
-    for (const t of d.teams) all.set(`team|${t.team}`, ['team-listed', () => ({ team: t })]);
+    for (const t of d.teams) all.set(keyOf('team', t), ['team-listed', () => ({ team: t })]);
     for (const w of [...m.swaps.values()]) if (w.status === 'running') { const k = `swap|${w.teamId}|${w.outId}|${w.inId}`; if (!all.delete(k) && !w.byHand) this.#emit('swap-cancelled', { id: w.id, why: 'the source changed back' }); }
     for (const key of Object.keys(m.roster.pending)) if (!all.has(key)) this.#emit('roster-change-gone', { key });
     for (const key of all.keys()) if (!Object.hasOwn(m.roster.pending, key)) this.#emit('roster-change-seen', { key });
@@ -170,6 +174,7 @@ export class Service {
     if (flags[action]) { const [t, type] = flags[action]; need(t); this.#emit(type, { id: b.id, on: Boolean(b.on) }, by); }
     else if (action === 'relabel') this.#relabel(need('stocks'), String(b.label || '').trim(), by);
     else if (action === 'resume-swaps') this.#emit('swaps-resumed', { allow: Object.keys(m.roster.pending) }, by);
+    else if (action === 'roster') return { ok: true, ...m.roster, swaps: [...m.swaps.values()].map(({ id, teamId, outId, inId, status, done }) => ({ id, teamId, outId, inId, status, done })) };
     else if (action === 'pause-swaps') this.#emit('swaps-paused', { why: b.note || 'by hand' }, by);
     else if (action === 'cancel-swap') { need('swaps'); this.#emit('swap-cancelled', { id: b.id, why: b.note || 'by hand' }, by); }
     else if (action === 'add-swap') { const t = m.teams.get(b.team); if (!t?.members.includes(b.out) || !okId(b.in?.id) || !okId(b.in.name) || t.members.includes(b.in.id)) bad('Needs team, out (a current player) and in { id, name }.'); this.#emit('swap-started', { teamId: b.team, outId: b.out, inPlayer: { id: b.in.id, name: String(b.in.name) }, slices: pickSlices(m, this.now()), byHand: true }, by); }
