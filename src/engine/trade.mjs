@@ -116,6 +116,7 @@ function closeLong(m, o) {
   const P = m.params, s0 = m.stocks.get(o.stockId), before = at(m, s0), n = o.fraction === 1 ? leg.n : Math.floor(leg.n * o.fraction);
   const q = sellQuote(s0.R, m.k, P.floor, n), room = coinsToMove(s0.R, m.k, P.floor, P.maxMove);
   if (n <= 0 || (q.coins <= 0 && o.fraction < 1)) fail('too_small', 'That sells nothing.');
+  if (o.fraction < 1 && q.coins < P.minOrder * U) fail('too_small', `The smallest sale is ${P.minOrder} coin per player, or all of it.`);
   if (q.coins > room) fail('move_limit', 'Too big for one order. Split it up.', { max: Math.floor((1e4 * sharesFor(s0.R, m.k, P.floor, room)) / leg.n) / 1e4 });
   const fee = Math.ceil(q.coins * P.fee), a = edit(m, 'accounts', o.accountId), s = edit(m, 'stocks', o.stockId);
   a.cash += q.coins - fee; m.reserve += fee; s.R = q.R;
@@ -162,6 +163,7 @@ function closeShort(m, o) {
     if (part === l.n) drop(m, 'legs', id); else { l.cost -= Math.floor((l.cost * part) / l.n); l.n -= part; l.locked -= locked; }
     n += part; coins += cost; fee += f; back += locked - cost - f;
   }
+  if (o.fraction < 1 && coins < P.minOrder * U) fail('too_small', `The smallest amount to close is ${P.minOrder} coin per player, or all of it.`);
   if (!n) fail('too_small', 'That closes nothing.');
   const after = at(m, m.stocks.get(o.stockId));
   if (after > before * (1 + P.maxMove)) fail('move_limit', 'Too big for one order. Split it up.');

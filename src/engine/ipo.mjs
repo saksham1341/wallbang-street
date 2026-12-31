@@ -9,7 +9,7 @@ import { deliver, membersFor } from './swap.mjs';
 
 const HOUR = 36e5;
 const fail = (code, msg, extra) => { throw new OrderError(code, msg, extra); };
-const pledgeId = (p) => `${p.accountId}|${p.target}|${p.targetId}|${p.teamId || ''}`;
+export const pledgeId = (p) => `${p.accountId}|${p.target}|${p.targetId}|${p.teamId || ''}`;
 
 /** Coins split evenly over players: [[stockId, coins]]. Kept in the pledge, so later roster changes don't touch it. */
 const split = (ids, coins) => ids.map((id, i) => [id, Math.floor(coins / ids.length) + (i < coins % ids.length ? 1 : 0)]);

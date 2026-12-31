@@ -11,12 +11,16 @@ export { Painter } from './painter.js';
 const json = (v, status = 200, headers = {}) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
 const PUBLIC = { '/api/market': 5, '/api/stock': 10, '/api/team': 10, '/api/boards': 60, '/api/profile': 30, '/api/recap': 0 }; // seconds in the edge cache; a recap's owner can take it back, so it is asked for every time
 
+// Requests this Worker has answered itself since it last asked the market, which counts them all.
+let seen = 0;
+const take = () => { const n = seen; seen = 0; return n; };
+
 /** One public API answer, from this data centre's cache when it's fresh enough. */
 async function publicAnswer(name, id, origin, env) {
   const path = `/api/${name}`, keyed = new Request(`${origin}${path}${id && `?id=${encodeURIComponent(id)}`}`), cache = env.DEV_LOGIN === 'on' || !PUBLIC[path] ? null : caches.default;
   const hit = await cache?.match(keyed);
   if (hit) return new Response(hit.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
-  const { status, body } = await env.MARKET.get(env.MARKET.idFromName('main')).call(name, ...(id ? [id] : [])), res = json(body, status);
+  const { status, body } = await env.MARKET.get(env.MARKET.idFromName('main')).call(take(), name, ...(id ? [id] : [])), res = json(body, status);
   if (res.ok && cache) { const kept = new Response(res.clone().body, res); kept.headers.set('cache-control', `public, max-age=${PUBLIC[path]}`); await cache.put(keyed, kept); }
   return res;
 }
@@ -72,6 +76,7 @@ async function page(req, url, env, ctx) {
 
 export default {
   async fetch(req, env, ctx) {
+    seen++;
     const url = new URL(req.url), market = env.MARKET.get(env.MARKET.idFromName('main'));
     if (url.pathname.startsWith('/auth/')) return handleAuth(req, env, { login: (a) => market.login(a) });
     if (!url.pathname.startsWith('/api/')) return page(req, url, env, ctx);
@@ -80,7 +85,7 @@ export default {
       if (env.DEV_LOGIN !== 'on' || url.hostname !== 'localhost' || req.method !== 'POST') return json({ error: 'not_found', message: 'Not found.' }, 404);
       return json(await market.dev(await req.json()));
     }
-    const answer = async (name, ...args) => { const { status, body } = await market.call(name, ...args); return json(body, status); };
+    const answer = async (name, ...args) => { const { status, body } = await market.call(take(), name, ...args); return json(body, status); };
     if (req.method === 'GET' && url.pathname in PUBLIC) return publicAnswer(url.pathname.slice(5), url.searchParams.get('id') || '', url.origin, env);
     const who = await sessionAccount(req, env);
     if (req.method === 'GET' && url.pathname === '/api/me') return who ? answer('me', who.id) : json({ error: 'login', message: 'Log in first.' }, 401);
@@ -88,7 +93,7 @@ export default {
     if (req.method === 'POST' && ['/api/order', '/api/quote', '/api/pledge', '/api/share'].includes(url.pathname)) {
       if (!sameOrigin(req)) return json({ error: 'forbidden', message: 'Not from here.' }, 403);
       if (!who) return json({ error: 'login', message: 'Log in first.' }, 401);
-      if (Number(req.headers.get('content-length') || 0) > 4096) return json({ error: 'bad_request', message: 'Too long.' }, 400);
+      if (Number(req.headers.get('content-length') ?? Infinity) > 4096) return json({ error: 'bad_request', message: 'Too long.' }, 400); // no length given counts as too long
       let body; try { body = await req.json(); } catch { return json({ error: 'bad_request', message: 'Not JSON.' }, 400); }
       return answer(url.pathname.slice(5), who.id, body);
     }

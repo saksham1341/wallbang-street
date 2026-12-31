@@ -81,7 +81,7 @@ const change = (l, i) => { l.filter((t) => t.players.length === 5)[i].players[0]
 test('changes trickling in over a day count together', () => {
   const b = live(), l = copy(); for (let i = 0; i < 7; i++) { change(l, i); b.s.setRosters(l); b.clock.t += HOUR; }
   for (let i = 0; i < 8; i++) { b.s.setRosters(l); b.clock.t += HOUR; }
-  assert.equal(b.s.m.swaps.size, 6); assert.ok(b.s.m.roster.paused); assert.equal(b.alerts.length, 1);
+  assert.equal(b.s.m.swaps.size, 6); assert.ok(b.s.m.roster.paused); assert.equal(b.alerts.filter((a) => /are paused/.test(a)).length, 1);
 });
 test('resuming lets through only the changes that were waiting then', () => {
   const b = live(), l = copy(); for (let i = 0; i < 7; i++) change(l, i); b.s.setRosters(l); b.clock.t += 6 * HOUR; b.s.setRosters(l); b.s.admin('resume-swaps', {}); b.s.setRosters(l); assert.equal(b.s.m.swaps.size, 7);
@@ -102,7 +102,7 @@ test('a second relabel still recognises the source\'s player, and the old name i
 test('during the IPO, changes trickling in over a day count together', () => {
   const b = boot(); b.s.setRosters(copy()); b.clock.t = S.ipoStart + HOUR; const l = copy();
   for (let i = 0; i < 8; i++) { change(l, i); b.s.setRosters(l); b.clock.t += HOUR; }
-  assert.ok(b.s.m.stocks.has('n5') && !b.s.m.stocks.has('n6')); assert.ok(b.s.m.roster.paused); assert.equal(b.alerts.length, 1);
+  assert.ok(b.s.m.stocks.has('n5') && !b.s.m.stocks.has('n6')); assert.ok(b.s.m.roster.paused); assert.equal(b.alerts.filter((a) => /are paused/.test(a)).length, 1);
 });
 test('an approval covers exactly the roster that was waiting', () => {
   const b = boot(); b.s.setRosters(copy()); b.clock.t = S.ipoStart + HOUR; const l = copy(); for (let i = 0; i < 7; i++) change(l, i); b.s.setRosters(l);
@@ -122,4 +122,21 @@ test('erasing a name also covers roster changes made or approved during the IPO'
   for (const id of ['aaNew', 'TenZ']) if (b.s.m.stocks.has(id)) b.s.admin('relabel', { id, label: `zz ${id.length}` });
   const text = JSON.stringify([b.s.events({}).events, b.s.m.roster]); assert.ok(!/aaNew|TenZ/.test(text)); assert.equal(b.s.admin('verify', {}).same, true);
   b.s.setRosters(l); assert.ok(b.s.m.stocks.has('n8')); assert.deepEqual([b.s.m.roster.pending, b.s.m.roster.allow], [{}, []]);
+});
+// ---- the same person under another name
+const swapIn = (l, i, was, id, name = id) => { l.flatMap((t) => t.players).forEach((p) => { if (p.id === was) { p.id = id; p.name = name; } }); return l; };
+test('a page that only changed its spelling is the same player: no swap, no new IPO', () => {
+  for (const make of [(id) => id.toUpperCase() === id ? id.toLowerCase() : id.toUpperCase(), (id) => `${id} (Chilean player)`]) {
+    const b = live(); const was = b.s.m.stocks.keys().next().value, now = make(was), l = swapIn(copy(), 0, was, now, was);
+    b.s.setRosters(l); b.clock.t += 7 * HOUR; b.s.setRosters(l); assert.equal(b.s.m.swaps.size, 0, `${was} is ${now}`); assert.equal(b.s.m.stocks.size, copy().flatMap((t) => t.players).length);
+    assert.equal(b.s.events({ type: 'player-moved' }).events.length, 1); assert.equal(b.s.admin('verify').same, true);
+  }
+});
+test('the owner hears of every roster change, and can say it is the same person under a new name', () => {
+  const b = live(); b.alerts.length = 0; const was = b.s.m.stocks.keys().next().value, l = swapIn(copy(), 0, was, 'Fresh Nick');
+  b.s.setRosters(l); assert.equal(b.alerts.length, 1); assert.match(b.alerts[0], /Fresh Nick/); assert.ok(b.alerts[0].includes(was)); b.s.setRosters(l); assert.equal(b.alerts.length, 1);
+  assert.throws(() => b.s.admin('same-player', { id: 'no such player', now: 'Fresh Nick' })); assert.throws(() => b.s.admin('same-player', { id: was, now: [...b.s.m.stocks.keys()][3] }));
+  b.s.admin('same-player', { id: was, now: 'Fresh Nick' }); b.s.setRosters(l); b.clock.t += 7 * HOUR; b.s.setRosters(l);
+  assert.equal(b.s.m.swaps.size, 0); assert.equal(b.s.m.stocks.get(was).name, 'Fresh Nick'); assert.equal(b.s.admin('verify').same, true);
+  b.s.admin('relabel', { id: was, label: 'Player 9' }); assert.ok(!JSON.stringify(b.s.events({ limit: 1e5 })).includes('Fresh Nick'), 'erasing covers the later name'); b.s.setRosters(l); assert.equal(b.s.m.stocks.get('Player 9').name, 'Player 9'); assert.equal(b.s.m.swaps.size, 0);
 });

@@ -30,7 +30,7 @@ test('a team that reaches a main event is promoted, in the IPO and later', () =>
 test('a new wave of qualifiers lists its teams without stopping; far too many at once still stops', () => {
   const b = live(boot()), wave = (n, x) => Array.from({ length: n }, (_, i) => ({ team: `${x}${i}`, region: 'EMEA', tier: 'qualifier', players: five(`${x}${i}-`) }));
   twice(b, [...copy(), ...wave(30, 'n')]); assert.ok(!b.s.m.roster.paused); assert.equal(team(b.s, 'n3').tier, 'qualifier'); b.clock.t += 25 * HOUR; b.s.tick(); assert.equal(b.s.m.stocks.get('n3-1').status, 'live');
-  twice(b, [...copy(), ...wave(30, 'n'), ...wave(60, 'z')]); assert.ok(b.s.m.roster.paused); assert.equal(b.alerts.length, 1);
+  twice(b, [...copy(), ...wave(30, 'n'), ...wave(60, 'z')]); assert.ok(b.s.m.roster.paused); assert.equal(b.alerts.filter((a) => /are paused/.test(a)).length, 1);
 });
 test('changes in many qualifier teams go through; the same in VCT teams stops', () => {
   const change = (l, tier) => { l.filter((t) => t.tier === tier && t.players.length === 5).slice(0, 10).forEach((t, i) => { t.players[0] = { id: `new${i}`, name: `new${i}` }; }); return l; };
@@ -39,7 +39,7 @@ test('changes in many qualifier teams go through; the same in VCT teams stops', 
 });
 test('one bad qualifier team is skipped; a bad VCT team still stops the update', () => {
   const b = live(boot()), l = copy(); low(l)[3].players[0] = { id: 'a|b', name: 'x' }; low(l)[4].players[0] = { ...low(l)[5].players[0] }; l.push({ team: 'fine', region: 'EMEA', tier: 'qualifier', players: five('f') });
-  twice(b, l); assert.ok(b.s.m.teams.has('fine')); assert.equal(b.alerts.length, 0);
+  twice(b, l); assert.ok(b.s.m.teams.has('fine')); assert.equal(b.alerts.filter((a) => /can't be used/.test(a)).length, 0); b.alerts.length = 0;
   const bad = copy(); bad.find((t) => t.tier === 'vct').players[0] = { id: 'a|b', name: 'x' }; b.s.setRosters(bad); assert.equal(b.alerts.length, 1);
 });
 test('logo colours come with the rosters: at the launch, for teams that join later, and when a logo changes', () => {

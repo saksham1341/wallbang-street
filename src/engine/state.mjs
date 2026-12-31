@@ -10,7 +10,7 @@ export class OrderError extends Error {
 }
 
 export function newMarket({ season, params = {} } = {}) {
-  const m = { season, phase: 'ipo', k: 0, reserve: 0, minted: 0, seq: 0, params: { ...defaults, ...params }, closes: {}, roster: { pending: {}, started: {}, allow: [], paused: false }, tx: null };
+  const m = { season, phase: 'ipo', k: 0, reserve: 0, minted: 0, seq: 0, params: { ...defaults, ...params }, closes: {}, roster: { pending: {}, started: {}, allow: [], paused: false, same: {} }, tx: null };
   for (const t of TABLES) m[t] = new Map();
   m.legsOf = new Map(); // account id -> Set of leg ids
   m.legsIn = new Map(); // stock id -> Set of leg ids
@@ -31,6 +31,8 @@ export function transact(m, fn) {
   try {
     const result = fn();
     const changes = Object.fromEntries(TABLES.map((t) => [t, new Map([...tx.was[t].keys()].map((id) => [id, m[t].get(id) ?? null]))]));
+    changes.held = new Set(['legs', 'pledges'].flatMap((t) => [...tx.was[t]].map(([id, was]) => (was ?? m[t].get(id))?.accountId))); // whose positions changed
+    changes.held.delete(undefined);
     return { result, changes };
   } catch (e) {
     for (const id of tx.was.legs.keys()) { const now = m.legs.get(id); if (now) unlink(m, now); }

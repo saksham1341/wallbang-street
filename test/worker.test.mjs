@@ -15,7 +15,7 @@ function setup() {
   globalThis.caches = { default: { match: async (r) => kept.get(r.url)?.clone(), put: async (r, res) => { kept.set(r.url, res); } } };
   const env = {
     ASSETS: { fetch: async () => new Response(fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8')) },
-    MARKET: { idFromName: () => 1, get: () => ({ call: async (name) => (name === 'market' ? { status: 200, body: MARKET } : name === 'recap' && world.shared ? { status: 200, body: RECAP } : { status: 409, body: { error: 'gone' } }) }) },
+    MARKET: { idFromName: () => 1, get: () => ({ call: async (requests, name) => (name === 'market' ? { status: 200, body: MARKET } : name === 'recap' && world.shared ? { status: 200, body: RECAP } : { status: 409, body: { error: 'gone' } }) }) },
     PAINTER: { idFromName: () => 1, get: () => ({ paint: async () => { world.painted++; return new Uint8Array([1]); } }) },
   };
   const get = async (path) => { const waits = [], r = await worker.fetch(new Request(`https://site.example${path}`), env, { waitUntil: (p) => waits.push(p) }); await Promise.all(waits); return r; };

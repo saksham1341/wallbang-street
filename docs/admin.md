@@ -33,15 +33,16 @@ Changing engine code changes what a replay gives. After an engine change, run `v
 | `roster` | `{}`: the exact changes waiting or approved. Look here before resuming |
 | `pause-swaps`, `resume-swaps` | `{}`; resuming lets through the changes waiting now |
 | `cancel-swap` | `{ id }` |
+| `same-player` (someone only changed their name on the wiki) | `{ id, now }`: the player here, and their new id there. Within the 6 hours before the swap starts |
 | `add-swap` | `{ team, out, in: { id, name } }` |
 | `move-checkpoint` | `{ id, closesAt }` (ms) |
-| `usage` | `{}`: rows written and requests today, against Cloudflare's free limit |
+| `usage` | `{}`: requests, rows written and rows read today, against Cloudflare's free limits |
 | `set-rule` | `{ key, value }`, for example `fee` |
 
 Roster changes pause by themselves when more than 6 VCT teams, or more than 40 qualifier teams (new ones included), change within a day. A qualifier team whose page has a mistake is skipped until it is fixed.
 
 ## Alerts and backups
 
-Set the secret `ALERT_WEBHOOK` to a Discord webhook to hear about paused swaps, unusable roster data and reaching 70% of Cloudflare's free daily limits.
+Set the secret `ALERT_WEBHOOK` to a Discord webhook to hear about every roster change seen on the wiki, paused swaps, unusable roster data and reaching 70% of Cloudflare's free daily limits.
 
 `scripts/backup.mjs` saves the log; `scripts/restore.mjs` opens a backup locally to look into it, or puts it into a new, unused site. Backups contain Discord names and ids: keep them private.

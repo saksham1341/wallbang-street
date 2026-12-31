@@ -4,6 +4,7 @@ import { expm1 } from './engine/math.mjs';
 import { U, price, sellQuote, coverCost } from './engine/curve.mjs';
 import { accountLegs, accountPledges, stockLegs, scalars, TABLES, OrderError } from './engine/state.mjs';
 import { quote, liquidationPrice } from './engine/trade.mjs';
+import { pledgeId } from './engine/ipo.mjs';
 import { indexLevel } from './engine/basket.mjs';
 import { apply, replay } from './engine/events.mjs';
 import { accountValue, sampleValues, board, positions as valuePositions } from './engine/value.mjs';
@@ -12,7 +13,7 @@ import { Store, dump } from './store.mjs';
 import { diffRosters, observe, pickSlices, dueSwaps } from './engine/swap.mjs';
 import { validateLaunch, oddities, okId, withoutOddQualifiers, okColours } from './rosters.mjs';
 
-const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 3000, TOP = 100;
+const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, TOP = 100;
 const coins = (x) => Math.round(x / 1e4) / 100; // millionths to coins with cents
 const bad = (msg) => { throw new OrderError('bad_request', msg); };
 /** The whole state as text, for comparing two markets. */
@@ -26,7 +27,10 @@ const keyOf = (kind, t) => [kind, t.team, ...t.players.map((p) => p.id).sort()].
 
 /** A score, for everyone to see: gain as a fraction, to 0.1%. */
 const score = (value, from) => Math.round((value / from - 1) * 1000) / 1000 || 0;
-const SAME_RANKS = new Set(['order', 'pledged', 'joined', 'profile-changed']); // scores and ranks only move on the hour
+const NEW_RANKS = new Set(['hour-passed', 'checkpoint-closed', 'checkpoint-moved', 'account-excluded', 'ipo-closed', 'trading-opened', 'season-ended']); // nothing else moves the scores and ranks
+/** Different spellings of one name: capitals, spaces, or what the wiki adds in brackets to tell two people apart. */
+const plain = (s) => String(s).toLowerCase().replace(/\s*\([^)]*\)$/, '').replace(/[\s_.-]+/g, '');
+const alike = (a, b) => [a.id, a.name].map(plain).some((x) => x && [b.id, b.name].map(plain).includes(x));
 export class Service {
   constructor({ sql, now = Date.now, send = () => {}, alert = () => {} }) {
     Object.assign(this, { now, send, alert, sql, store: new Store(sql), dirty: new Set() });
@@ -40,11 +44,13 @@ export class Service {
     if (!this.lastSeq && this.store.events({ limit: 1 }).length) this.#rebuild(); // a restored log
   }
   #derived() {
-    this.log = this.store.events({ limit: KEEP_TRADES }).flatMap((e) => this.#tradesOf(e));
+    this.trades = null; this.history = null; // read when first needed
     this.closed = this.store.get('closed') || []; // finished checkpoints: [{ id, name, rows }]
     this.lastHour = this.store.get('lastHour') || 0;
     this.memo = new Map();
   }
+  /** The latest trades, oldest first. */
+  get log() { return (this.trades ??= this.store.events({ limit: KEEP_TRADES }).flatMap((e) => this.#tradesOf(e))); }
   #memo(key, ms, make) { const t = this.now(), hit = this.memo.get(key); if (hit && t - hit.t < ms && t >= hit.t) return hit.v; const v = make(); this.memo.set(key, { t, v }); return v; }
   #tradesOf(e) { return this.voids.has(e.seq) ? [] : [...(e.out?.fills || []), ...(e.out?.forced || [])].map((f) => ({ at: e.at, ...f })); }
 
@@ -55,10 +61,9 @@ export class Service {
     e.out = outOf(r);
     try { this.store.save(this.m, r.changes, e, () => this.#project(this.m, e)); } catch (err) { this.reload(); throw err; }
     this.lastSeq = e.seq;
-    this.log.push(...this.#tradesOf(e));
-    if (this.log.length > KEEP_TRADES * 1.2) this.log = this.log.slice(-KEEP_TRADES);
+    if (this.trades) { this.trades.push(...this.#tradesOf(e)); if (this.trades.length > KEEP_TRADES * 1.5) this.trades = this.trades.slice(-KEEP_TRADES); }
     for (const id of r.changes.stocks.keys()) this.dirty.add(id);
-    const ranks = SAME_RANKS.has(type) && this.memo.get('live'); this.memo.clear(); if (ranks) this.memo.set('live', ranks);
+    const ranks = !NEW_RANKS.has(type) && this.memo.get('live'); this.memo.clear(); if (ranks) this.memo.set('live', ranks);
     return e;
   }
   /** The charts and boards that follow from an event. */
@@ -68,8 +73,10 @@ export class Service {
     if (e.type === 'hour-passed') {
       const { at } = e.data;
       this.store.addHour(at, { prices: Object.fromEntries([...m.stocks.values()].filter((s) => s.status === 'live').map((s) => [s.id, price(s.R, m.k, m.params.floor)])), teams: Object.fromEntries([...m.teams.keys()].map((t) => [t, indexLevel(m, t)])) });
-      this.store.addSample(at, sampleValues(m)); this.store.dropSamples(at - 120 * HOUR);
-      this.store.set('lastHour', at); this.lastHour = at;
+      if (!this.sampled || this.sampled(at)) this.store.addSample(at, sampleValues(m));
+      this.store.dropSamples(at - KEEP_SAMPLES);
+      if (!this.sampled) this.store.set('lastHour', at);
+      this.lastHour = at; this.history = null;
     }
     if (e.type === 'checkpoint-closed') {
       const P = m.params, i = S.checkpoints.findIndex((c) => c.id === e.data.id), next = S.checkpoints[i + 1], inWindow = this.store.samples(e.data.closesAt - P.scoreHours * HOUR, e.data.closesAt), samples = inWindow.length ? inWindow : [sampleValues(m)];
@@ -127,12 +134,15 @@ export class Service {
   /** Work everything out again from the log. Returns the events that can no longer happen. */
   #rebuild() {
     const events = this.store.allEvents(); let dropped = [];
+    // valuing everyone is most of the work: only for the hours a board is still made from
+    const ends = [...this.store.events({ type: 'checkpoint-closed' }), ...this.store.events({ type: 'hour-passed', limit: 1 })].map((e) => e.data.closesAt ?? e.data.at);
+    this.sampled = (at) => ends.some((end) => at <= end && at >= end - KEEP_SAMPLES);
     this.closed = []; this.lastHour = 0; this.flows = new Map();
     try { this.store.rework(() => {
       const r = replay(events, { voids: this.voids, each: (m, e, x) => { const out = outOf(x); if (JSON.stringify(out) !== JSON.stringify(e.out)) this.store.setOut(e.seq, out); this.#project(m, { ...e, out }); } });
-      dropped = r.dropped; for (const seq of dropped) this.store.setOut(seq, null); this.m = r.m; this.lastSeq = r.seq;
+      dropped = r.dropped; for (const seq of dropped) this.store.setOut(seq, null); this.m = r.m; this.lastSeq = r.seq; if (this.lastHour) this.store.set('lastHour', this.lastHour);
       return { m: r.m, seq: this.lastSeq };
-    }); } catch (e) { this.reload(); throw e; } // nothing was stored: go on with the market as it was
+    }); } catch (e) { if (this.store.get('market')) this.reload(); throw e; } finally { this.sampled = null; } // if it failed nothing was stored: go on with the market as it was
     this.#derived(); for (const id of this.m.stocks.keys()) this.dirty.add(id);
     return dropped;
   }
@@ -147,8 +157,8 @@ export class Service {
   /** The source's current rosters (every 15 minutes). First time: the launch list. During the IPO they apply at once, later as swaps. */
   setRosters(source) {
     if (!Array.isArray(source) || !source.length || !source.every((t) => t && typeof t.team === 'string' && Array.isArray(t.players))) return;
-    const m = this.m, now = this.now(), P = m.params;
-    const teams = withoutOddQualifiers(source.map((t) => ({ team: t.team, region: t.region ?? null, tier: t.tier === 'qualifier' ? 'qualifier' : 'vct', colours: okColours(t.colours), players: t.players.map((p) => { const id = Object.hasOwn(this.aliases, p.id) ? this.aliases[p.id] : p.id; return { id, name: id === p.id ? p.name : id }; }) })));
+    const m = this.m, now = this.now(), P = m.params, listed = new Set(source.flatMap((t) => t.players.map((p) => p?.id)));
+    const teams = withoutOddQualifiers(source.map((t) => ({ team: t.team, region: t.region ?? null, tier: t.tier === 'qualifier' ? 'qualifier' : 'vct', colours: okColours(t.colours), players: t.players.map((p) => (Object.hasOwn(this.aliases, p?.id) ? { id: this.aliases[p.id], name: this.aliases[p.id] } : Object.hasOwn(m.roster.same, p?.id) && !listed.has(m.roster.same[p.id]) ? { id: m.roster.same[p.id], name: p.name } : { id: p?.id, name: p?.name })) })));
     if (!m.stocks.size) {
       const { problems } = validateLaunch(teams);
       if (problems.length) this.#warn(`The player list can't be used yet: ${problems.slice(0, 5).join(' ')}`); else this.seed(teams);
@@ -158,6 +168,11 @@ export class Service {
     const wrong = oddities(teams);
     if (wrong.length) { this.#warn(`A roster update can't be used and is ignored until it is fixed: ${wrong.slice(0, 5).join(' ')}`); return; }
     this.warned = null;
+    if (m.phase !== 'ended') { // someone new who is called the same as someone who left the same team is that person, on a renamed page
+      const here = new Set(players.map((p) => p.id)), moved = teams.flatMap((t) => { const gone = (m.teams.get(t.team)?.members || []).filter((id) => !here.has(id)).map((id) => m.stocks.get(id)); return t.players.filter((p) => !m.stocks.has(p.id)).flatMap((p) => { const i = gone.findIndex((s) => alike(s, p)); return i < 0 ? [] : [{ id: gone.splice(i, 1)[0].id, now: p.id }]; }); });
+      for (const x of moved) this.#emit('player-moved', x);
+      if (moved.length) return this.setRosters(source);
+    }
     for (const p of players) if (m.stocks.has(p.id) && m.stocks.get(p.id).name !== p.name) this.#emit('player-renamed', { id: p.id, name: p.name });
     if (m.phase !== 'ended') for (const t of teams) { // what is known about a team; never back to qualifier, never back to nothing
       const old = m.teams.get(t.team); if (!old) continue;
@@ -168,7 +183,7 @@ export class Service {
       const changed = teams.filter((t) => t.players.length && t.players.map((p) => p.id).join('|') !== m.teams.get(t.team)?.members.join('|')), keys = changed.map((t) => keyOf('follow', t));
       if (this.phase === 'ipo') { // people have pledged by now, so a wiki gone wild needs a look
         for (const key of Object.keys(m.roster.pending)) if (!keys.includes(key)) this.#emit('roster-change-gone', { key });
-        for (const key of keys) if (!Object.hasOwn(m.roster.pending, key)) this.#emit('roster-change-seen', { key });
+        this.#seen(keys);
         if (this.#tooMany(keys, now)) return;
       }
       const go = changed.filter((t) => !m.roster.paused || m.roster.allow.includes(keyOf('follow', t)));
@@ -183,10 +198,16 @@ export class Service {
     for (const t of d.teams) all.set(keyOf('team', t), ['team-listed', () => ({ team: t })]);
     for (const w of [...m.swaps.values()]) if (w.status === 'running') { const k = `swap|${w.teamId}|${w.outId}|${w.inId}`; if (!all.delete(k) && !w.byHand) this.#emit('swap-cancelled', { id: w.id, why: 'the source changed back' }); }
     for (const key of Object.keys(m.roster.pending)) if (!all.has(key)) this.#emit('roster-change-gone', { key });
-    for (const key of all.keys()) if (!Object.hasOwn(m.roster.pending, key)) this.#emit('roster-change-seen', { key });
+    this.#seen([...all.keys()]);
     const { ready } = observe(m.roster.pending, [...all.keys()], now, P.swapHoldHours * HOUR);
     this.#tooMany(ready, now);
     for (const key of ready) if (!m.roster.paused) { const [type, data] = all.get(key); this.#emit(type, { ...data(), key }); }
+  }
+  /** Note the changes not seen before, and tell the owner while there is still time to step in. */
+  #seen(keys) {
+    const fresh = keys.filter((key) => !Object.hasOwn(this.m.roster.pending, key)), words = (key) => { const [kind, team, a, b] = key.split('|'); return kind === 'swap' ? `${team}: ${a} out, ${b} in` : kind === 'join' ? `${team}: ${a} joins` : kind === 'team' ? `${team} is new` : `${team} changed`; };
+    for (const key of fresh) this.#emit('roster-change-seen', { key });
+    if (fresh.length) this.alert(`Roster changes on the wiki: ${fresh.slice(0, 15).map(words).join('; ')}${fresh.length > 15 ? ` and ${fresh.length - 15} more` : ''}.${this.m.phase === 'live' ? ` They start in ${this.m.params.swapHoldHours} hours. Someone only changed their name? Use same-player.` : ''}`);
   }
   /** More teams changing within a day than is normal: pause and tell the owner. Changes the owner has let through don't count. */
   #tooMany(keys, now) {
@@ -229,6 +250,7 @@ export class Service {
     const m = this.m, need = (t) => m[t].get(b.id) || bad(`No such ${t.slice(0, -1)}.`), flags = { 'freeze-account': ['accounts', 'account-frozen'], exclude: ['accounts', 'account-excluded'], 'freeze-stock': ['stocks', 'stock-frozen'] };
     if (flags[action]) { const [t, type] = flags[action]; need(t); this.#emit(type, { id: b.id, on: Boolean(b.on) }, by); }
     else if (action === 'relabel') this.#relabel(need('stocks'), String(b.label || '').trim(), by);
+    else if (action === 'same-player') { need('stocks'); if (!okId(b.now) || m.stocks.has(b.now)) bad('Needs id (the player here) and now (their new id on the wiki, not listed here yet).'); this.#emit('player-moved', { id: b.id, now: b.now }, by); }
     else if (action === 'resume-swaps') this.#emit('swaps-resumed', { allow: Object.keys(m.roster.pending) }, by);
     else if (action === 'roster') return { ok: true, ...m.roster, swaps: [...m.swaps.values()].map(({ id, teamId, outId, inId, status, done }) => ({ id, teamId, outId, inId, status, done })) };
     else if (action === 'pause-swaps') this.#emit('swaps-paused', { why: b.note || 'by hand' }, by);
@@ -258,9 +280,10 @@ export class Service {
     if (!okId(label) || this.m.stocks.has(label)) bad('Needs an unused label.');
     const names = new Set([s.id, s.name]);
     for (const e of this.store.events({ about: s.id, limit: 1e6 })) JSON.stringify(e.data, (k, v) => { if (v && v.id === s.id && typeof v.name === 'string') names.add(v.name); return v; });
+    const others = Object.entries(this.m.roster.same).filter(([, v]) => v === s.id).map(([k]) => k);
     // the source goes on using the old id; it is kept only here, to recognise it
-    this.aliases = Object.fromEntries([...Object.entries(this.aliases).map(([k, v]) => [k, v === s.id ? label : v]), ...(Object.values(this.aliases).includes(s.id) ? [] : [[s.id, label]])]);
-    this.sql.transaction(() => { this.store.set('aliases', this.aliases); this.store.rename(s.id, names, label); });
+    this.aliases = Object.fromEntries([...Object.entries(this.aliases).map(([k, v]) => [k, v === s.id ? label : v]), ...(Object.values(this.aliases).includes(s.id) ? [] : [[s.id, label]]), ...others.map((k) => [k, label])]);
+    this.sql.transaction(() => { this.store.set('aliases', this.aliases); this.store.rename(s.id, names, label, new Set(others)); });
     this.#rebuild();
     this.#emit('player-relabelled', { id: label }, by);
   }
@@ -295,7 +318,8 @@ export class Service {
         swaps: [...m.swaps.values()].filter((w) => w.status === 'running').map((w) => ({ team: w.teamId, out: w.outId, in: w.inId, done: w.done / w.slices.length })) };
     });
   }
-  #points(kind, id) { return this.#memo(`${kind}:${id}`, 60_000, () => this.store.points(kind, id, this.now() - 14 * DAY)); }
+  /** One player's or team's chart. The hours are read once and serve every chart until the next one. */
+  #points(kind, id) { this.history ??= this.store.hours(S.open, this.now() - 14 * DAY); return this.history.map((h) => [h.at, h[kind][id]]).filter(([, v]) => v != null); }
   stock(id) {
     const s = this.market().stocks.find((x) => x.id === id) || bad('No such player.');
     return { stock: s, points: [...this.#points('prices', id), ...(s.price ? [[this.now(), s.price]] : [])], trades: this.log.filter((t) => t.stockId === id).slice(-20).reverse().map((t) => this.#trade(t)) };
@@ -388,7 +412,9 @@ export class Service {
   pledge(id, body) {
     if (!body || typeof body.id !== 'string' || typeof body.target !== 'string') bad('That pledge makes no sense.');
     const c = Math.round(Number(body.coins) * U);
-    this.#emit('pledged', { target: body.target, id: body.id, coins: Number.isSafeInteger(c) ? c : -1 }, id);
+    const old = this.m.pledges.get(pledgeId({ accountId: id, target: body.target, targetId: body.id })), now = body.target === 'team' ? this.m.teams.get(body.id)?.members : [body.id];
+    // the same again changes nothing, unless the team's five are others by now
+    if (!old || old.coins !== c || old.split.map(([s]) => s).join('|') !== now?.join('|')) this.#emit('pledged', { target: body.target, id: body.id, coins: Number.isSafeInteger(c) ? c : -1 }, id);
     const me = this.me(id);
     return { cash: me.cash, pledges: me.pledges };
   }
