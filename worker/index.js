@@ -1,31 +1,84 @@
-// Routes: /auth/* logs in, /api/* is answered by the market object, everything else is the static site (site/).
+// Routes: /auth/* logs in, /api/* is answered by the market object, files in site/ are served without running this, and
+// every other address is a page: site/index.html with its own head and summary (pages.js), or a preview image (og.js).
 // The API is described in docs/api.md.
 import { handleAuth, sessionAccount, sameOrigin } from './auth.js';
+import { parseRoute, pathOf } from '../site/lib.js';
+import { describe, render, dress, robots, sitemap, llms, imageRoute } from './pages.js';
+import { assetImage, frontImage, homeImage, boardsImage } from './og.js';
 export { Market } from './market.js';
+export { Painter } from './painter.js';
 
-const json = (v, status = 200, headers = {}) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+const json = (v, status = 200, headers = {}) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
 const PUBLIC = { '/api/market': 5, '/api/stock': 10, '/api/team': 10, '/api/boards': 60, '/api/profile': 30 }; // seconds in the edge cache
 
+/** One public API answer, from this data centre's cache when it's fresh enough. */
+async function publicAnswer(name, id, origin, env) {
+  const path = `/api/${name}`, keyed = new Request(`${origin}${path}${id && `?id=${encodeURIComponent(id)}`}`), cache = env.DEV_LOGIN === 'on' ? null : caches.default;
+  const hit = await cache?.match(keyed);
+  if (hit) return new Response(hit.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  const { status, body } = await env.MARKET.get(env.MARKET.idFromName('main')).call(name, ...(id ? [id] : [])), res = json(body, status);
+  if (res.ok && cache) { const kept = new Response(res.clone().body, res); kept.headers.set('cache-control', `public, max-age=${PUBLIC[path]}`); await cache.put(keyed, kept); }
+  return res;
+}
+
+const PAGE_KEPT = 60, IMAGE_KEPT = 600; // seconds in the edge cache; also how long an erased name can linger
+const SAFE = {
+  'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin',
+  'content-security-policy': "default-src 'self'; img-src 'self' data: https://cdn.discordapp.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+};
+const FILES = { '/robots.txt': [robots, 'text/plain'], '/sitemap.xml': [sitemap, 'application/xml'], '/llms.txt': [llms, 'text/plain'] };
+/** The site's public address: the SITE_ORIGIN setting, else the address asked for. */
+function originOf(url, env) { try { const u = new URL(env.SITE_ORIGIN); if (/^https?:$/.test(u.protocol)) return u.origin; } catch { /* not set */ } return url.origin; }
+
+/** Pages, preview images, robots.txt and the like, for crawlers and first visits. */
+async function page(req, url, env, ctx) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
+  if (url.pathname.length > 1 && url.pathname.endsWith('/')) return new Response(null, { status: 301, headers: { location: url.pathname.replace(/^\/+/, '/').replace(/\/+$/, '') || '/' } });
+  const image = imageRoute(url.pathname), file = FILES[url.pathname], route = image || parseRoute(url.pathname), origin = originOf(url, env), lost = route.page === 'lost' && !file;
+  // one entry per real address, whatever the query or spelling; the asked-for host is part of it, so hosts never mix
+  const key = lost ? null : new Request(`${url.origin}/__kept${image ? '/og' : ''}${file ? url.pathname : pathOf(route)}`), cache = env.DEV_LOGIN === 'on' || lost ? null : caches.default;
+  const reply = (res) => { const out = new Response(req.method === 'HEAD' ? null : res.body, res); for (const [k, v] of Object.entries({ ...SAFE, 'cache-control': image ? `public, max-age=${IMAGE_KEPT}` : 'no-cache' })) out.headers.set(k, v); return out; };
+  const hit = await cache?.match(key);
+  if (hit) return reply(hit);
+
+  const read = async (name, id = '') => { const r = await publicAnswer(name, id, url.origin, env); if (r.ok) return r.json(); if (r.status < 500) return null; throw new Error(`${name}: ${r.status}`); };
+  const shell = async () => (await env.ASSETS.fetch(new Request(`${url.origin}/`))).text();
+  const reading = (type) => ({ 'content-type': `${type}; charset=utf-8` });
+  let made;
+  try {
+    const market = await read('market');
+    if (file) made = new Response(file[0](origin, market), { headers: reading(file[1]) });
+    else if (image) {
+      const team = route.page === 'team', x = route.id && (team ? market.teams : market.stocks).find((t) => t.id === route.id);
+      if (route.id && !x) return new Response('Not found', { status: 404, headers: { 'x-robots-tag': 'noindex' } });
+      const svg = route.page === 'front' ? frontImage() : route.page === 'home' ? homeImage(market) : route.page === 'boards' ? boardsImage(await read('boards'))
+        : assetImage({ kind: route.page, x, teamName: team ? x.name : market.teams.find((t) => t.id === x.team)?.name, phase: market.phase, points: ['live', 'ended'].includes(market.phase) ? (await read(team ? 'team' : 'stock', route.id))?.points : [] });
+      made = new Response(await env.PAINTER.get(env.PAINTER.idFromName('main')).paint(svg), { headers: { 'content-type': 'image/png', 'x-robots-tag': 'noindex' } });
+    } else {
+      const about = describe(route, { market, boards: route.page === 'boards' ? await read('boards') : null, profile: route.page === 'profile' ? await read('profile', route.id) : null });
+      made = new Response(render(await shell(), route, about, origin, Date.now()), { status: about.status || 200, headers: { ...reading('text/html'), ...(about.noindex ? { 'x-robots-tag': 'noindex' } : {}) } });
+    }
+  } catch (e) {
+    console.error('page', url.pathname, e.message);
+    if (image || file) return new Response('Try again in a moment', { status: 503, headers: { 'retry-after': '30' } });
+    return reply(new Response(dress(await shell()), { status: 503, headers: { ...reading('text/html'), 'retry-after': '30' } })); // the plain app says what's wrong and retries
+  }
+  if (cache && made.ok) { const kept = new Response(made.clone().body, made); kept.headers.set('cache-control', `public, max-age=${image ? IMAGE_KEPT : PAGE_KEPT}`); ctx.waitUntil(cache.put(key, kept)); }
+  return reply(made);
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url), market = env.MARKET.get(env.MARKET.idFromName('main'));
     if (url.pathname.startsWith('/auth/')) return handleAuth(req, env, { login: (a) => market.login(a) });
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (!url.pathname.startsWith('/api/')) return page(req, url, env, ctx);
     if (url.pathname === '/api/live') return req.headers.get('upgrade') === 'websocket' ? market.fetch(req) : json({ error: 'bad_request', message: 'WebSocket only.' }, 400);
     if (url.pathname.startsWith('/api/dev/')) {
       if (env.DEV_LOGIN !== 'on' || url.hostname !== 'localhost' || req.method !== 'POST') return json({ error: 'not_found', message: 'Not found.' }, 404);
       return json(await market.dev(await req.json()));
     }
     const answer = async (name, ...args) => { const { status, body } = await market.call(name, ...args); return json(body, status); };
-    if (req.method === 'GET' && url.pathname in PUBLIC) {
-      const id = url.searchParams.get('id') || '', name = url.pathname.slice(5);
-      const keyed = new Request(`${url.origin}${url.pathname}${id && `?id=${encodeURIComponent(id)}`}`), cache = env.DEV_LOGIN === 'on' ? null : caches.default;
-      const hit = await cache?.match(keyed);
-      if (hit) return new Response(hit.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
-      const res = await answer(name, ...(id ? [id] : []));
-      if (res.ok && cache) { const kept = new Response(res.clone().body, res); kept.headers.set('cache-control', `public, max-age=${PUBLIC[url.pathname]}`); await cache.put(keyed, kept); }
-      return res;
-    }
+    if (req.method === 'GET' && url.pathname in PUBLIC) return publicAnswer(url.pathname.slice(5), url.searchParams.get('id') || '', url.origin, env);
     const who = await sessionAccount(req, env);
     if (req.method === 'GET' && url.pathname === '/api/me') return who ? answer('me', who.id) : json({ error: 'login', message: 'Log in first.' }, 401);
     if (req.method === 'POST' && ['/api/order', '/api/quote', '/api/pledge'].includes(url.pathname)) {

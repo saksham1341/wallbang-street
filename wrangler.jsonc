@@ -2,13 +2,15 @@
 // Secrets: DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, SESSION_KEY, ALERT_WEBHOOK (optional).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "vct-market",
+  "name": "wallbang-street",
   "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": ["/api/*", "/auth/*"] },
-  "durable_objects": { "bindings": [{ "name": "MARKET", "class_name": "Market" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Market"] }],
+  "assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": ["/", "/api/*", "/auth/*"] },
+  "durable_objects": { "bindings": [{ "name": "MARKET", "class_name": "Market" }, { "name": "PAINTER", "class_name": "Painter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Market"] }, { "tag": "v2", "new_sqlite_classes": ["Painter"] }],
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }],
   "triggers": { "crons": ["*/15 * * * *"] },
-  "vars": { "ROSTERS_URL": "https://vct.sxm.li/api/rosters/2027.json", "ADMIN_IDS": "" },
+  // SITE_ORIGIN: the public address, like "https://example.com", for canonical links and previews; empty: the one asked for
+  "vars": { "ROSTERS_URL": "https://vct.sxm.li/api/rosters/2027.json", "ADMIN_IDS": "", "SITE_ORIGIN": "" },
   "observability": { "enabled": true }
 }

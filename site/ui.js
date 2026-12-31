@@ -1,0 +1,117 @@
+// The pieces every page shares: cards, chips, countdowns, faces, trade lines.
+import { h, fill, link, coins, price, change, count, countdown, teamLook, avatarUrl, isThin, groupTrades, tradeWords, ago } from './lib.js';
+import { state, now, nameOf, thing } from './store.js';
+import { openTicket } from './ticket.js';
+
+export const coin = () => h('svg:svg.coin', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, h('svg:path', { d: 'M8 .8 15.2 8 8 15.2.8 8Z' }), h('svg:path.cut', { d: 'M8 4.6 11.4 8 8 11.4 4.6 8Z' }));
+export const money = (x) => h('span.money', coin(), x);
+export const skewed = (text) => h('h2.section', text);
+
+/** An element that repaints itself when a new price for its player or team arrives. */
+export function live(spec, target, id, paint) {
+  const el = h(spec, { class: 'live' }), draw = () => { const x = thing(target, id); if (x) paint(el, x); };
+  el.live = { target, id, draw }; draw();
+  return el;
+}
+export function onPrices(changed) {
+  for (const el of document.querySelectorAll('.live')) {
+    const { target, id, draw } = el.live, dir = changed[target].get(id);
+    if (dir === undefined) continue;
+    draw();
+    if (dir && el.classList.contains('tick')) { el.classList.remove('rose', 'fell'); void el.offsetWidth; el.classList.add(dir > 0 ? 'rose' : 'fell'); }
+  }
+}
+export const amount = (target, x) => (target === 'team' ? x.level : x.price);
+export const livePrice = (target, id, spec = 'span.price') => live(`${spec}.tick`, target, id, (el, x) => fill(el, target === 'team' ? null : coin(), price(amount(target, x))));
+export const moveChip = (x, extra = '') => { const c = change(x); return h('span.move', { class: c.dir }, h('span', { 'aria-hidden': 'true' }, c.text), h('span.sr', c.words), extra && h('small', ` ${extra}`)); };
+/** Today's change; before trading there is no today. */
+export const liveMove = (target, id, extra) => state.market.phase === 'live' && live('span', target, id, (el, x) => fill(el, moveChip(x.change24h, extra)));
+
+/** The coloured block that stands in for a team: a colour, a pattern and letters made from its name. */
+export function block(spec, teamName, ...kids) {
+  const look = teamLook(teamName);
+  return h(`${spec}.block`, { class: `pat${look.pattern}`, vars: { '--team': look.colour } }, h('span.mono', { 'aria-hidden': 'true' }, look.mono), kids);
+}
+export const badge = (teamName) => { const l = teamLook(teamName); return h('span.badge', { vars: { '--team': l.colour }, 'aria-hidden': 'true' }, l.mono); };
+export const thin = (x) => (isThin(x) ? h('span.thin', { title: 'With few backers, one big order moves the price a lot.' }, 'Thinly held: easy to pump') : null);
+export const backers = (x) => h('span.quiet', count(x.holders, 'backer'));
+
+const long = (name) => (name.length > 12 ? 'xlong' : name.length > 9 ? 'long' : '');
+export const teamName = (s) => state.teams.get(s.team)?.name ?? s.team;
+
+/** May this be traded or pledged to right now? 'trade', 'pledge' or null. */
+export function openFor(target, x) {
+  const phase = state.market.phase, stocks = target === 'team' ? x.players.map((id) => state.stocks.get(id)).filter(Boolean) : [x];
+  if (!stocks.length || state.me?.frozen || stocks.some((s) => s.frozen)) return null;
+  if (phase === 'ipo') return 'pledge';
+  if (phase !== 'live') return null;
+  if (stocks.every((s) => s.status === 'live')) return 'trade';
+  return stocks.every((s) => s.status === 'ipo') ? 'pledge' : null;
+}
+export const actButton = (target, x, text, { side, cls = 'btn', label } = {}) => h('button', { type: 'button', class: cls, 'aria-label': label, 'data-k': `${side || 'buy'}:${target}:${x.id}`, onclick: () => openTicket({ target, id: x.id, side }) }, text);
+
+export function playerCard(s) {
+  const can = openFor('stock', s);
+  return h('article.card',
+    h('a.cover', { href: link('player', s.id), 'data-k': `p:${s.id}` }, block('div.top', teamName(s), h('span.team', teamName(s) || 'No team'), h('h3', { class: long(s.name) }, s.name))),
+    h('div.body',
+      s.status === 'ipo'
+        ? [h('div.price', coin(), coins(s.pledged)), h('span.quiet', 'pledged so far')]
+        : [livePrice('stock', s.id, 'div.price'), liveMove('stock', s.id, 'today')],
+      h('p.foot', s.frozen ? h('span.thin', 'Trading paused') : isThin(s) ? thin(s) : backers(s)),
+      can && actButton('stock', s, can === 'trade' ? 'Buy' : 'Pledge', { label: `${can === 'trade' ? 'Buy' : 'Pledge to'} ${s.name}` })));
+}
+export function teamCard(t) {
+  const can = openFor('team', t);
+  return h('article.card.wide',
+    h('a.cover', { href: link('team', t.id), 'data-k': `t:${t.id}` }, block('div.top', t.name, h('span.team', t.region), h('h3', { class: long(t.name) }, t.name))),
+    h('div.body',
+      t.level == null ? [h('div.price', coin(), coins(t.pledged)), h('span.quiet', 'pledged so far')] : [livePrice('team', t.id, 'div.price'), liveMove('team', t.id, 'today')],
+      h('p.names', t.players.map((id) => nameOf('stock', id)).join(' · ')),
+      h('p.foot', isThin(t) ? thin(t) : backers(t)),
+      can && actButton('team', t, can === 'trade' ? 'Back the team' : 'Pledge to team', { label: `${can === 'trade' ? 'Back' : 'Pledge to'} ${t.name}` })));
+}
+
+export function face(who, spec = 'span.face') {
+  const url = avatarUrl(who), el = h(spec, { vars: { '--team': teamLook(who?.name || '?').colour }, 'aria-hidden': 'true' }, [...(who?.name || '?')][0].toUpperCase());
+  if (url) el.append(h('img', { src: url, alt: '', width: 40, height: 40, loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }));
+  return el;
+}
+
+/** Counts down by itself: one shared second hand for the whole page. */
+export function clock(until, label) {
+  const el = h('div.clock', { role: 'timer', 'aria-label': label });
+  el.tickTo = () => { const parts = countdown(until - now()), key = parts.map((p) => p[0]).join(); if (key !== el.key) { el.key = key; fill(el, parts.map(([n, unit]) => h('span', h('b', String(n).padStart(2, '0')), h('i', unit)))); } };
+  el.tickTo();
+  return el;
+}
+setInterval(() => { if (!document.hidden) for (const el of document.querySelectorAll('.clock')) el.tickTo(); }, 1000);
+
+export function feed(trades, { hideWhat = false, you = false } = {}) {
+  const rows = groupTrades(trades);
+  if (!rows.length) return h('p.quiet', you ? 'Nothing yet. Your moves will show up here.' : 'Quiet lately. Be the one to move it.');
+  return h('ul.feed', rows.slice(0, 12).map((t) => {
+    const w = tradeWords(t), target = t.teamId ? 'team' : 'stock', id = t.teamId || t.stockId;
+    return h('li', { class: t.side },
+      you ? null : face(t.who),
+      h('p', you ? h('b', 'You') : t.who.id ? h('a', { href: link('profile', t.who.id) }, t.who.name) : h('b', t.who.name), ` ${w.verb} `,
+        hideWhat && target === hideWhat ? 'this' : h('a', { href: link(target === 'team' ? 'team' : 'player', id) }, nameOf(target, id)),
+        w.note && h('small', ` (${w.note})`)),
+      h('span.when', money(coins(t.coins)), h('small', ago(now() - t.at))));
+  }));
+}
+
+/** Every Discord button comes with what it does and doesn't see. */
+export const loginButton = () => h('div.login', h('a.btn.big', { href: '/auth/login', rel: 'nofollow', onclick: () => { try { sessionStorage.setItem('back', location.pathname); } catch { /* private mode */ } } }, 'Log in with Discord'),
+  h('p', 'We only see your Discord name and picture. No email, no messages, no servers. You can look around without logging in.'));
+export const note = (cls, ...kids) => h('p.note', { class: cls }, kids);
+export const emptyState = (title, text, ...actions) => h('div.empty', h('h2', title), h('p', text), h('div.actions', actions));
+export const loadingState = (n = 8) => h('div.grid.loading', { 'aria-label': 'Loading', role: 'status' }, Array.from({ length: n }, () => h('div.skeleton')));
+
+/** Replace a list's content without dropping keyboard focus. */
+export function repaint(el, ...kids) {
+  const k = el.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  fill(el, ...kids);
+  if (k) [...el.querySelectorAll('[data-k]')].find((x) => x.dataset.k === k)?.focus({ preventScroll: true });
+}
+export const pills = (label, options, current, pick) => h('div.pills', { role: 'group', 'aria-label': label }, options.map(([value, text]) => h('button', { type: 'button', 'aria-pressed': String(value === current), 'data-k': `${label}:${value}`, onclick: () => pick(value) }, text)));

@@ -1,0 +1,329 @@
+/* fonts: Anton, Barlow, Barlow Semi Condensed (SIL OFL 1.1, see fonts/OFL-*.txt), self-hosted */
+@font-face {font-family: 'Anton'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/anton-400-vietnamese.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;}
+@font-face {font-family: 'Anton'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/anton-400-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face {font-family: 'Anton'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/anton-400-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face {font-family: 'Barlow'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/barlow-400-vietnamese.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;}
+@font-face {font-family: 'Barlow'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/barlow-400-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face {font-family: 'Barlow'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/barlow-400-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face {font-family: 'Barlow'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/barlow-500-vietnamese.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;}
+@font-face {font-family: 'Barlow'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/barlow-500-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face {font-family: 'Barlow'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/barlow-500-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face {font-family: 'Barlow'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/barlow-600-vietnamese.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;}
+@font-face {font-family: 'Barlow'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/barlow-600-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face {font-family: 'Barlow'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/barlow-600-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face {font-family: 'Barlow'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/barlow-700-vietnamese.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;}
+@font-face {font-family: 'Barlow'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/barlow-700-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face {font-family: 'Barlow'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/barlow-700-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face {font-family: 'Barlow Semi Condensed'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/barlow-semi-condensed-500-vietnamese.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;}
+@font-face {font-family: 'Barlow Semi Condensed'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/barlow-semi-condensed-500-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face {font-family: 'Barlow Semi Condensed'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/barlow-semi-condensed-500-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face {font-family: 'Barlow Semi Condensed'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/barlow-semi-condensed-600-vietnamese.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;}
+@font-face {font-family: 'Barlow Semi Condensed'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/barlow-semi-condensed-600-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face {font-family: 'Barlow Semi Condensed'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/barlow-semi-condensed-600-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face {font-family: 'Barlow Semi Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/barlow-semi-condensed-700-vietnamese.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;}
+@font-face {font-family: 'Barlow Semi Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/barlow-semi-condensed-700-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face {font-family: 'Barlow Semi Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/barlow-semi-condensed-700-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+/* Same family as the season tree (navy ink, bone, one red, clipped corners), but brighter: players are
+   coloured cards, and every order is a slip of bone paper. */
+:root{
+  --ink:#0F1923; --ink-2:#16222E; --panel:#1B2936; --panel-hi:#253647; --line:#33475A;
+  --bone:#ECE8E1; --bone-2:#C9CBC6; --muted:#9DAAA6; --paper:#F3EFE7; --paper-2:#E3DCCF; --paper-ink:#4D5A62;
+  --red:#FF4655; --red-dk:#A92C38; --gold:#FFC24B; --up:#5FE3C0; --down:#FF8D8A; --hate:#B9A8FF; --hate-dk:#4B36A8; --up-dk:#0B6350;
+  --team:#B9BDB8;
+  --disp:"Anton",Impact,"Arial Narrow",sans-serif; --sans:"Barlow",ui-sans-serif,system-ui,sans-serif; --mono:"Barlow Semi Condensed","Barlow",ui-sans-serif,sans-serif;
+  --cut:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%);
+  --cut-btn:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);
+}
+*{box-sizing:border-box}
+html{background:var(--ink);color:var(--bone);font:500 16px/1.45 var(--sans);-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column}
+h1,h2,h3,p,dl,dd,ul,ol,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+h1,h2,h3{font:400 24px/1.1 var(--disp);text-transform:uppercase;letter-spacing:.01em;overflow-wrap:anywhere}
+a{color:inherit;text-underline-offset:3px}
+small{font-size:13px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+main:focus{outline:none}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.quiet{color:var(--muted);font-size:15px}
+.nowrap{white-space:nowrap}
+.skeleton{background:var(--panel);min-height:230px;clip-path:var(--cut);animation:breathe 1.4s ease-in-out infinite alternate}
+.skeleton.short{min-height:120px}
+@keyframes breathe{to{background:var(--panel-hi)}}
+
+/* ---------- frame ---------- */
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:20px;height:60px;padding:0 24px;background:var(--ink);border-bottom:1px solid var(--line)}
+.brand{font:400 30px/1 var(--disp);text-transform:uppercase;text-decoration:none;white-space:nowrap}
+/* the wordmark: a bullet hole through the first letter, as in the icon. Set as type, so any name works */
+.wordmark{white-space:nowrap} .wordmark b,.wordmark span{display:inline-block;position:relative;font-weight:400} .wordmark span{color:var(--red)}
+.wordmark b::after{content:"";position:absolute;left:.5em;top:39%;width:.42em;height:.42em;margin:-.21em;background:var(--ink);clip-path:polygon(77% 44%,78% 52%,97% 66%,73% 65%,69% 71%,62% 75%,56% 77%,47% 93%,41% 77%,35% 73%,29% 69%,7% 71%,23% 56%,22% 48%,23% 41%,27% 35%,20% 16%,38% 25%,44% 23%,52% 22%,66% 3%,65% 27%,71% 31%,75% 38%)}
+.front nav{visibility:hidden}
+nav{display:flex;gap:4px;flex:1}
+nav a{display:flex;align-items:center;gap:8px;padding:0 14px;height:60px;text-decoration:none;font:600 16px var(--mono);color:var(--bone-2);border-bottom:4px solid transparent}
+nav a:hover{color:#fff}
+nav a[aria-current]{color:#fff;border-color:var(--red)}
+nav svg{width:18px;height:18px;fill:currentColor;display:none}
+#user .me{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 18px var(--mono);min-height:44px}
+#user .btn{min-height:44px;padding:0 16px;font-size:15px}
+#menu{position:relative}
+#menu summary{list-style:none;cursor:pointer;font-size:24px;line-height:44px;width:44px;text-align:center}
+#menu summary::-webkit-details-marker{display:none}
+#menu>div{position:absolute;right:0;top:52px;min-width:210px;background:var(--panel);border:1px solid var(--line);padding:6px;display:grid}
+#menu a,#menu button{display:block;width:100%;padding:12px;text-align:left;background:none;border:0;text-decoration:none;font:600 16px var(--sans)}
+#menu a:hover,#menu button:hover{background:var(--panel-hi)}
+#notices p{padding:12px 24px;background:var(--gold);color:var(--ink);text-align:center}
+main{flex:1;width:100%;max-width:1240px;margin:0 auto;padding:24px 24px 64px}
+footer{padding:24px;border-top:1px solid var(--line);color:var(--muted);font-size:14px;text-align:center}
+
+/* ---------- front page ---------- */
+.lobby h1{font-size:clamp(52px,9.500vw,124px);line-height:.98;margin:28px 0 14px} .lobby h1 span{display:block} .lobby>.lede{font-size:21px;margin-bottom:28px}
+.doors{display:grid;grid-template-columns:3fr 1fr;gap:18px}
+.door{display:grid;align-content:start;gap:20px;padding:30px 34px 34px;background:var(--red);color:var(--ink);clip-path:polygon(0 0,calc(100% - 32px) 0,100% 32px,100% 100%,0 100%)}
+.door h2{font-size:clamp(56px,8vw,100px);line-height:.95} .door h2 a{text-decoration:none} .door>p{font-size:18px;font-weight:600}
+.door .spots{grid-template-columns:repeat(3,1fr);margin:0;color:var(--bone)} .door .btn.big{background:var(--ink);color:var(--bone);justify-self:start} .door .btn.big:hover{background:#000}
+.door .clock span{font-size:64px}
+.door.later{background:repeating-linear-gradient(115deg,var(--ink-2) 0 14px,var(--panel) 14px 28px);color:var(--bone-2);align-content:end} .door.later h2{font-size:64px}
+
+/* ---------- small pieces ---------- */
+.coin{width:.72em;height:.72em;fill:var(--gold);flex:none;display:inline-block;margin-right:.24em;vertical-align:.02em}
+.coin .cut{fill:#7A4F00}
+.money{white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border:0;background:var(--bone);color:var(--ink);font:700 16px/1.1 var(--mono);text-decoration:none;text-align:center;clip-path:var(--cut-btn);transition:background .12s,transform .12s}
+.btn:hover{background:#fff}
+.btn:active{transform:translateY(2px)}
+.btn.big{min-height:54px;padding:0 28px;font-size:19px;background:var(--red)}
+.btn.big:hover{background:#FF6A76}
+.btn.short,.btn.big.short{background:var(--hate)}
+.btn.short:hover,.btn.big.short:hover{background:#CFC3FF}
+.btn small{font:600 13px var(--mono);opacity:.8}
+.btn.big.calm{background:var(--bone)} .btn.big.calm:hover{background:#fff}
+.btn.ghost{background:none;color:inherit;clip-path:none;box-shadow:inset 0 0 0 2px var(--line)}
+.btn.ghost:hover{box-shadow:inset 0 0 0 2px currentColor}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn:focus-visible,.card :focus-visible,.spot:focus-visible{outline-offset:-5px;outline-color:var(--ink);box-shadow:inset 0 0 0 3px var(--gold)}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.login{display:grid;gap:10px;justify-items:start;max-width:46ch} .login p{font-size:15px!important;font-weight:500;line-height:1.35} .empty .login{justify-items:center}
+.plainhead{background:var(--red);color:var(--ink)}
+.summary{display:grid;gap:14px;max-width:70ch;padding:12px 0} .summary h1{font-size:clamp(40px,6vw,60px)} .summary h2{margin-top:12px} .summary ul{display:flex;flex-wrap:wrap;gap:4px 18px}
+.actions:empty{display:none}
+.actions.center{justify-content:center;margin-top:28px}
+.move{font:700 16px var(--mono);white-space:nowrap}
+.move small{font-weight:500;color:var(--muted)}
+.up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--muted)}
+.thin{color:var(--gold);font:600 14px/1.2 var(--mono)}
+.price{font:400 30px/1.1 var(--disp);white-space:nowrap}
+.huge{display:block;font:400 clamp(44px,7vw,68px)/1.05 var(--disp);white-space:nowrap}
+.rose{animation:rose .9s} .fell{animation:fell .9s}
+@keyframes rose{0%{color:var(--up);transform:translateY(-4px)}}
+@keyframes fell{0%{color:var(--down);transform:translateY(4px)}}
+.tick{display:inline-block}
+div.tick{display:block}
+h2.section{font-size:34px;margin:44px 0 16px}
+h1.page{font-size:clamp(40px,6vw,60px);margin:12px 0 16px}
+.lede{font-size:19px;max-width:62ch;color:var(--bone-2);margin:0 0 24px}
+.note{padding:12px 16px;margin-top:12px;background:var(--panel);border-left:4px solid var(--gold)}
+.block{position:relative;overflow:hidden;background-color:var(--team);color:var(--ink)}
+.block>*{position:relative}
+.block .mono{position:absolute;right:-6px;bottom:-.2em;font:400 92px/1 var(--disp);opacity:.16;white-space:nowrap;pointer-events:none}
+.pat0{background-image:repeating-linear-gradient(115deg,#0F192314 0 10px,transparent 10px 26px)}
+.pat1{background-image:radial-gradient(#0F192326 2px,transparent 2.6px);background-size:14px 14px}
+.pat2{background-image:linear-gradient(135deg,#0F192316 25%,transparent 25% 50%,#0F192316 50% 75%,transparent 75%);background-size:36px 36px}
+.pat3{background-image:linear-gradient(90deg,#0F19231c 2px,transparent 2px);background-size:16px 100%}
+.team{font:700 14px/1.2 var(--mono)}
+.badge{display:inline-grid;place-items:center;min-width:42px;height:28px;padding:0 6px;background:var(--team);color:var(--ink);font:400 15px/1 var(--disp)}
+.face{display:inline-grid;place-items:center;position:relative;width:36px;height:36px;flex:none;background:var(--team);color:var(--ink);font:400 18px/1 var(--disp);clip-path:polygon(0 0,100% 0,100% 76%,76% 100%,0 100%);overflow:hidden}
+.face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.face.xl{width:88px;height:88px;font-size:44px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pills button{min-height:44px;padding:0 16px;background:var(--panel);border:0;font:600 16px var(--mono);color:var(--bone-2)}
+.pills button:hover{background:var(--panel-hi);color:#fff}
+.pills button[aria-pressed=true]{background:var(--bone);color:var(--ink)}
+.empty{display:grid;justify-items:center;gap:12px;padding:56px 20px;text-align:center;background:var(--ink-2);clip-path:var(--cut)}
+.empty h2{font-size:38px} .empty p{max-width:44ch;color:var(--bone-2)} .empty .actions{justify-content:center;margin-top:8px}
+
+/* ---------- top of the home page ---------- */
+.hero{display:grid;grid-template-columns:1.5fr 1fr;background:var(--red);color:var(--ink);clip-path:polygon(0 0,calc(100% - 32px) 0,100% 32px,100% 100%,0 100%)}
+.hero .say{padding:36px 40px;display:grid;align-content:center;justify-items:start;gap:16px}
+.hero h1{font-size:clamp(42px,6.2vw,76px);line-height:1}
+.hero p{font-size:18px;font-weight:600;max-width:46ch}
+.hero .btn.big{background:var(--ink);color:var(--bone)} .hero .btn.big:hover{background:#000}
+.hero .btn.ghost{box-shadow:inset 0 0 0 2px var(--ink)}
+.until{background:var(--paper);color:var(--ink);padding:32px 36px;display:grid;gap:14px;align-content:center}
+.until h2{font-size:26px} .until p{font-size:16px}
+.until.hot{background:var(--gold)}
+.champ{display:flex;align-items:center;gap:14px;text-decoration:none;font:400 40px/1.05 var(--disp);text-transform:uppercase;overflow-wrap:anywhere} .champ b{font-weight:400;min-width:0} .champ .face{width:60px;height:60px;font-size:30px}
+.hint{margin-top:20px;max-width:70ch}
+.clock{display:flex;gap:16px}
+.clock span{display:grid;font:400 56px/1 var(--disp);min-width:1.1em}
+.clock b{font-weight:400;font-variant-numeric:tabular-nums}
+.clock i{font:600 15px var(--mono);margin-top:4px}
+.wallet{display:grid;grid-template-columns:auto 1fr;gap:12px 28px;align-items:center;background:var(--panel);padding:18px 24px;margin-top:16px}
+.wallet .big{display:block;font:400 38px/1.1 var(--disp)}
+.bar i{display:block;height:100%;width:var(--w,0%);background:var(--gold);transition:width .3s}
+.wallet .bar,.toy .bar{all:unset;display:block;height:14px;background:var(--ink)}
+.pledges{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.pledges button{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 14px 0 8px;background:var(--panel-hi);border:0;font:600 16px var(--mono)}
+.pledges button:hover{background:var(--line)}
+.pledges button b{color:var(--gold)}
+
+/* ---------- cards ---------- */
+.spots{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}
+.spot{display:flex;flex-direction:column;text-decoration:none;background:var(--panel);clip-path:var(--cut);transition:transform .15s}
+a.spot:hover,.card:hover{transform:translateY(-4px)}
+.spot .top{padding:14px 16px 12px;min-height:104px;display:flex;flex-direction:column;justify-content:space-between}
+.spot h3{font-size:34px} .spot h3.long{font-size:26px}
+.spot .fact{padding:12px 16px 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.spot .fact .move,.spot .fact b{font:400 26px/1.1 var(--disp)}
+.spot .fact small{color:var(--bone-2)}
+.spot.none{padding:16px;gap:10px;color:var(--bone-2)}
+.tools{display:grid;gap:12px;margin-bottom:20px}
+.toolrow{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.toolrow input{flex:1 1 220px;max-width:420px}
+.toolrow input,.toolrow select{min-height:46px;padding:0 14px;background:var(--ink-2);border:2px solid var(--line);border-radius:0;font-size:16px}
+.toolrow input::placeholder{color:var(--muted);opacity:1}
+.sort{display:flex;align-items:center;gap:10px;font:600 16px var(--mono)}
+.sort select option{background:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(186px,1fr));gap:16px}
+.grid.teams{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.card{display:flex;flex-direction:column;background:var(--panel);clip-path:var(--cut);transition:transform .15s}
+.card .cover{text-decoration:none}
+.card .top{height:112px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between}
+.card h3{font-size:32px;line-height:1} .card h3.long{font-size:25px} .card h3.xlong{font-size:21px}
+.card .body{flex:1;display:flex;flex-direction:column;align-items:flex-start;padding:12px 14px 14px;gap:2px}
+.card .foot{margin:6px 0 12px;font-size:14px;color:var(--bone-2)}
+.card .foot .quiet{font-size:14px}
+.card .names{font-size:14px;color:var(--bone-2);margin-top:6px}
+.card .btn{width:100%;margin-top:auto}
+.card.short .top{box-shadow:inset 0 -8px 0 var(--hate)}
+
+/* ---------- IPO board ---------- */
+.rosters{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;align-items:start}
+.roster{background:var(--panel);clip-path:var(--cut)}
+.roster .top{padding:14px 16px;min-height:86px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.roster h3{font-size:28px} .roster h3.long{font-size:22px} .roster h3 a{text-decoration:none}
+.roster .top p{font:600 15px var(--mono)}
+.roster li{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 10px 0 16px;border-bottom:1px solid var(--line)}
+.roster .name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:700;font-size:17px;text-decoration:none;line-height:54px}
+.roster .name:hover{text-decoration:underline}
+.roster .sum{font:600 16px var(--mono);color:var(--bone-2);white-space:nowrap}
+.mini{min-height:44px;min-width:84px;padding:0 12px;border:0;background:none;box-shadow:inset 0 0 0 2px var(--line);font:700 15px var(--mono)}
+.mini:hover{box-shadow:inset 0 0 0 2px var(--bone)}
+.mini.on,.teamgo.on{background:var(--gold);color:var(--ink);box-shadow:none}
+.teamgo{width:calc(100% - 20px);margin:10px}
+
+/* ---------- player and team pages ---------- */
+.banner{padding:24px 28px;min-height:190px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;clip-path:polygon(0 0,calc(100% - 32px) 0,100% 32px,100% 100%,0 100%)}
+.banner h1{font-size:clamp(54px,10vw,112px);line-height:.95} .banner h1.long{font-size:clamp(38px,7vw,84px)}
+.banner .mono{font-size:260px}
+.banner .team{font-size:17px}
+.cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;margin-top:20px;align-items:start}
+.cols.even{grid-template-columns:repeat(2,minmax(0,1fr))}
+.maincol,.sidecol,.sidecol>div{display:grid;gap:20px;min-width:0}
+.actcard{display:grid;gap:16px;background:var(--panel);padding:22px 24px}
+.actcard .now{display:grid;justify-items:start}
+.actcard .actions .big{flex:1 1 180px}
+.facts{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px;color:var(--bone-2);align-items:baseline}
+.held{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;padding:12px 16px;background:var(--ink-2);border-left:6px solid var(--gold)}
+.held.short{border-color:var(--hate)}
+.held b{font:400 26px/1.2 var(--disp)} .held .quiet{flex-basis:100%}
+.listing{display:grid;gap:12px;padding:16px;background:var(--ink-2)} .listing .clock span{font-size:40px}
+.panel{background:var(--ink-2);padding:20px 22px;min-width:0}
+.panel h2{margin-bottom:12px}
+main>div>.panel{margin-top:44px}
+.chart svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+.read{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;align-items:baseline;min-height:32px;font-size:16px;color:var(--bone-2)} .read b{font:400 22px var(--disp);color:var(--bone)}
+.axis{stroke:var(--line)} .line{fill:none;stroke:var(--bone);stroke-width:2;stroke-linejoin:round;stroke-linecap:round} .area{fill:#ECE8E112}
+.key{font:600 15px var(--mono);white-space:nowrap} .key::before{content:"";display:inline-block;width:22px;border-top:2px dashed var(--muted);margin-right:8px;vertical-align:.3em}
+.base{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 4}
+.lab{fill:var(--muted);font:600 14px var(--mono)}
+.dot{fill:var(--gold);stroke:var(--ink-2);stroke-width:2} .cross line{stroke:var(--bone-2)} .cross circle{fill:var(--bone);stroke:var(--ink-2);stroke-width:2}
+.nochart{padding:28px 0}
+.feed li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.feed li:last-child,.mates li:last-child{border:0}
+.feed p{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px;line-height:1.35} .feed p a{font-weight:700;text-decoration:none} .feed p a:hover{text-decoration:underline}
+.feed .when{display:grid;justify-items:end;font:600 15px var(--mono);white-space:nowrap} .feed small{color:var(--muted)}
+.mates li{border-bottom:1px solid var(--line)}
+.mates a{display:flex;align-items:center;gap:12px;min-height:52px;text-decoration:none} .mates a:hover b{text-decoration:underline}
+.mates b{flex:1;min-width:0;overflow-wrap:anywhere} .mates .price{font-size:20px} .mates .live:last-child{min-width:66px;text-align:right}
+.out{padding:4px 0} .out a{display:inline-block;padding:10px 0;font-weight:600}
+
+/* ---------- my picks, ranks, profiles ---------- */
+.worth{display:grid;grid-template-columns:1fr auto;gap:20px 48px;align-items:end;padding:28px 32px;background:var(--red);color:var(--ink);clip-path:polygon(0 0,calc(100% - 32px) 0,100% 32px,100% 100%,0 100%)}
+.worth .coin{fill:var(--ink)} .worth .coin .cut{fill:var(--red)} .worth .move,.worth .move small{color:var(--ink)}
+.worth h1{font-size:26px} .worth dl{display:flex;gap:36px} .worth dt{font:600 15px var(--mono)} .worth dd{font:400 34px/1.1 var(--disp)}
+.pills+.lede{margin-top:16px}
+.podium{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:24px 0 16px;align-items:end}
+.podium li{background:var(--panel);clip-path:var(--cut)} .podium a{display:grid;justify-items:center;gap:8px;padding:18px 12px 20px;text-decoration:none;text-align:center}
+.podium .p1{order:2} .podium .p2{order:1} .podium .p3{order:3}
+.podium .p1{background:var(--gold);color:var(--ink)} .podium .p1 a{padding:30px 12px 34px} .podium .p1 .move,.podium .p1 .coin{color:var(--ink);fill:var(--ink)} .podium .p1 .coin .cut{fill:var(--gold)}
+.podium .rank{font:400 52px/1 var(--disp)} .podium .who{font-weight:700;overflow-wrap:anywhere;font-size:18px} .podium .move,.podium .money{font:400 24px var(--disp)}
+.podium .p1 .face{background:var(--ink);color:var(--gold)}
+.podium .face{width:52px;height:52px;font-size:26px}
+.board a{display:flex;align-items:center;gap:14px;min-height:56px;padding:0 14px;border-bottom:1px solid var(--line);text-decoration:none} .board a:hover{background:var(--panel)}
+.board .rank{font:400 20px var(--disp);min-width:36px;color:var(--bone-2)} .board .who{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600} .board .money{font:700 17px var(--mono)}
+.board .me{background:var(--panel-hi);box-shadow:inset 6px 0 0 var(--red)} .podium .me{box-shadow:inset 0 0 0 4px var(--red)}
+.person{display:flex;flex-wrap:wrap;align-items:center;gap:20px;margin:12px 0 28px} .person>div:nth-child(2){flex:1 1 240px;min-width:0} .person h1{font-size:clamp(36px,6vw,60px)}
+.medals{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px} .medals li{display:flex;align-items:baseline;gap:10px;padding:10px 18px;background:var(--panel);font-weight:600} .medals b{font:400 24px var(--disp)} .medals .p1{background:var(--gold);color:var(--ink)}
+
+/* ---------- how it works ---------- */
+.steps{display:grid;gap:0;margin:32px 0}
+.step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px 40px;padding:28px 0;border-top:1px solid var(--line)} .step h2{font-size:32px} .step>div{display:grid;gap:12px;max-width:64ch;font-size:17px}
+.step .risk{padding:12px 16px;background:var(--panel);border-left:6px solid var(--hate)}
+.toy{display:grid;gap:12px;background:var(--panel);padding:22px 24px} .toy input{width:100%;height:32px;accent-color:var(--red)}
+
+/* ---------- the order slip: paper ---------- */
+.slip{border:0;padding:0;margin:auto;width:min(440px,100vw);max-height:100dvh;background:none;color:var(--ink);overflow:visible;--muted:var(--paper-ink);--line:#B8B0A2;--up:var(--up-dk);--down:var(--red-dk)}
+.slip::backdrop{background:#060B10CC}
+.slip[open]{animation:slide .22s cubic-bezier(.2,.8,.3,1)}
+@keyframes slide{from{transform:translateY(40px);opacity:0}}
+.paper{position:relative;max-height:min(100dvh,860px);overflow:auto;background:var(--paper);padding-bottom:22px;overscroll-behavior:contain}
+.x{position:absolute;z-index:2;top:8px;right:8px;width:44px;height:44px;border:0;background:var(--ink);color:var(--bone);font-size:18px}
+.head{padding:18px 22px 20px;display:grid;gap:6px;border-bottom:3px dashed var(--paper)} .head h2{font-size:42px;line-height:1;padding-right:44px} .head p{font-weight:600} .head .mono{font-size:140px}
+.head .move,.head .move small,.head .price b{color:var(--ink)} .head .price,.head b{font:400 20px var(--disp)} .head .coin{fill:var(--ink)} .head .coin .cut{fill:var(--team)}
+.form{display:grid;gap:14px;padding:18px 22px 0}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sides button{min-height:52px;border:0;background:var(--paper-2);font:700 18px/1.1 var(--mono)} .sides small{display:block;font-weight:600;color:var(--paper-ink)}
+.sides [aria-pressed=true]{background:var(--ink);color:var(--bone)} .sides .short[aria-pressed=true],.sides .cover[aria-pressed=true]{background:var(--hate-dk);color:#fff} .sides [aria-pressed=true] small{color:inherit}
+.why{display:grid;gap:8px} .slip .risk{padding:10px 14px;background:#DCD4FA;border-left:6px solid var(--hate-dk)}
+.form label,.form .label{font:700 17px var(--mono)}
+.amount{display:flex;align-items:center;gap:6px;padding:0 14px;background:#fff;border:2px solid var(--ink);font:400 40px/1 var(--disp)} .amount:focus-within{outline:3px solid var(--red-dk);outline-offset:2px} .amount input{width:100%;min-width:0;height:64px;border:0;background:none;outline:none;font:inherit}
+.slip .coin{fill:#B97800} .slip .coin .cut{fill:var(--paper)} .slip .head .coin{fill:var(--ink)}
+.ask-box{display:grid;gap:10px}
+.quick{display:flex;gap:6px} .quick button{flex:1;min-height:46px;padding:0 4px;border:0;background:var(--paper-2);font:700 16px var(--mono)} .quick button:hover{background:#D3CABA} .quick [aria-pressed=true]{background:var(--ink);color:var(--bone)}
+.result{min-height:30px;font-size:18px} .result b{font:400 24px var(--disp)} .asking .result{opacity:.6}
+.oops:not(:empty){display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;background:#FFD9D6;border-left:6px solid var(--red-dk)} .oops p{flex:1 1 180px}
+.small{min-height:44px;padding:0 14px;border:0;background:var(--ink);color:var(--bone);font:700 15px var(--mono)}
+.plain{min-height:44px;border:0;background:none;text-decoration:underline;font-weight:600}
+.go{width:100%} .slip .go:disabled{opacity:1;background:var(--paper-2);color:#5F6A70} .slip .btn.big.short{background:var(--hate-dk);color:#fff} .slip .btn.big.short:hover{background:#3A2890}
+.slip :focus-visible{outline-color:var(--red-dk);box-shadow:none;outline-offset:2px} .slip .btn:focus-visible{outline-color:var(--ink);outline-offset:-6px} .amount input:focus-visible{outline:none}
+.more summary{cursor:pointer;min-height:44px;line-height:44px;font:600 16px/44px var(--mono)} .more dl{display:grid;grid-template-columns:1fr auto;gap:8px 16px;font-size:15px} .more dt{color:var(--muted)} .more dd{text-align:right;font-weight:600}
+.card .more{width:100%;margin-bottom:8px}
+.slip .btn.ghost{color:var(--ink)}
+.ask{font-size:30px}
+.done{gap:16px;padding-top:26px} .done p{font-size:18px} .gain b{font:400 26px var(--disp)}
+.stamp{justify-self:start;font:400 52px/1 var(--disp)!important;text-transform:uppercase;padding:10px 18px 12px;border:6px solid;color:var(--red-dk);transform:rotate(-4deg);margin:4px 0 8px;animation:stamp .32s cubic-bezier(.2,1.4,.4,1) .08s backwards}
+.stamp.short,.stamp.cover{color:var(--hate-dk)} .stamp.sell{color:var(--up-dk)}
+@keyframes stamp{from{transform:rotate(6deg) scale(2);opacity:0}}
+
+@media (max-width:760px){
+  .bar{padding:0 8px 0 16px;gap:4px;height:56px} .brand{font-size:25px;flex:1}
+  nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--ink);border-top:1px solid var(--line);gap:0;padding-bottom:env(safe-area-inset-bottom)}
+  nav a{flex:1;flex-direction:column;justify-content:center;gap:4px;height:58px;padding:0;font-size:14px;border:0;border-top:3px solid transparent} nav svg{display:block}
+  main{padding:14px 14px 40px} footer{padding-bottom:88px}
+  .hero{grid-template-columns:1fr} .hero .say{padding:26px 22px} .until{padding:22px} .hero p{font-size:17px} .clock span{font-size:46px}
+  .spots{grid-template-columns:1fr 1fr;gap:10px} .spot .top{padding:12px;min-height:92px} .spot h3{font-size:26px} .spot h3.long{font-size:20px} .spot .fact{padding:10px 12px}
+  .front nav{display:none} .front footer{padding-bottom:24px} .doors{grid-template-columns:1fr;gap:12px} .door{padding:22px 18px 24px} .door .spots{grid-template-columns:1fr 1fr} .door .spots>:nth-child(3){grid-column:1/-1} .door.later{padding:22px 18px} .door.later h2{font-size:44px} .door .clock span{font-size:48px}
+  h2.section{margin-top:34px}
+  .grid{grid-template-columns:1fr 1fr;gap:10px} .grid.teams{grid-template-columns:1fr} .card .top{height:96px;padding:10px 12px} .card h3{font-size:27px} .card h3.long{font-size:21px} .card h3.xlong{font-size:18px} .card .body{padding:10px 12px 12px}
+  .pills{gap:5px} .pills button{padding:0 9px;flex:1 1 auto} .toolrow input{max-width:none;flex-basis:100%} .sort{flex:1} .sort select{flex:1}
+  .wallet{grid-template-columns:minmax(0,1fr);padding:16px} .pledges{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px} .pledges button{flex:none}
+  .banner{padding:18px;min-height:150px} .banner .mono{font-size:180px} .cols,.cols.even{grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px} .actcard,.panel{padding:18px 16px} .maincol,.sidecol,.sidecol>div{gap:14px}
+  .worth{grid-template-columns:1fr;padding:24px 20px}
+  .podium{gap:8px} .podium a{padding:14px 6px} .podium .rank{font-size:38px} .podium .who{font-size:15px;line-height:1.2} .podium .move,.podium .money{font-size:18px}
+  .step{grid-template-columns:1fr}
+  .slip{margin:auto 0 0;width:100vw;max-width:100vw} .paper{max-height:94dvh;padding-bottom:calc(18px + env(safe-area-inset-bottom))} .head{padding:14px 18px 16px} .head h2{font-size:34px} .form{padding:14px 18px 0;gap:12px}
+}
+@media (prefers-reduced-motion:reduce){*,*::backdrop{transition:none!important;animation:none!important} a.spot:hover,.card:hover{transform:none}}

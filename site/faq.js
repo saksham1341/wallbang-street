@@ -1,0 +1,21 @@
+// The questions on /how. The page shows them and the server describes them to search engines, from this one list.
+import { NAME } from './config.js';
+import { coins, percent } from './lib.js';
+
+const utc = (t) => `${new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
+export function questions({ rules: r, dates: d, checkpoints, season }) {
+  const start = coins(r.startCash);
+  return [
+    { id: 'what', q: `What is ${NAME}?`, a: [`${NAME} is a free fan game: a stock market for Valorant esports, played with play money. You get ${start} coins, buy the pros and teams you believe in, and bet against the ones you don’t.`, 'It’s a fan project, not affiliated with Riot Games.'] },
+    { id: 'money', q: 'Is any real money involved?', a: ['No. The coins are play money: you can’t buy them, cash them out or win prizes with them.'] },
+    { id: 'price', q: 'What makes a player’s price go up or down?', a: ['Only fans do. A price goes up when fans buy and down when they sell.', 'An ace doesn’t raise the price. People buying because of the ace does.'] },
+    { id: 'ipo', q: 'What is the IPO?', a: ['The IPO is the opening sale: before trading opens, everyone pledges coins to players. When it ends, each player’s price is set by how many coins they got, and pledges become shares.', 'Everyone pays the same opening price, first or last, so take your time. In the last hours, pledges can only go up.', `For ${season} it runs from ${utc(d.ipoStart)} to ${utc(d.ipoEnd)}, and trading opens ${utc(d.open)}.`] },
+    { id: 'team', q: 'Can I back a whole team?', a: ['Yes. Your coins are split equally over the team’s players, and if the roster changes you’re moved to the new player automatically.', 'A team’s level starts at 100 and follows its players’ prices.'] },
+    { id: 'against', q: 'What does betting against a player mean?', a: ['You win if their price drops. In stock market words, that’s called shorting.', 'If the price climbs instead, you can lose everything you put in.', 'Your bet closes by itself if the price climbs too far, and you see that price before you confirm. It can also close early if too many backers sell.'] },
+    { id: 'win', q: 'How do I win?', a: [`The season has ${checkpoints.length} checkpoints: ${checkpoints.map((c) => c.name).join(', ')}. The biggest gain wins each one, and whoever is worth the most at the end wins the season.`, 'What counts is your average over the last three days, so pumping a price at the last second does nothing.'] },
+    { id: 'fair', q: 'What keeps it fair?', a: [`One order can move a price by at most ${percent(r.maxMove)}, and you can’t put more than ${percent(r.maxOnePlayer)} of your account into one player once you hold over 1,000 coins of them. Each order costs a ${percent(r.fee)} fee.`, 'If you join after the IPO, you can put 200 coins a day into each player for your first week.'] },
+    { id: 'thin', q: 'What does “Thinly held: easy to pump” mean?', a: ['It means fewer than 10 fans hold shares. One big buyer can shove that price around, so be careful.'] },
+    { id: 'login', q: 'What do you see when I log in with Discord?', a: ['We only see your Discord name and picture. No email, no messages, no servers.', 'You can look at everything without logging in. Your name, picture and picks are public in the game once you join.'] },
+    { id: 'data', q: 'Where does the roster data come from?', a: ['Rosters come from Liquipedia, under the CC-BY-SA 3.0 license, by way of the VCT season calendar at vct.sxm.li.'] },
+  ];
+}

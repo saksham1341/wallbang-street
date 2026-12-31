@@ -1,0 +1,124 @@
+// Small shared pieces with no page state: building DOM, addresses, numbers, team colours, words.
+import { GAME } from './config.js';
+
+/* ---------- DOM ----------
+   h('a.card', { href }, 'text', node): text always becomes a text node, so names from strangers can never be markup. */
+const SVG = 'http://www.w3.org/2000/svg';
+const SAFE_URL = /^(#|\/(?!\/)|https:\/\/)/;
+export function h(spec, props, ...kids) {
+  if (props == null || typeof props !== 'object' || props.nodeType || Array.isArray(props)) { kids.unshift(props); props = {}; }
+  const [name, ...classes] = spec.split('.'), svg = name.startsWith('svg:');
+  const el = svg ? document.createElementNS(SVG, name.slice(4)) : document.createElement(name || 'div');
+  if (classes.length) el.setAttribute('class', classes.join(' '));
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) { if (typeof v !== 'function') throw new TypeError('handlers must be functions'); el.addEventListener(k.slice(2), v); }
+    else if (k === 'class') { if (v) el.setAttribute('class', [...classes, v].join(' ')); }
+    else if (k === 'vars') for (const [n, x] of Object.entries(v)) el.style.setProperty(n, x);
+    else if (k === 'innerHTML' || k === 'outerHTML' || k === 'srcdoc') throw new TypeError(`${k} is not allowed`);
+    else if ((k === 'href' || k === 'src' || k === 'action') && !SAFE_URL.test(v)) throw new TypeError('unsafe address');
+    else if (k === 'value') el.value = v;
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  add(el, kids);
+  return el;
+}
+export function add(el, kids) {
+  for (const kid of [kids].flat(Infinity)) if (kid != null && kid !== false && kid !== true) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+export const fill = (el, ...kids) => { el.replaceChildren(); return add(el, kids); };
+
+/* ---------- addresses ---------- */
+/** link() is Valorant's market, link('player', id) a page in it. */
+export const link = (kind, id) => `${GAME}${kind ? `/${kind}` : ''}${id == null ? '' : `/${encodeURIComponent(id)}`}`;
+const PAGES = new Set(['portfolio', 'boards', 'how']), WITH_ID = new Set(['player', 'team', 'profile']), LOST = { page: 'lost', id: null };
+/** '/valorant/player/a%2Fb' -> { page: 'player', id: 'a/b' }; '/' is the front page; anything odd -> { page: 'lost' }. The server uses this too. */
+export function parseRoute(path) {
+  if (path === '/') return { page: 'front', id: null };
+  if (path === GAME) return { page: 'home', id: null };
+  if (!String(path).startsWith(`${GAME}/`)) return LOST;
+  const [page, ...rest] = path.slice(GAME.length + 1).split('/');
+  if (PAGES.has(page) && !rest.length) return { page, id: null };
+  if (!WITH_ID.has(page)) return LOST;
+  let id; try { id = decodeURIComponent(rest.join('/')); } catch { id = ''; }
+  return id ? { page, id } : LOST;
+}
+/** The one proper address of a route. */
+export const pathOf = ({ page, id }) => (page === 'front' ? '/' : page === 'home' ? link() : link(page, id));
+/** Links from before the site had real addresses: '#/player/x' -> '/valorant/player/x'; null for anything else. */
+export const oldHash = (hash) => (/^#\/(?!\/)/.test(hash) ? `${GAME}${hash.slice(1)}`.replace(/\/$/, '') : null);
+export const api = (path, id) => `/api/${path}${id == null ? '' : `?id=${encodeURIComponent(id)}`}`;
+export const calendarTeam = (season, name) => `https://vct.sxm.li/#${season}/team/${encodeURIComponent(name)}`;
+export const avatarUrl = (who) => (who?.avatar && /^\d+$/.test(who.id) && /^\w+$/.test(who.avatar) ? `https://cdn.discordapp.com/avatars/${who.id}/${who.avatar}.png?size=64` : null);
+
+/* ---------- numbers ---------- */
+const num = (x, digits, min = digits) => new Intl.NumberFormat('en-US', { maximumFractionDigits: digits, minimumFractionDigits: min }).format(x);
+const ok = (x) => typeof x === 'number' && Number.isFinite(x);
+/** Whole coins, cents only for small amounts: 9,950 · 12.5 */
+export const coins = (x) => { if (!ok(x)) return '–'; const n = num(x, Math.abs(x) < 100 ? 2 : 0, 0); return n === '-0' ? '0' : n.replace('-', '−'); };
+/** Coins someone can spend: rounded down, so the number shown can really be spent. */
+export const cash = (x) => coins(ok(x) ? Math.floor(x) : x);
+export const price = (x) => (ok(x) ? num(x, x < 1000 ? 2 : 0) : '–');
+export const shares = (x) => (ok(x) ? num(x, x < 10 ? 2 : x < 100 ? 1 : 0, 0) : '–');
+export const count = (x, one, many = `${one}s`) => `${num(x, 0)} ${x === 1 ? one : many}`;
+/** { text: '▲ 3.2%', dir: 'up' | 'down' | 'flat', words: 'up 3.2%' }: an arrow and words, never colour alone. */
+export function change(x) {
+  if (!ok(x)) return { text: '–', dir: 'flat', words: 'no change yet' };
+  const p = Math.abs(x * 100), n = p >= 100 ? num(p, 0) : num(p, 1);
+  if (Number(n.replace(/,/g, '')) === 0) return { text: '0%', dir: 'flat', words: 'no change' };
+  return x > 0 ? { text: `▲ ${n}%`, dir: 'up', words: `up ${n}%` } : { text: `▼ ${n}%`, dir: 'down', words: `down ${n}%` };
+}
+export const signed = (x) => (!ok(x) ? '–' : Math.abs(x) < 0.005 ? '0' : `${x > 0 ? '+' : '−'}${coins(Math.abs(x))}`);
+export const percent = (x) => `${num(x * 100, x < 0.1 && x > 0 ? 1 : 0, 0)}%`;
+/** What a person typed, as a number: '1,500' -> 1500; anything unclear -> NaN. */
+export const typed = (s) => { const t = String(s).replace(/[,\s]/g, ''); return /^\d*\.?\d*$/.test(t) && /\d/.test(t) ? Math.floor(Number(t) * 100 + 1e-6) / 100 : NaN; };
+
+/* ---------- time ---------- */
+export function countdown(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), hr = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+  return d ? [[d, d === 1 ? 'day' : 'days'], [hr, 'hrs'], [m, 'min']] : [[hr, 'hrs'], [m, 'min'], [s % 60, 'sec']];
+}
+export const inWords = (ms) => { const s = Math.max(0, ms / 1000); return s >= 172800 ? `${Math.floor(s / 86400)} days` : s >= 7200 ? `${Math.floor(s / 3600)} hours` : s >= 120 ? `${Math.floor(s / 60)} minutes` : 'a minute'; };
+export const ago = (ms) => (ms < 6e4 ? 'just now' : ms < 36e5 ? `${Math.floor(ms / 6e4)} min ago` : ms < 864e5 ? `${Math.floor(ms / 36e5)} h ago` : `${Math.floor(ms / 864e5)} d ago`);
+export const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+export const dayTime = (t) => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/* ---------- team colours: made from the name, never from a logo ---------- */
+const COLOURS = ['#FF8A66', '#FFC24B', '#E3DC5B', '#97DE7C', '#55DDB2', '#5AD0EA', '#7DB8FF', '#A9A6FF', '#CB97FF', '#F48FD6', '#FF93A6', '#DDB992'];
+// 18351: the seed that spreads the 2027 teams most evenly over the colours and patterns
+export const hash = (s) => { let x = 18351; for (const c of String(s)) x = Math.imul(x ^ c.codePointAt(0), 16777619) >>> 0; return (x ^ (x >>> 15)) >>> 0; };
+export function teamLook(name) {
+  if (!name) return { colour: '#B9BDB8', pattern: 0, mono: '?' };
+  const x = hash(name), words = name.split(/[\s.]+/).filter((w) => w && !/^(esports|gaming|team|club)$/i.test(w)), use = words.length ? words : [name];
+  const first = [...use[0]], mono = use.length > 1 ? use.map((w) => [...w][0]).join('').slice(0, 3) : first.slice(0, first.length <= 4 ? 4 : 3).join('');
+  return { colour: COLOURS[x % COLOURS.length], pattern: Math.floor(x / 97) % 4, mono: mono.toUpperCase() };
+}
+
+/* ---------- the market in words ---------- */
+export const THIN = 10;
+export const isThin = (x) => x.holders < THIN;
+const VERB = { buy: 'bought', sell: 'sold', short: 'bet against', cover: 'closed a bet against' };
+/** A team order arrives as one trade per player; show it as one line. */
+export function groupTrades(trades) {
+  const out = [];
+  for (const t of trades) {
+    const last = out.at(-1), key = `${t.at}|${t.who.id ?? t.who.name}|${t.side}|${t.teamId || t.stockId}|${t.reason}`;
+    if (last?.key === key && t.teamId) { last.coins += t.coins; last.players += 1; } else out.push({ ...t, key, players: 1 });
+  }
+  return out;
+}
+export function tradeWords(t) {
+  if (t.reason === 'liquidated') return { verb: 'had a bet closed on', note: 'the price climbed too high' };
+  if (t.reason === 'recalled') return { verb: 'had a bet closed on', note: 'too few shares left to borrow' };
+  if (t.reason === 'swap') return { verb: t.side === 'sell' || t.side === 'cover' ? 'moved out of' : 'moved into', note: 'roster change' };
+  return { verb: VERB[t.side] || t.side, note: '' };
+}
+export const search = (q) => { const f = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), want = f(q).trim(); return (...texts) => !want || texts.some((t) => f(t).includes(want)); };
+/** The most one pledge may be set to, given everything already pledged. */
+export function pledgeMax({ rules, cash, pledges, target, id, players, playersOf }) {
+  const was = pledges.find((p) => p.target === target && p.id === id)?.coins || 0, cap = rules.startCash * rules.maxOnePlayer;
+  const on = (s) => pledges.filter((p) => !(p.target === target && p.id === id)).reduce((t, p) => t + (p.target === 'stock' ? (p.id === s ? p.coins : 0) : playersOf(p.id).includes(s) ? p.coins / playersOf(p.id).length : 0), 0);
+  const room = Math.min(...players.map((s) => cap - on(s))) * players.length;
+  return Math.max(0, Math.floor(Math.min(cash + was, room)));
+}

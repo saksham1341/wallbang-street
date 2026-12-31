@@ -1,0 +1,64 @@
+// What the page knows: the market, the user, and whether prices are live. Pages listen with on().
+import { get, Live } from './api.js';
+import { api } from './lib.js';
+
+const listeners = new Set();
+export const on = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+const tell = (what, detail) => { for (const fn of [...listeners]) fn(what, detail); };
+
+export const state = { market: null, me: null, meKnown: false, stocks: new Map(), teams: new Map(), loadedAt: 0, skew: 0, link: 'ok' };
+export const now = () => Date.now() + state.skew;
+export const thing = (target, id) => (target === 'team' ? state.teams : state.stocks).get(id);
+export const playersOf = (teamId) => state.teams.get(teamId)?.players || [];
+export const nameOf = (target, id) => thing(target, id)?.name ?? id;
+
+let loading = null;
+export function loadMarket() {
+  return (loading ??= get(api('market')).then((m) => {
+    const old = state.market?.phase;
+    // where each price stood a day ago, so live prices can update the change too
+    for (const x of m.stocks) x.was = x.price && x.change24h != null ? x.price / (1 + x.change24h) : null;
+    for (const x of m.teams) x.was = x.level && x.change24h != null ? x.level / (1 + x.change24h) : null;
+    Object.assign(state, { market: m, stocks: new Map(m.stocks.map((s) => [s.id, s])), teams: new Map(m.teams.map((t) => [t.id, t])), loadedAt: Date.now(), skew: m.now - Date.now() });
+    if (m.phase === 'live') live.start(); else live.stop();
+    watchClock();
+    tell(old && old !== m.phase ? 'phase' : 'market');
+    return m;
+  }).finally(() => { loading = null; }));
+}
+export const refreshIfOld = (ms = 45_000) => (state.market && Date.now() - state.loadedAt > ms ? loadMarket().catch(() => {}) : null);
+
+export async function loadMe() {
+  try { state.me = await get(api('me')); } catch (e) {
+    if (e.network || e.status >= 500) { tell('me'); throw e; }
+    state.me = null;
+  }
+  state.meKnown = true; tell('me');
+  return state.me;
+}
+export function setMe(part) { if (state.me) { Object.assign(state.me, part); tell('me'); } }
+
+const live = new Live({
+  onPrices({ prices, teams }) {
+    const changed = { stock: new Map(), team: new Map() };
+    for (const [map, news, key, out] of [[state.stocks, prices, 'price', changed.stock], [state.teams, teams, 'level', changed.team]]) {
+      for (const [id, v] of Object.entries(news || {})) { const x = map.get(id); if (!x || x.status === 'ipo') continue; out.set(id, Math.sign(v - x[key])); x[key] = v; if (x.was) x.change24h = v / x.was - 1; }
+    }
+    tell('prices', changed);
+  },
+  onState(s, again) {
+    clearTimeout(live.grace);
+    if (s === 'open') { if (state.link !== 'ok') { state.link = 'ok'; tell('link'); } if (again) loadMarket().catch(() => {}); }
+    else live.grace = setTimeout(() => { state.link = 'lost'; tell('link'); }, 2500); // short blips stay silent
+  },
+});
+
+/** When the next date passes (IPO opens, trading starts, ...), load the new phase; spread out so everyone doesn't ask at once. */
+let alarm;
+function watchClock() {
+  clearTimeout(alarm);
+  const m = state.market, next = [...Object.values(m.dates), ...m.checkpoints.map((c) => c.closesAt), ...m.stocks.map((s) => s.closesAt)].filter((t) => t && t > now()).sort((a, b) => a - b)[0];
+  const again = () => loadMarket().catch(() => { alarm = setTimeout(again, 15_000); });
+  if (next && next - now() < 20 * 864e5) alarm = setTimeout(again, next - now() + 1500 + Math.random() * 4000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIfOld(60_000); });
