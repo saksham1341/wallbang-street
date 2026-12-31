@@ -1,0 +1,96 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A made-up season on Wallbang Street</title>
+<style>
+/*FONTS*/
+:root{color-scheme:dark;--ink:#0F1923;--panel:#1B2936;--hi:#253647;--line:#33475A;--bone:#ECE8E1;--muted:#9DAAA6;--red:#FF4655;--gold:#FFC24B;--up:#5FE3C0;--down:#FF8D8A;--disp:Anton,Impact,sans-serif}
+*{box-sizing:border-box;margin:0}body{background:var(--ink);color:var(--bone);font:400 16px/1.45 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1320px;margin:auto;padding:24px 20px 60px}h1,h2,.date{font-family:var(--disp);font-weight:400;text-transform:uppercase;line-height:1.1}
+h1{font-size:clamp(28px,4vw,44px)}h2{font-size:22px;margin-bottom:8px}p{max-width:75ch}.quiet{color:var(--muted)}
+header{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between;margin-bottom:18px}header p{margin-top:6px}
+button,select,input{font:600 15px Barlow,sans-serif;color:var(--bone);background:var(--hi);border:1px solid transparent;min-height:40px;padding:0 14px;border-radius:0}button{cursor:pointer}button:hover{border-color:var(--muted)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}[aria-pressed=true]{background:var(--bone);color:var(--ink)}
+.group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bar{position:sticky;top:0;z-index:5;background:var(--ink);border-bottom:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:auto 1fr auto;gap:10px 20px;align-items:center}
+#play{background:var(--red);color:var(--ink);min-width:148px;font-size:17px;min-height:46px}.date{font-size:26px;white-space:nowrap;min-width:5.2em}
+.track{position:relative;padding-top:20px}.track input{width:100%;min-height:24px;padding:0;margin:0;accent-color:var(--red);background:none;display:block}
+.ev{position:absolute;top:0;height:16px;font-size:12px;line-height:16px;white-space:nowrap;border-left:2px solid var(--gold);padding-left:4px;color:var(--muted);overflow:hidden}.ev.on{color:var(--gold);font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;margin-top:20px}.panel{background:var(--panel);padding:18px;min-width:0}.panel h2+p{margin:-4px 0 10px}.wide{grid-column:1/-1}
+.plot{position:relative}canvas{display:block;width:100%}.tip{position:absolute;pointer-events:none;background:var(--ink);border:1px solid var(--line);padding:8px 10px;font-size:14px;white-space:nowrap;display:none;z-index:2}
+.tip div{display:flex;gap:8px;align-items:center}.tip b{margin-left:auto;padding-left:14px}.key{width:14px;height:3px;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}.chips button{display:flex;gap:8px;align-items:center;min-height:36px;padding:0 10px}
+.race{position:relative;height:420px}.row{position:absolute;left:0;right:0;height:38px;transition:transform .35s}.row .fill{position:absolute;left:0;bottom:0;height:4px;background:var(--gold);border-radius:0 4px 4px 0}.row div{display:flex;gap:8px;align-items:baseline}.row .n{color:var(--muted);width:1.4em}.row b{margin-left:auto}.row small{color:var(--muted)}
+.movers{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px}.movers button,td button{background:none;padding:0;min-height:32px;text-align:left}.movers li{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--line)}ul,ol{list-style:none;padding:0}
+.up{color:var(--up)}.down{color:var(--down)}#feed{height:300px;overflow:auto}#feed li{padding:7px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:4.2em 1fr;gap:8px}#feed .big{font-weight:600;color:var(--gold)}
+table{border-collapse:collapse;width:100%}th,td{text-align:right;padding:5px 10px;border-top:1px solid var(--line)}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}th{color:var(--muted);font-weight:600}.scroll{overflow:auto;max-height:460px}summary{cursor:pointer;font-weight:600;min-height:32px}
+.facts{display:flex;flex-wrap:wrap;gap:10px 36px}.facts b{display:block;font:400 26px/1.2 var(--disp)}
+@media(max-width:900px){th,td{padding:5px 4px;font-size:14px}main{padding:16px 12px 40px}.grid{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:auto 1fr}.track{grid-column:1/-1;order:3}.speed{display:none}.date{text-align:right}.ev{font-size:11px}.panel{padding:14px}.movers{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.row{transition:none}}
+</style></head><body><main>
+<header><div><h1>A made-up season</h1><p class="quiet">Real players, teams and event dates, run on the real Wallbang Street engine. Every fan, result, transfer and price is invented.</p></div><div class="group" id="seasons" role="group" aria-label="Which season"></div></header>
+<div class="bar"><button id="play">▶ Play season</button><div class="track"><div id="evs"></div><input type="range" id="scrub" min="0" step="1" aria-label="Day of the season"></div><div class="group"><span class="date" id="date"></span><span class="group speed" id="speed" role="group" aria-label="Speed"></span></div></div>
+<div class="grid">
+<section class="panel"><h2>Player prices</h2><p class="quiet">Gray lines are all the other players. Click any player on this page to follow them.</p><div class="chips" id="chips"></div><div class="plot"><canvas id="prices" height="420" role="img" aria-label="Price of every player over the season. The table at the bottom has the numbers."></canvas><div class="tip"></div></div></section>
+<section class="panel"><h2>Richest fans</h2><p class="quiet">Everyone starts with 10,000 coins</p><div class="race" id="race"></div></section>
+<section class="panel"><h2>Biggest moves in 7 days</h2><p class="quiet" id="span"></p><div class="movers"><ul id="ups"></ul><ul id="downs"></ul></div></section>
+<section class="panel"><h2>What happened</h2><ul id="feed" tabindex="0" aria-label="News up to this day"></ul></section>
+<section class="panel"><h2>Who does well?</h2><p class="quiet">What the middle fan of each type is worth. They can all be up together: latecomers and coins saved from the IPO keep flowing in, and this counts shares at today’s price. They couldn’t all sell at that price.</p><div class="chips" id="kinds"></div><div class="plot"><canvas id="med" height="260" role="img" aria-label="Middle fan's worth by type of fan"></canvas><div class="tip"></div></div></section>
+<section class="panel"><h2>Trades per day</h2><p class="quiet">Busy during events, quiet between them</p><div class="plot"><canvas id="orders" height="260" role="img" aria-label="Trades per day"></canvas><div class="tip"></div></div></section>
+<section class="panel wide"><h2>The whole season</h2><div class="facts" id="facts"></div></section>
+<section class="panel wide"><h2>Event winners</h2><p class="quiet">Biggest gain since the last event, averaged over its final three days</p><div class="scroll"><table id="winners"></table></div></section>
+<section class="panel wide"><details><summary>All players on this day</summary><div class="scroll"><table id="all"></table></div></details></section>
+<section class="panel wide"><h2>What I assumed</h2><p>Fans come in five types. Loyal fans mostly buy their own team, hype chasers buy whoever just popped off, casuals drop in now and then, analysts compare price with skill, and haters short expensive players. A third of them quit at some point, and more join through the year. Results come from hidden skill plus luck. Real people will be messier, so read this as how the market can behave, not a forecast.</p></section>
+</div></main>
+<script type="application/json" id="data">"DATA"</script>
+<script>
+const RUNS=JSON.parse(document.getElementById('data').textContent),$=(i)=>document.getElementById(i),DAY=864e5,COL=['#4C9BE8','#E8663C','#1FA97A','#C98500','#B07CF0'],KC={loyal:0,hype:1,casual:2,analyst:3,hater:4};
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a.startsWith('on')?e.addEventListener(a.slice(2),v):a==='style'?e.style.cssText=v:e.setAttribute(a,v);e.append(...k.filter(x=>x!=null));return e};
+const n0=(x)=>Math.round(x).toLocaleString('en-US'),p2=(x)=>x.toFixed(2),pc=(x)=>(x>=0?'▲ ':'▼ ')+Math.abs(x*100).toFixed(Math.abs(x)<.1?1:0)+'%',day=(t)=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+let R,D,picks,pos,playing=false,speed=1,last=0,shown=-1,grey,yMax,rows=new Map();
+const T=()=>Math.floor(pos),col=(j,d)=>D[d].p[j];
+function autoPicks(){const e=D.length-1,js=R.players.map((_,j)=>j),peak=js.map(j=>Math.max(...D.map(d=>d.p[j]))),by=(f)=>[...js].sort((a,b)=>f(b)-f(a)),out=[];
+ for(const l of [by(j=>col(j,e)/col(j,0)),by(j=>col(j,0)),by(j=>-col(j,e)/col(j,0)),by(j=>peak[j]/col(j,e)*(peak[j]/col(j,0))),by(j=>col(j,e))]){const j=l.find(x=>!out.includes(x));out.push(j)}return out}
+function load(i){R=RUNS[i];D=R.days;picks=autoPicks();yMax=Math.ceil(Math.max(...D.flatMap(d=>d.p))/10)*10;rows.clear();$('race').replaceChildren();$('scrub').max=D.length-1;pos=D.length-1;shown=-1;stop();
+ [...$('seasons').querySelectorAll('button')].forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+ const t0=D[0].at,t1=D.at(-1).at;$('evs').replaceChildren(...R.events.map((e,k)=>el('span',{class:'ev',title:e.name,style:`left:${100*(e.from-t0)/(t1-t0)}%;width:${100*(((R.events[k+1]||{from:t1}).from)-e.from)/(t1-t0)}%`},e.name.replace('Masters ',''))));
+ const top=Math.max(...D.slice(1).map((d,i)=>Math.max(...d.p.map((v,j)=>Math.abs(v/D[i].p[j]-1)))));
+ $('facts').replaceChildren(...[[n0(R.people.length),'fans by the end'],[n0(R.counts.orders),'trades'],[pc(top).slice(2),'biggest one-day move'],[n0(R.counts.liquidated),'shorts closed by force'],[R.season[0].name,`won the season with ${n0(R.season[0].value)} coins`]].map(([a,b])=>el('div',{},el('b',{},a),b)));
+ $('winners').replaceChildren(el('tr',{},...['Event','Winner','Type of fan','Gain'].map(x=>el('th',{},x))),...R.boards.map(b=>el('tr',{},el('td',{},b.name),el('td',{},b.rows[0].name),el('td',{},R.kinds[b.rows[0].kind]),el('td',{},'+'+Math.round(b.rows[0].gain*100)+'%'))));
+ $('kinds').replaceChildren(...Object.entries(R.kinds).map(([k,v])=>el('span',{style:'display:flex;gap:8px;align-items:center;margin-right:10px'},el('i',{class:'key',style:`background:${COL[KC[k]]}`}),v)));
+ size();render(true)}
+function follow(j){if(picks.includes(j))picks[picks.indexOf(j)]=null;else{const f=picks.findIndex(x=>x==null);picks[f<0?4:f]=j}render(true)}
+const PAD={l:44,r:92,t:10,b:26},setup=(c)=>{const w=c.clientWidth,h=Number(c.getAttribute('height'))/(c._d||1);c._h=c._h||h;const r=devicePixelRatio||1;c.style.height=c._h+'px';c.width=w*r;c.height=c._h*r;c._d=1;const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);c._w=w;return g};
+const X=(c,d,pr=PAD.r)=>PAD.l+(c._w-PAD.l-pr)*d/(D.length-1),Y=(c,v,lo,hi)=>PAD.t+(c._h-PAD.t-PAD.b)*(1-(v-lo)/(hi-lo));
+function axes(g,c,lo,hi,step,fmt,pr){g.font='13px Barlow';g.textBaseline='middle';g.textAlign='right';for(let v=lo;v<=hi+1e-9;v+=step){const y=Y(c,v,lo,hi);g.strokeStyle='#2A3B4B';g.lineWidth=1;g.beginPath();g.moveTo(PAD.l,y);g.lineTo(c._w-pr,y);g.stroke();g.fillStyle='#9DAAA6';g.fillText(fmt(v),PAD.l-8,y)}
+ g.textAlign='center';let lastX=-99;D.forEach((d,i)=>{const t=new Date(d.at);if(t.getUTCDate()===1){const x=X(c,i,pr);if(x-lastX>48){g.fillText(t.toLocaleDateString('en-GB',{month:'short',timeZone:'UTC'}),x,c._h-10);lastX=x}}})}
+function line(g,c,f,lo,hi,upto,pr){g.beginPath();const e=Math.floor(upto);for(let i=0;i<=e;i++)g[i?'lineTo':'moveTo'](X(c,i,pr),Y(c,f(i),lo,hi));if(upto>e&&e+1<D.length){const v=f(e)+(f(e+1)-f(e))*(upto-e);g.lineTo(X(c,upto,pr),Y(c,v,lo,hi))}g.stroke()}
+const at=(f)=>{const e=Math.floor(pos);return e+1<D.length?f(e)+(f(e+1)-f(e))*(pos-e):f(e)};
+function ends(g,c,list,lo,hi,pr){const s=list.map(l=>({...l,y:Y(c,at(l.f),lo,hi)})).sort((a,b)=>a.y-b.y);s.forEach((l,i)=>{l.ty=i?Math.max(l.y,s[i-1].ty+16):Math.max(l.y,PAD.t+4)});const over=s.length?s.at(-1).ty-(c._h-PAD.b):0;if(over>0)for(let i=s.length-1;i>=0;i--)s[i].ty=Math.min(s[i].ty,(i===s.length-1?c._h-PAD.b:s[i+1].ty-16));
+ const x=X(c,pos,pr);for(const l of s){g.fillStyle='#1B2936';g.beginPath();g.arc(x,l.y,6,0,7);g.fill();g.fillStyle=l.c;g.beginPath();g.arc(x,l.y,4,0,7);g.fill();g.font='600 13px Barlow';g.textAlign='left';g.textBaseline='middle';g.lineWidth=4;g.strokeStyle='#1B2936';g.strokeText(l.name,x+9,l.ty);g.fillStyle='#ECE8E1';g.fillText(l.name,x+9,l.ty)}}
+let gp,gm,go;function size(){gp=setup($('prices'));gm=setup($('med'));go=setup($('orders'));const c=$('prices');grey=document.createElement('canvas');grey.width=c.width;grey.height=c.height;const g=grey.getContext('2d'),r=devicePixelRatio||1;g.scale(r,r);g.strokeStyle='rgba(157,170,166,.16)';g.lineWidth=1;g.lineJoin='round';R.players.forEach((_,j)=>line(g,c,(i)=>col(j,i),10,yMax,D.length-1,PAD.r))}
+function charts(){const c=$('prices'),r=devicePixelRatio||1;gp.clearRect(0,0,c._w,c._h);axes(gp,c,10,yMax,10,String,PAD.r);
+ const w=Math.max(1,X(c,pos)*r);gp.save();gp.setTransform(1,0,0,1,0,0);gp.drawImage(grey,0,0,w,grey.height,0,0,w,grey.height);gp.restore();
+ const l=picks.map((j,k)=>j==null?null:{name:R.players[j].name,c:COL[k],f:(i)=>col(j,i)}).filter(Boolean);gp.lineWidth=2;gp.lineJoin='round';for(const x of l){gp.strokeStyle=x.c;line(gp,c,x.f,10,yMax,pos,PAD.r)}ends(gp,c,l,10,yMax,PAD.r);
+ const m=$('med'),hi=Math.ceil(Math.max(...D.flatMap(d=>Object.values(d.med)))/1000)*1000;gm.clearRect(0,0,m._w,m._h);axes(gm,m,9000,hi,1000,n0,PAD.r+10);const ks=Object.entries(R.kinds).map(([k,v])=>({name:v,c:COL[KC[k]],f:(i)=>D[i].med[k]}));gm.lineWidth=2;gm.lineJoin='round';for(const x of ks){gm.strokeStyle=x.c;line(gm,m,x.f,9000,hi,pos,PAD.r+10)}ends(gm,m,ks,9000,hi,PAD.r+10);
+ const o=$('orders'),mx=Math.ceil(Math.max(...D.map(d=>d.orders))/50)*50;go.clearRect(0,0,o._w,o._h);axes(go,o,0,mx,50,String,8);go.fillStyle='#4C9BE8';const bw=Math.max(1,(o._w-PAD.l-8)/D.length-.6);for(let i=1;i<=pos;i++){const y=Y(o,D[i].orders,0,mx);go.fillRect(X(o,i,8)-bw/2,y,bw,o._h-PAD.b-y)}}
+function panels(){const d=T(),w=Math.max(0,d-7),t=D[d].at;$('date').textContent=day(t);$('scrub').value=d;$('scrub').setAttribute('aria-valuetext',day(t));
+ [...$('evs').children].forEach((e,i)=>e.classList.toggle('on',t>=R.events[i].from&&t<=R.events[i].to+DAY));
+ $('span').textContent=d?`${day(D[w].at)} to ${day(t)}`:'Trading has just opened';
+ const ch=R.players.map((p,j)=>[j,col(j,d)/col(j,w)-1]).sort((a,b)=>b[1]-a[1]),li=([j,x])=>el('li',{},el('button',{onclick:()=>follow(j)},R.players[j].name),el('span',{class:x>=0?'up':'down'},pc(x)));
+ $('ups').replaceChildren(...ch.filter(x=>x[1]>.0005).slice(0,6).map(li));$('downs').replaceChildren(...ch.filter(x=>x[1]<-.0005).slice(-6).reverse().map(li));
+ const seen=new Set(),mx=D[d].top[0][1];D[d].top.forEach(([u,v],i)=>{seen.add(u);let r=rows.get(u);if(!r){const[n,k]=R.people[u];r=el('div',{class:'row'},el('div',{},el('span',{class:'n'}),n,el('small',{},R.kinds[k]),el('b',{})),el('span',{class:'fill'}));r.style.transform='translateY(420px)';rows.set(u,r);$('race').append(r);r.offsetHeight}r.style.transform=`translateY(${i*42}px)`;r.querySelector('.n').textContent=i+1;r.querySelector('b').textContent=n0(v);r.querySelector('.fill').style.width=100*v/mx+'%'});for(const[u,r]of rows)if(!seen.has(u)){r.remove();rows.delete(u)}
+ $('feed').replaceChildren(...R.news.filter(x=>x.at<=t).reverse().map(x=>el('li',{class:x.big>1?'big':''},el('span',{class:'quiet'},day(x.at)),el('span',{},x.text))));$('feed').scrollTop=0;
+ $('chips').replaceChildren(...picks.map((j,k)=>j==null?null:el('button',{onclick:()=>follow(j),'aria-label':`Stop following ${R.players[j].name}`},el('i',{class:'key',style:`background:${COL[k]}`}),`${R.players[j].name} ${p2(col(j,d))}`,el('span',{class:col(j,d)>=col(j,0)?'up':'down'},pc(col(j,d)/col(j,0)-1)),'✕')).filter(Boolean));
+ if(!playing)$('all').replaceChildren(el('tr',{},...['Player','Team at the start','Opened','Price','Since opening','Shorted'].map(x=>el('th',{},x))),...R.players.map((p,j)=>[p,j]).sort((a,b)=>col(b[1],d)-col(a[1],d)).map(([p,j])=>el('tr',{},el('td',{},el('button',{onclick:()=>follow(j)},p.name)),el('td',{},p.team),el('td',{},p2(col(j,0))),el('td',{},p2(col(j,d))),el('td',{class:col(j,d)>=col(j,0)?'up':'down'},pc(col(j,d)/col(j,0)-1)),el('td',{},D[d].s[j]+'%'))))}
+function render(force){if(force||shown!==T()){panels();shown=T()}charts()}
+function stop(){playing=false;$('play').textContent=pos>=D.length-1?'▶ Play season':'▶ Play'}
+function tick(t){if(!playing)return;pos=Math.min(D.length-1,pos+Math.max(0,t-last)/1000*6*speed);last=t;if(pos>=D.length-1)stop();render(!playing);if(playing)requestAnimationFrame(tick)}
+$('play').onclick=()=>{if(playing){stop();return render(true)}if(pos>=D.length-1)pos=0;playing=true;$('play').textContent='❚❚ Pause';last=performance.now();requestAnimationFrame(tick)};
+$('scrub').oninput=(e)=>{pos=Number(e.target.value);stop();render(true)};
+RUNS.forEach((_,i)=>$('seasons').append(el('button',{onclick:()=>load(i)},`Season ${'ABCDE'[i]}`)));
+[1,2,4].forEach(s=>$('speed').append(el('button',{'aria-pressed':s===1,'aria-label':`Speed ${s}×`,onclick:(e)=>{speed=s;[...$('speed').children].forEach(b=>b.setAttribute('aria-pressed',b===e.currentTarget))}},s+'×')));
+function hover(c,pr,body){const tip=c.nextElementSibling;c.onpointermove=(e)=>{const x=e.offsetX,d=Math.round((x-PAD.l)/(c._w-PAD.l-pr)*(D.length-1));if(d<0||d>T()){tip.style.display='none';return charts()}charts();const g=c.getContext('2d');g.strokeStyle='#9DAAA6';g.lineWidth=1;g.beginPath();g.moveTo(X(c,d,pr),PAD.t);g.lineTo(X(c,d,pr),c._h-PAD.b);g.stroke();tip.replaceChildren(el('strong',{},day(D[d].at)),...body(d).map(([n,v,k])=>el('div',{},k&&el('i',{class:'key',style:`background:${k}`}),n,el('b',{},v))));tip.style.display='block';const w=tip.offsetWidth;tip.style.left=(x+14+w>c._w?Math.max(0,x-14-w):x+14)+'px';tip.style.top='12px'};c.onpointerleave=()=>{tip.style.display='none';charts()}}
+hover($('prices'),PAD.r,d=>picks.map((j,k)=>j==null?null:[R.players[j].name,p2(col(j,d)),COL[k],col(j,d)]).filter(Boolean).sort((a,b)=>b[3]-a[3]));
+hover($('med'),PAD.r+10,d=>Object.entries(R.kinds).map(([k,v])=>[v,n0(D[d].med[k]),COL[KC[k]]]).sort((a,b)=>parseInt(b[1].replace(',',''))-parseInt(a[1].replace(',',''))));
+hover($('orders'),8,d=>[['Trades',n0(D[d].orders)],['Fans',n0(D[d].people)]]);
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{size();charts()},120)});
+document.fonts.ready.then(()=>load(0));
+</script></body></html>
