@@ -4,4 +4,4 @@ export const NAME = 'Wallbang Street';
 /** Where Valorant lives. Other games would get their own prefix. */
 export const GAME = '/valorant';
 /** The public repository's address, for example 'https://github.com/<owner>/<name>'. While empty, no link is shown. */
-export const REPOSITORY = '';
+export const REPOSITORY = 'https://github.com/saksham1341/wallbang-street';

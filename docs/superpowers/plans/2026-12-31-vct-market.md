@@ -55,7 +55,7 @@ vct-market/
 
 ### Task 1: Roster API in the calendar
 
-Work on a branch of `/home/saksham1341/vct-2027-tree`.
+Work on a branch of `../vct-2027-tree`.
 
 **Files:**
 - Modify: `src/wikitext.mjs` (`participants`), `src/season.mjs` (`buildGraph`), `src/assemble.mjs` (`assemble`), `worker/index.js`, `README.md`
