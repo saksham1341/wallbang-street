@@ -92,7 +92,7 @@ test('no direct long and short in the same player', () => {
 test('20,000 random orders keep the books balanced', () => {
   const r = rng(7), ids = Array.from({ length: 20 }, (_, i) => `s${i}`), users = Array.from({ length: 40 }, (_, i) => `u${i}`);
   const m = liveMarket({ stocks: ids, accounts: users, pool: 20_000 });
-  Object.assign(m.params, { capShares: 1, capValue: 1 }); // caps would keep it too calm
+  Object.assign(m.params, { capShares: 1, capValue: 1, shortLimit: 0.2, recallLimit: 0.25 }); // caps would keep it too calm
   let done = 0; const why = { liquidated: 0, recalled: 0 };
   for (let i = 0; i < 20_000; i++) {
     const mood = Math.floor(i / 500) % 3, hot = ids[Math.floor(i / 1500) % 20]; // each player in turn: shorted, bought up, dumped
