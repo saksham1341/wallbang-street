@@ -1,0 +1,37 @@
+// Every tunable number and date in one place. Coins here are whole coins; the engine works in millionths (U).
+export const params = {
+  floor: 10,             // a stock with nothing in it costs this
+  startCash: 10_000,
+  fee: 0.01,             // of each buy, sell, short and cover; forced closes are free
+  minDepth: 300,
+  targetOpen: 100,       // average opening price the IPO aims for
+  maxMove: 0.15,         // one order moves a stock at most this much
+  slippage: 0.02,        // how much worse than its quote an order may fill
+  maintenance: 1.25,     // a short closes when its locked coins fall below this times the cost to buy back
+  shortLimit: 0.20,      // no new shorts past this share of what holders own
+  recallLimit: 0.25,     // past this, the newest shorts are closed
+  capValue: 0.25,        // of an account's value, in one player
+  capShares: 0.10,       // of a player's shares, for one account
+  alwaysAllowed: 1_000,  // a position this small ignores both caps
+  newAccountDays: 7,
+  newAccountDaily: 500,  // coins per player per day for accounts that missed the IPO
+  minDiscordAgeDays: 90,
+  ipoLockHours: 12,      // pledges can't be lowered this close to the end
+  listingHours: 24,
+  listingLockHours: 2,
+  scoreHours: 72,
+};
+
+const at = (s) => Date.parse(`${s}:00Z`);
+export const season = {
+  id: 2027,
+  ipoStart: at('2027-01-07T00:00'), ipoEnd: at('2027-01-10T00:00'), open: at('2027-01-10T12:00'),
+  checkpoints: [
+    { id: 'kickoff', name: 'Kickoff', closesAt: at('2027-02-10T00:00') },
+    { id: 'seoul', name: 'Masters Seoul', closesAt: at('2027-03-09T00:00') },
+    { id: 'cup1', name: 'Cup 1', closesAt: at('2027-05-25T00:00') },
+    { id: 'valencia', name: 'Masters València', closesAt: at('2027-06-22T00:00') },
+    { id: 'cup2', name: 'Cup 2', closesAt: at('2027-08-31T00:00') },
+    { id: 'champions', name: 'Champions', closesAt: at('2027-10-12T00:00') },
+  ],
+};

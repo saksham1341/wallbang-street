@@ -1,0 +1,14 @@
+{
+  "name": "vct-market",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Play-money market for VCT players and teams",
+  "scripts": {
+    "test": "node --test 'test/*.test.mjs'",
+    "sim": "node sim/sim.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": { "wrangler": "^4.171.0" }
+}
