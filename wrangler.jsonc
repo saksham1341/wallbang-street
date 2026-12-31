@@ -10,6 +10,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Market"] }, { "tag": "v2", "new_sqlite_classes": ["Painter"] }],
   "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }],
   "ratelimits": [{ "name": "ADDRESSES", "namespace_id": "1341", "simple": { "limit": 100, "period": 10 } }], // per visitor address
+  "routes": [{ "pattern": "wallbang.sxm.li", "custom_domain": true }],
+  "workers_dev": false,
   "triggers": { "crons": ["*/15 * * * *"] },
   // SITE_ORIGIN: the public address, like "https://example.com", for canonical links and previews; empty: the one asked for
   "vars": { "ROSTERS_URL": "https://vct.sxm.li/api/rosters/2027.json", "SITE_ORIGIN": "https://wallbang.sxm.li" },
