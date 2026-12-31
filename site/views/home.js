@@ -57,10 +57,10 @@ function closed() {
   return hero('Weapons down', 'Opening prices are in.', state.me ? h('a.btn.big', { href: link('portfolio') }, 'See what I got') : [pitch(), howLink()], until('Trading opens in', d.open, dayTime(d.open)));
 }
 function liveTop() {
-  const m = state.market, c = m.checkpoints.find((x) => !x.closed), me = state.me, i = m.checkpoints.indexOf(c);
+  const m = state.market, c = m.checkpoints.find((x) => !x.closed), me = state.me, i = m.checkpoints.indexOf(c), fresh = me && m.checkpoints.findLast((x) => x.closed && now() - x.closesAt < 7 * 864e5 && me.recaps?.includes(x.id));
   const side = c && until(`${c.name} ends in`, c.closesAt, [`Biggest gain ${i ? `since ${m.checkpoints[i - 1].name}` : 'since the start'} wins it. `, h('a', { href: link('boards') }, 'See the leaderboard')]);
   if (!me) return hero('Buy your pros. Short the hype.', '10,000 free coins. Prices move only when fans buy and sell.', [pitch(), howLink()], side);
-  return hero(['You’re worth ', h('span.nowrap', coins(me.value))], [`${cash(me.cash)} coins to spend.`, me.rank ? ` You’re #${me.rank} of ${coins(m.accounts)} this season.` : ''], [h('a.btn.big', { href: link('portfolio') }, 'Portfolio'), me.positions.length ? null : howLink()], side);
+  return hero(['You’re worth ', h('span.nowrap', coins(me.value))], [`${cash(me.cash)} coins to spend.`, me.rank ? ` You’re #${me.rank} of ${coins(m.accounts)} this season.` : ''], [h('a.btn.big', { href: link('portfolio') }, 'Portfolio'), fresh ? h('a.btn.ghost', { href: link('recap', `${fresh.id}-${me.id}`) }, `${fresh.name} recap`) : me.positions.length ? null : howLink()], side);
 }
 let finale = null;
 function ended() {

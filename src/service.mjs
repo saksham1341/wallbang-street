@@ -2,11 +2,11 @@
 // is worked out from them and given in whole coins and plain shares.
 import { expm1 } from './engine/math.mjs';
 import { U, price, sellQuote, coverCost } from './engine/curve.mjs';
-import { accountLegs, scalars, TABLES, OrderError } from './engine/state.mjs';
+import { accountLegs, stockLegs, scalars, TABLES, OrderError } from './engine/state.mjs';
 import { quote, liquidationPrice } from './engine/trade.mjs';
 import { indexLevel } from './engine/basket.mjs';
 import { apply, replay } from './engine/events.mjs';
-import { accountValue, sampleValues, board } from './engine/value.mjs';
+import { accountValue, sampleValues, board, positions as valuePositions } from './engine/value.mjs';
 import { season as S, params as defaults } from './engine/params.mjs';
 import { Store, dump } from './store.mjs';
 import { diffRosters, observe, pickSlices, dueSwaps } from './engine/swap.mjs';
@@ -18,7 +18,7 @@ const bad = (msg) => { throw new OrderError('bad_request', msg); };
 /** The whole state as text, for comparing two markets. */
 const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]].sort((a, b) => (a[0] < b[0] ? -1 : 1)))]);
 /** What an event's outcome keeps in the log. */
-const outOf = (r) => (r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}) } : null);
+const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}) } : null);
 const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capValue', 'capShares', 'alwaysAllowed', 'newAccountDays', 'newAccountDaily', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams'];
 
 /** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */
@@ -31,6 +31,7 @@ export class Service {
   }
   reload() {
     this.m = this.store.load(); this.lastSeq = this.store.seq;
+    this.flows = null; // read from the log when needed
     this.voids = new Set(this.store.get('voids') || []); this.aliases = this.store.get('aliases') || {};
     this.#derived();
     if (!this.lastSeq && this.store.events({ limit: 1 }).length) this.#rebuild(); // a restored log
@@ -59,7 +60,8 @@ export class Service {
   }
   /** The charts and boards that follow from an event. */
   #project(m, e) {
-    if (e.type === 'trading-opened') this.store.set(`baseline:${S.checkpoints[0].id}`, [...sampleValues(m)]);
+    if (this.flows) this.#flow(this.flows, e);
+    if (e.type === 'trading-opened') { this.store.set(`baseline:${S.checkpoints[0].id}`, [...sampleValues(m)]); this.#mark(m, e); }
     if (e.type === 'hour-passed') {
       const { at } = e.data;
       this.store.addHour(at, { prices: Object.fromEntries([...m.stocks.values()].filter((s) => s.status === 'live').map((s) => [s.id, price(s.R, m.k, m.params.floor)])), teams: Object.fromEntries([...m.teams.keys()].map((t) => [t, indexLevel(m, t)])) });
@@ -68,19 +70,63 @@ export class Service {
     }
     if (e.type === 'checkpoint-closed') {
       const P = m.params, i = S.checkpoints.findIndex((c) => c.id === e.data.id), next = S.checkpoints[i + 1], inWindow = this.store.samples(e.data.closesAt - P.scoreHours * HOUR, e.data.closesAt), samples = inWindow.length ? inWindow : [sampleValues(m)];
-      const opts = { exclude: this.#excluded(m), start: P.startCash * U }, done = { id: e.data.id, name: S.checkpoints[i].name, closedAt: e.data.closesAt, rows: this.#rows(board(samples, { ...opts, baseline: new Map(this.store.get(`baseline:${e.data.id}`) || []) }), m) };
+      const opts = { exclude: this.#excluded(m), start: P.startCash * U }, baseline = new Map(this.store.get(`baseline:${e.data.id}`) || []), ranks = board(samples, { ...opts, baseline }), done = { id: e.data.id, name: S.checkpoints[i].name, closedAt: e.data.closesAt, rows: this.#rows(ranks, m) };
+      done.results = this.#recaps(m, e.data.id, baseline, ranks);
       if (!next) done.season = this.#rows(board(samples, opts), m);
       this.closed = [...this.closed, done]; this.store.set('closed', this.closed);
       if (next) this.store.set(`baseline:${next.id}`, [...sampleValues(m)]);
+      this.#mark(m, e);
     }
+  }
+  /** A checkpoint begins: remember what everyone's positions are worth, and every price. */
+  #mark(m, e) {
+    const held = new Map(); for (const id of m.accounts.keys()) { const h = this.#held(m, id); if (Object.keys(h).length) held.set(id, h); }
+    this.store.setStarts(held);
+    this.store.set('since', { seq: e.seq, prices: Object.fromEntries([...m.stocks.values()].filter((s) => s.status === 'live').map((s) => [s.id, price(s.R, m.k, m.params.floor)])) });
+    this.flows = new Map();
+  }
+  /** Coins each account got out of (or put into) each pick, and its number of orders, added up event by event. */
+  #flow(flows, e) {
+    if (!e.out) return;
+    const add = (id, key, c) => { if (!flows.has(id)) flows.set(id, { orders: 0, by: {} }); const f = flows.get(id); if (key) f.by[key] = (f.by[key] || 0) + c; return f; };
+    if (e.type === 'order') add(e.by).orders++;
+    if (e.out.paid) add(e.by, `${e.data.target}:${e.data.id}:long`, -e.out.paid);
+    for (const f of [...(e.out.fills || []), ...(e.out.forced || [])]) {
+      const id = f.paidTo || f.accountId; if (id.startsWith('team:')) continue; // coins that stay inside the team
+      add(id, `${f.teamId ? `team:${f.teamId}` : `stock:${f.stockId}`}:${f.side === 'buy' || f.side === 'sell' ? 'long' : 'short'}`, { buy: -f.coins, sell: f.coins - f.fee, short: -f.coins - f.fee, cover: f.back }[f.side]);
+    }
+  }
+  /** What each of an account's picks is worth: { 'stock:x:long': millionths }. Someone in a player both directly and through a team would sell or cover it all together, so that value is split by shares; the picks then add up to accountValue. */
+  #held(m, id) {
+    const by = {}, add = (key, v) => { by[key] = (by[key] || 0) + v; };
+    const all = valuePositions(m, id);
+    for (const l of accountLegs(m, id)) { const p = all[l.stockId]; add(`${l.teamId ? `team:${l.teamId}` : `stock:${l.stockId}`}:${l.side}`, l.side === 'short' ? l.locked - p.cover * (l.n / p.short) : p.longValue * (l.n / p.long)); }
+    for (const p of m.pledges.values()) if (p.accountId === id) add(`${p.teamId ? `team:${p.teamId}` : `stock:${p.targetId}`}:long`, p.coins);
+    for (const w of m.swaps.values()) if (w.proceeds?.[id]) add(`team:${w.teamId}:long`, w.proceeds[id]);
+    return by;
+  }
+  /** A checkpoint ends: write everyone's own recap (private until they share it) and return the crowd's numbers for all to see. */
+  #recaps(m, checkpoint, baseline, ranks) {
+    const since = this.store.get('since'), starts = this.store.starts(), rank = new Map(ranks.map((r) => [r.accountId, r])); let flows = this.flows, trades = 0;
+    if (!flows) { flows = new Map(); for (const e of this.store.allEvents(since.seq)) if (!this.voids.has(e.seq)) this.#flow(flows, e); }
+    for (const id of m.accounts.keys()) {
+      const was = starts.get(id) || {}, is = this.#held(m, id), f = flows.get(id) || { orders: 0, by: {} }, keys = [...new Set([...Object.keys(was), ...Object.keys(f.by), ...Object.keys(is)])].sort(); trades += f.orders;
+      if (!keys.length) continue;
+      const start = baseline.get(id) ?? m.params.startCash * U, value = accountValue(m, id), r = rank.get(id);
+      const picks = keys.map((k) => { const [, target, x, side] = /^(stock|team):([^]*):(long|short)$/.exec(k); return { target, id: x, side, profit: coins((is[k] || 0) - (was[k] || 0) + (f.by[k] || 0)) }; }).sort((a, b) => b.profit - a.profit);
+      this.store.setRecap(id, checkpoint, { rank: r?.rank ?? null, of: ranks.length, gain: r?.gain ?? value / start - 1, start: coins(start), value: coins(value), trades: f.orders, picks });
+    }
+    const live = [...m.stocks.values()].filter((s) => s.status === 'live').map((s) => ({ id: s.id, change: price(s.R, m.k, m.params.floor) / (since.prices[s.id] ?? s.openPrice) - 1, shorted: s.longs ? s.shorts / s.longs : 0, holders: new Set(stockLegs(m, s.id).filter((l) => l.side === 'long').map((l) => l.accountId)).size }));
+    const top = (k, sign = 1) => { const s = live.reduce((a, b) => (sign * b[k] > sign * (a?.[k] ?? 0) ? b : a), null); return s && { id: s.id, [k]: s[k] }; };
+    return { fans: ranks.length, trades, climb: top('change'), drop: top('change', -1), held: top('holders'), shorted: top('shorted') };
   }
   /** Work everything out again from the log. Returns the events that can no longer happen. */
   #rebuild() {
     const events = this.store.allEvents(); let dropped = [];
-    this.closed = []; this.lastHour = 0;
+    this.closed = []; this.lastHour = 0; this.flows = new Map();
     try { this.store.rework(() => {
-      const r = replay(events, { voids: this.voids, each: (m, e, x) => { const out = outOf(x); if (JSON.stringify(out) !== JSON.stringify(e.out)) this.store.setOut(e.seq, out); this.#project(m, e); } });
-      dropped = r.dropped; this.m = r.m; this.lastSeq = r.seq;
+      const r = replay(events, { voids: this.voids, each: (m, e, x) => { const out = outOf(x); if (JSON.stringify(out) !== JSON.stringify(e.out)) this.store.setOut(e.seq, out); this.#project(m, { ...e, out }); } });
+      dropped = r.dropped; for (const seq of dropped) this.store.setOut(seq, null); this.m = r.m; this.lastSeq = r.seq;
       return { m: r.m, seq: this.lastSeq };
     }); } catch (e) { this.reload(); throw e; } // nothing was stored: go on with the market as it was
     this.#derived(); for (const id of this.m.stocks.keys()) this.dirty.add(id);
@@ -214,7 +260,8 @@ export class Service {
   #price(s) { return price(s.R, this.m.k || this.m.params.minDepth, this.m.params.floor); }
   #who(id, m = this.m) { if (id.startsWith('team:')) return { id: null, name: `${id.slice(5)} roster change`, avatar: null }; const a = m.accounts.get(id); return { id, name: a?.name ?? 'someone', avatar: a?.avatar ?? null }; }
   #rows(b, m = this.m) { return b.slice(0, TOP).map((r) => ({ rank: r.rank, ...this.#who(r.accountId, m), value: coins(r.value), gain: r.gain })); }
-  #trade(t) { return { at: t.at, who: this.#who(t.accountId), stockId: t.stockId, teamId: t.teamId, side: t.side, shares: t.n / U, coins: coins(t.coins), price: t.priceAfter, reason: t.reason }; }
+  /** For everyone to see, so without who it was; only roster changes are named. */
+  #trade(t) { return { at: t.at, who: t.accountId.startsWith('team:') ? this.#who(t.accountId) : null, stockId: t.stockId, teamId: t.teamId, side: t.side, shares: t.n / U, coins: coins(t.coins), price: t.priceAfter, reason: t.reason }; }
 
   market() {
     return this.#memo(`market:${this.phase}`, 5000, () => {
@@ -264,7 +311,7 @@ export class Service {
   me(id) {
     const a = this.m.accounts.get(id) || bad('No such account.'), value = accountValue(this.m, id);
     return { ...this.#who(id), cash: coins(a.cash), value: coins(value), frozen: a.frozen, rank: this.#live().season.find((r) => r.accountId === id)?.rank ?? null, positions: this.#positions(id),
-      pledges: [...this.m.pledges.values()].filter((p) => p.accountId === id).map((p) => ({ target: p.target, id: p.targetId, coins: coins(p.coins) })), trades: this.log.filter((t) => t.accountId === id).slice(-30).reverse().map((t) => this.#trade(t)) };
+      recaps: this.closed.length ? ((has) => this.closed.map((c) => c.id).filter((c) => has.has(c)))(new Set(this.store.recapsOf(id))) : [], pledges: [...this.m.pledges.values()].filter((p) => p.accountId === id).map((p) => ({ target: p.target, id: p.targetId, coins: coins(p.coins) })), trades: this.log.filter((t) => t.accountId === id).slice(-30).reverse().map((t) => this.#trade(t)) };
   }
   #live() {
     return this.#memo('live', 120_000, () => {
@@ -274,10 +321,27 @@ export class Service {
     });
   }
   boards() { const l = this.#live(); return { season: this.#rows(l.season), checkpoint: l.checkpoint ? { ...l.checkpoint, rows: this.#rows(l.checkpoint.rows) } : null, closed: this.closed }; }
+  #recap(id, checkpoint) {
+    const c = this.closed.find((x) => x.id === checkpoint), r = c && this.m.accounts.has(id) && this.store.recap(id, checkpoint);
+    if (!r) throw new OrderError('gone', 'No such recap.');
+    return { ...this.#who(id), checkpoint: { id: c.id, name: c.name, closedAt: c.closedAt }, ...r };
+  }
+  /** Your own recap of a finished checkpoint. */
+  mine(id, checkpoint) { return { ...this.#recap(id, checkpoint), shared: Boolean(this.m.accounts.get(id).shared?.includes(checkpoint)) }; }
+  /** Someone's recap, 'kickoff-123', if they share it. */
+  recap(key) {
+    const [, checkpoint, id] = /^([^-]+)-(.+)$/.exec(key ?? '') || [];
+    if (!this.m.accounts.get(id)?.shared?.includes(checkpoint)) throw new OrderError('gone', 'No such recap.');
+    return this.#recap(id, checkpoint);
+  }
+  share(id, body) {
+    const { checkpoint, on } = body || {}, r = this.mine(id, checkpoint);
+    if (r.shared !== Boolean(on)) this.#emit('recap-shared', { checkpoint, on: Boolean(on) }, id);
+    return { shared: Boolean(on) };
+  }
   profile(id) {
     const a = this.m.accounts.get(id) || bad('No such account.');
     return { ...this.#who(id), joined: a.createdAt, value: coins(accountValue(this.m, id)), rank: this.#live().season.find((r) => r.accountId === id)?.rank ?? null,
-      holds: this.#positions(id).sort((x, y) => y.value - x.value).slice(0, 10).map(({ target, id: x, side, profit, cost }) => ({ target, id: x, side, gain: cost ? profit / cost : 0 })),
       finishes: this.closed.flatMap((c) => { const r = c.rows.find((x) => x.id === id); return r ? [{ checkpoint: c.name, rank: r.rank }] : []; }) };
   }
 

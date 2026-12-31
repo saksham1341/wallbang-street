@@ -6,7 +6,7 @@ import { GAME, NAME } from '../site/config.js';
 import { parseRoute, link } from '../site/lib.js';
 import { questions } from '../site/faq.js';
 import { describe, render, sitemap, robots, llms, imageRoute, esc } from '../worker/pages.js';
-import { assetImage, homeImage, boardsImage, frontImage, say } from '../worker/og.js';
+import { assetImage, homeImage, boardsImage, frontImage, recapImage, say } from '../worker/og.js';
 
 const EVIL = '</script><script>alert(1)</script>"\'&$&$1]]>\u0000', ORIGIN = 'https://site.example', DAY = 864e5, NOW = Date.UTC(2027, 0, 20);
 const shell = fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
@@ -14,8 +14,9 @@ const stock = (id, x) => ({ id, name: id, team: 'T1', region: 'Pacific', status:
 const market = (phase = 'live') => ({ season: 2027, now: NOW, phase, accounts: 3, dates: { ipoStart: NOW + DAY, pledgesLock: NOW + 2 * DAY, ipoEnd: NOW + 3 * DAY, open: NOW + 4 * DAY, end: NOW + 90 * DAY }, checkpoints: [{ id: 'k', name: 'Kickoff', closesAt: NOW + 9 * DAY, closed: false }], rules: { startCash: 10000, fee: 0.01, maxOnePlayer: 0.25, maxMove: 0.15, minOrder: 1, floor: 10 },
   stocks: [stock('a'), stock('b', { change24h: -0.1 }), stock(EVIL, { team: EVIL, change24h: 0.2 })].map((s) => (phase === 'soon' || phase === 'ipo' ? { ...s, price: null, change24h: null } : s)), teams: [{ id: 'T1', name: 'T1', region: 'Pacific', players: ['a', 'b'], level: 104, change24h: 0.01, holders: 2, pledged: 5 }, { id: EVIL, name: EVIL, region: 'EMEA', players: [EVIL], level: 90, change24h: 0, holders: 0, pledged: 0 }], swaps: [] });
 const boards = { season: [], closed: [], checkpoint: { id: 'k', name: 'Kickoff', closesAt: NOW + DAY, rows: [{ rank: 1, id: '1', name: EVIL, value: 11000, gain: 0.1 }, { rank: 2, id: '2', name: 'b', value: 9000, gain: -0.1 }, { rank: 3, id: '3', name: '日本🙂', value: 9000, gain: 0 }] } };
-const html = (path, m = market()) => { const route = parseRoute(path), page = describe(route, { market: m, boards, profile: { id: '1', name: EVIL, value: 11000, rank: 1 } }); return { page, html: render(shell, route, page, ORIGIN, NOW) }; };
-const PATHS = ['/', GAME, link('player', 'a'), link('player', EVIL), link('team', 'T1'), link('team', EVIL), link('boards'), link('how'), link('portfolio'), link('profile', '1'), '/nope', link('player', 'gone')];
+const html = (path, m = market()) => { const route = parseRoute(path), page = describe(route, { market: m, boards, profile: { id: '1', name: EVIL, value: 11000, rank: 1 }, recap: route.id === 'k-1' ? RECAP : null }); return { page, html: render(shell, route, page, ORIGIN, NOW) }; };
+const RECAP = { id: '1', name: EVIL, avatar: null, checkpoint: { id: 'k', name: 'Kickoff', closedAt: NOW }, rank: 3, of: 12, gain: 0.342, start: 9900, value: 13286, trades: 4, picks: [{ target: 'stock', id: EVIL, side: 'long', profit: 400 }, { target: 'team', id: 'T1', side: 'short', profit: -20 }] };
+const PATHS = [link('recap', 'k-1'), '/', GAME, link('player', 'a'), link('player', EVIL), link('team', 'T1'), link('team', EVIL), link('boards'), link('how'), link('portfolio'), link('profile', '1'), '/nope', link('player', 'gone')];
 const lds = (s) => [...s.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map((x) => JSON.parse(x[1]));
 /** Enough of an XML check: every tag closed in order, every & an entity, no control characters. */
 function wellFormed(xml) {
@@ -72,4 +73,10 @@ test('image addresses', () => {
   assert.equal(imageRoute('/og/front.png').page, 'front'); assert.equal(imageRoute(`/og${GAME}.png`).page, 'home');
   assert.deepEqual(imageRoute(`/og${link('player', 'a.b/c')}.png`), { page: 'player', id: 'a.b/c' });
   for (const p of ['/og/', '/og/x.png', `/og${link('profile', '1')}.png`, `/og${link('portfolio')}.png`, `/og${GAME}`]) assert.equal(imageRoute(p), null, p);
+});
+test('a shared recap has its own preview; a private one gives nothing away', () => {
+  const names = new Map([[EVIL, EVIL], ['T1', 'T1']]), svg = recapImage(RECAP, names); wellFormed(svg); assert.doesNotMatch(svg, /<script/); assert.match(svg, /\+34%/);
+  for (const r of [{ ...RECAP, picks: [], rank: null, gain: -0.5, name: '🙂' }, { ...RECAP, gain: 0 }]) wellFormed(recapImage(r, names));
+  const hidden = html(link('recap', 'k-2')); assert.equal(hidden.page.noindex, true); assert.doesNotMatch(hidden.page.body + hidden.page.title, /k-2/); assert.deepEqual(imageRoute(`/og${link('recap', 'k-1')}.png`), { page: 'recap', id: 'k-1' });
+  assert.equal(html(link('recap', 'k-1')).page.noindex, true);
 });

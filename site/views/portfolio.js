@@ -1,4 +1,4 @@
-// My picks: what you're worth, what you hold, what you bet against, what you pledged.
+// Your portfolio: what you're worth, what you hold, what you short, what you invested.
 import { h, fill, link, coins, cash, price, signed, change, count, percent } from '../lib.js';
 import { state, nameOf, thing, loadMe } from '../store.js';
 import { block, coin, money, moveChip, openFor, actButton, feed, loginButton, emptyState, loadingState, teamName, repaint } from '../ui.js';
@@ -18,6 +18,7 @@ export default function portfolio(root) {
       long.length ? h('section', h('h2.section', 'Holding'), h('div.grid', long.map(card))) : null,
       short.length ? h('section', h('h2.section', 'Shorting'), h('div.grid', short.map(card))) : null,
       !me.pledges.length && !me.positions.length && emptyState(...{ soon: ['Nothing yet', null], ipo: ['Nothing invested yet', null], closed: ['You sat this one out', null], live: ['Full save', 'Time for a buy round.'], ended: ['Nothing left', null] }[m.phase], h('a.btn', { href: link() }, m.phase === 'live' ? 'Go to the market' : 'See the players')),
+      me.recaps?.length ? h('section', h('h2.section', 'Recaps'), h('div.actions', [...me.recaps].reverse().map((c) => h('a.btn.ghost', { href: link('recap', `${c}-${me.id}`) }, m.checkpoints.find((x) => x.id === c)?.name ?? c)))) : null,
       me.trades.length ? h('section.panel', h('h2', 'What you did'), feed(me.trades, { you: true })) : null);
   }
   function card(p) {

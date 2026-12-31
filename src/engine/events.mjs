@@ -33,7 +33,8 @@ export const HANDLERS = {
   joined: (m, e) => { addAccount(m, { id: e.by, name: e.data.name, avatar: e.data.avatar, createdAt: e.at, founder: m.phase === 'ipo' }); },
   'profile-changed': (m, e) => { need(m, 'accounts', e.by); Object.assign(edit(m, 'accounts', e.by), e.data); },
 
-  pledged: (m, e) => { setPledge(m, { accountId: e.by, ...e.data }, e.at); },
+  pledged: (m, e) => { const had = m.accounts.get(e.by)?.cash; setPledge(m, { accountId: e.by, ...e.data }, e.at); return { paid: had - m.accounts.get(e.by).cash }; },
+  'recap-shared': (m, e) => { need(m, 'accounts', e.by); const a = edit(m, 'accounts', e.by), { checkpoint, on } = e.data; a.shared = [...(a.shared || []).filter((x) => x !== checkpoint), ...(on ? [checkpoint] : [])]; },
   'ipo-closed': (m) => { closeIpo(m); },
   'trading-opened': (m) => { openTrading(m); },
   order: (m, e, live) => {
@@ -80,12 +81,12 @@ export const HANDLERS = {
   'checkpoint-moved': (m, e) => { m.closes = { ...m.closes, [e.data.id]: e.data.closesAt }; },
 };
 
-/** Apply one event: { fills, forced, changes }. Throws OrderError, changing nothing, if it can't happen. `live`: checks for the moment itself, not kept. */
+/** Apply one event: { fills, forced, fee, paid, expect, changes }. Throws OrderError, changing nothing, if it can't happen. `live`: checks for the moment itself, not kept. */
 export function apply(m, e, live) {
   const handler = HANDLERS[e.type];
   if (!handler) throw new Error(`unknown event ${e.type}`);
   const { result, changes } = transact(m, () => handler(m, e, live));
-  return { fills: result?.fills || [], forced: result?.forced || [], fee: result?.fee || 0, expect: result?.expect || null, changes };
+  return { fills: result?.fills || [], forced: result?.forced || [], fee: result?.fee || 0, paid: result?.paid || 0, expect: result?.expect || null, changes };
 }
 
 /**

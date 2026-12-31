@@ -5,6 +5,9 @@ import { openTicket } from './ticket.js';
 
 export const coin = () => h('svg:svg.coin', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, h('svg:path', { d: 'M8 .8 15.2 8 8 15.2.8 8Z' }), h('svg:path.cut', { d: 'M8 4.6 11.4 8 8 11.4 4.6 8Z' }));
 export const money = (x) => h('span.money', coin(), x);
+const CUP = 'M3 1h10v2h3v3c0 2-1.500 3.500-3.500 3.800A5 5 0 0 1 9 12v2h3v2H4v-2h3v-2a5 5 0 0 1-3.500-2.200C1.500 9.500 0 8 0 6V3h3Zm0 4H2v1c0 .8.4 1.400 1.100 1.700Zm10 0v2.700c.7-.3 1.100-.9 1.100-1.700V5Z';
+/** One cup per checkpoint won. */
+export const cups = (won) => won?.length > 0 && h('span.cups', { role: 'img', 'aria-label': `Won ${won.join(', ')}`, title: `Won ${won.join(', ')}` }, won.map(() => h('svg:svg', { viewBox: '0 0 16 16' }, h('svg:path', { d: CUP }))));
 export const skewed = (text) => h('h2.section', text);
 
 /** An element that repaints itself when a new price for its player or team arrives. */
@@ -93,8 +96,7 @@ export function feed(trades, { hideWhat = false, you = false } = {}) {
   return h('ul.feed', rows.slice(0, 12).map((t) => {
     const w = tradeWords(t), target = t.teamId ? 'team' : 'stock', id = t.teamId || t.stockId;
     return h('li', { class: t.side },
-      you ? null : face(t.who),
-      h('p', you ? h('b', 'You') : t.who.id ? h('a', { href: link('profile', t.who.id) }, t.who.name) : h('b', t.who.name), ` ${w.verb} `,
+      h('p', you ? h('b', 'You') : t.who?.name ?? 'Someone', ` ${w.verb} `,
         hideWhat && target === hideWhat ? 'this' : h('a', { href: link(target === 'team' ? 'team' : 'player', id) }, nameOf(target, id)),
         w.note && h('small', ` (${w.note})`)),
       h('span.when', money(coins(t.coins)), h('small', ago(now() - t.at))));
@@ -103,7 +105,7 @@ export function feed(trades, { hideWhat = false, you = false } = {}) {
 
 /** Every Discord button comes with what it does and doesn't see. */
 export const loginButton = () => h('div.login', h('a.btn.big', { href: '/auth/login', rel: 'nofollow', onclick: () => { try { sessionStorage.setItem('back', location.pathname); } catch { /* private mode */ } } }, 'Log in with Discord'),
-  h('p', 'We only see your Discord name and picture.'));
+  h('p', 'We only see your Discord name and picture. Your trades go public when the season ends.'));
 export const note = (cls, ...kids) => h('p.note', { class: cls }, kids);
 export const emptyState = (title, text, ...actions) => h('div.empty', h('h2', title), text && h('p', text), h('div.actions', actions));
 export const loadingState = (n = 8) => h('div.grid.loading', { 'aria-label': 'Loading', role: 'status' }, Array.from({ length: n }, () => h('div.skeleton')));

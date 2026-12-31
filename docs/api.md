@@ -9,8 +9,10 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 | `GET /api/market` | `{ season, now, phase, dates, checkpoints, accounts, rules, stocks, teams, swaps }` |
 | `GET /api/stock?id=` | `{ stock, points: [[at, price]], trades }` |
 | `GET /api/team?id=` | `{ team, points: [[at, level]], trades }` |
-| `GET /api/boards` | `{ season: rows, checkpoint: { id, name, closesAt, rows } or null, closed: [{ id, name, closedAt, rows, season? }] }`; top 100 each |
-| `GET /api/profile?id=` | `{ id, name, avatar, joined, value, rank, holds: [{ target, id, side, gain }], finishes: [{ checkpoint, rank }] }` |
+| `GET /api/boards` | `{ season: rows, checkpoint: { id, name, closesAt, rows } or null, closed: [{ id, name, closedAt, rows, results, season? }] }`; top 100 each. `results`: `{ fans, trades, climb: { id, change }, drop: { id, change }, held: { id, holders }, shorted: { id, shorted } }`, any of the last four may be null |
+| `GET /api/profile?id=` | `{ id, name, avatar, joined, value, rank, finishes: [{ checkpoint, rank }] }` |
+| `GET /api/recap?id=kickoff-<account id>` | A recap its owner shares, below; 409 `gone` for any other |
+| `GET /api/mine?id=kickoff` | Your own recap, with `shared` |
 | `GET /api/me` | The logged-in user, below. 401 `login` when logged out |
 
 - `phase`: `soon` (before the IPO), `ipo`, `closed` (between IPO and opening), `live`, `ended`.
@@ -27,18 +29,24 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 `GET /api/me`: `{ id, name, avatar, cash, value, rank, frozen, positions, pledges, trades }`
 - **position**: `{ target: 'stock' | 'team', id, side: 'long' | 'short', value, cost, profit, locked, closesAtPrice, players: [{ id, name, shares, value, closesAtPrice }] }`
 - **pledge**: `{ target, id, coins }`
+- `recaps`: ids of the finished checkpoints there is a recap for
+
+**Recap**: `{ id, name, avatar, checkpoint: { id, name, closedAt }, rank, of, gain, start, value, trades, picks: [{ target, id, side, profit }] }`, best pick first. The profits add up to `value - start`. `rank` is null for someone who joined midway.
+
+**What stays private**: `trades` in public answers have `who: null` (roster changes keep their name), and nobody's positions are public.
 
 ## Acting (logged in)
 
 | Call | Body | Answer |
 |---|---|---|
 | `POST /api/pledge` | `{ target, id, coins }`; sets the total, 0 removes it | `{ cash, pledges }` |
+| `POST /api/share` | `{ checkpoint, on }` | `{ shared }` |
 | `POST /api/quote` | `{ target, id, side, coins or fraction }` | `{ coins, shares, fee, expect, fills, closesAt }` |
 | `POST /api/order` | the same plus `clientId` and `expect` | `{ coins, shares, fee, expect, fills }` |
 
 - `side`: `buy` and `short` take `coins`; `sell` and `cover` take `fraction` (0 to 1, 1 is everything).
 - For a short, `coins` is what the user puts in, fee included. It stays locked with the sale's coins.
-- Send the quote's `expect` with the order: it is refused (`slippage`) if the price got over 2% worse.
+- `expect` is in millionths of a coin or share; pass it on as it is. Send the quote's `expect` with the order: it is refused (`slippage`) if the price got over 2% worse.
 - `clientId`: a fresh random string per order. Reuse the same one when retrying after a lost connection; it never trades twice.
 - `fills`: `[{ stockId, shares, coins, averagePrice, priceBefore, priceAfter }]`. A quote for a short has `closesAt: [{ stockId, price }]`, where each player's short closes by itself.
 - Error codes: `phase, frozen, cash, too_small, move_limit, slippage, cap_value, cap_shares, new_account, opposite_side, short_limit, gone, login, forbidden, bad_request, broken`.

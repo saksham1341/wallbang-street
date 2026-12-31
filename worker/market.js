@@ -6,7 +6,7 @@ import { OrderError } from '../src/engine/state.mjs';
 import { configureSeason } from '../src/engine/params.mjs';
 import { fillWithCrowd } from './dev.js';
 
-const CALLS = new Set(['market', 'stock', 'team', 'boards', 'profile', 'me', 'quote', 'order', 'pledge', 'admin', 'events', 'backup', 'restore']);
+const CALLS = new Set(['market', 'stock', 'team', 'boards', 'profile', 'recap', 'mine', 'share', 'me', 'quote', 'order', 'pledge', 'admin', 'events', 'backup', 'restore']);
 // Cloudflare's free plan stops a kind of operation at 100,000 a day (requests are shared with the owner's other sites)
 const FREE = 100_000, WARN = 0.7;
 const STATUS = { bad_request: 400, login: 401, frozen: 403 };
@@ -56,7 +56,7 @@ export class Market extends DurableObject {
   /** Put a backup (scripts/restore.mjs) into a market nobody has joined yet. Never over a used one. */
   #restore(data) {
     if (this.service.m.accounts.size || !Array.isArray(data?.events) || !data.events.length || !Array.isArray(data.meta)) throw new OrderError('bad_request', 'Needs a backup, and a market nobody has joined yet.');
-    this.ctx.storage.transactionSync(() => { for (const t of ['events', 'recs', 'meta', 'hours', 'samples']) this.ctx.storage.sql.exec(`DELETE FROM ${t}`); restore(this.service.sql, data); });
+    this.ctx.storage.transactionSync(() => { for (const t of ['events', 'recs', 'meta', 'hours', 'samples', 'recaps']) this.ctx.storage.sql.exec(`DELETE FROM ${t}`); restore(this.service.sql, data); });
     this.#open();
     return { ok: true, events: this.service.lastSeq, accounts: this.service.m.accounts.size, ...this.service.admin('verify') };
   }

@@ -8,6 +8,8 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, type TEXT NOT NULL, by TEXT, data TEXT NOT NULL, out TEXT)',
   'CREATE TABLE IF NOT EXISTS hours (at INTEGER PRIMARY KEY, json TEXT NOT NULL)', // { prices: { stock: price }, teams: { team: index } }
   'CREATE TABLE IF NOT EXISTS samples (at INTEGER, part INTEGER, json TEXT NOT NULL, PRIMARY KEY (at, part)) WITHOUT ROWID', // [[account, value]]
+  // one account's recap of a finished checkpoint; checkpoint '' holds what its positions were worth when the current one began
+  'CREATE TABLE IF NOT EXISTS recaps (account TEXT, checkpoint TEXT, json TEXT NOT NULL, PRIMARY KEY (account, checkpoint)) WITHOUT ROWID',
 ];
 const one = (rows) => (rows[0] ? JSON.parse(rows[0].json) : undefined);
 const CHUNK = 500;
@@ -37,7 +39,7 @@ export class Store {
   /** Forget everything worked out from the events, write it again with `replay`, then store the market it gives. */
   rework(replay) {
     this.sql.transaction(() => {
-      for (const q of ['recs', 'hours', 'samples']) this.sql.exec(`DELETE FROM ${q}`);
+      for (const q of ['recs', 'hours', 'samples', 'recaps']) this.sql.exec(`DELETE FROM ${q}`);
       for (const { k } of this.sql.exec('SELECT k FROM meta')) if (!KEPT.includes(k)) this.sql.exec('DELETE FROM meta WHERE k = ?', k);
       const { m, seq } = replay();
       for (const t of TABLES) for (const [id, rec] of m[t]) this.#rec(t, id, rec);
@@ -53,9 +55,9 @@ export class Store {
     return this.sql.exec(`SELECT * FROM events ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY seq DESC LIMIT ?`, ...p, limit).reverse().map(row);
   }
   event(seq) { const r = this.sql.exec('SELECT * FROM events WHERE seq = ?', seq)[0]; return r && row(r); }
-  /** Every event in order, read a page at a time: a season of them may not fit in memory. */
-  *allEvents() {
-    for (let after = 0; ;) { const page = this.sql.exec('SELECT * FROM events WHERE seq > ? ORDER BY seq LIMIT 1000', after); if (!page.length) return; after = page.at(-1).seq; yield* page.map(row); }
+  /** Every event (after number `after`) in order, read a page at a time: a season of them may not fit in memory. */
+  *allEvents(after = 0) {
+    for (; ;) { const page = this.sql.exec('SELECT * FROM events WHERE seq > ? ORDER BY seq LIMIT 1000', after); if (!page.length) return; after = page.at(-1).seq; yield* page.map(row); }
   }
   setOut(seq, out) { this.sql.exec('UPDATE events SET out = ? WHERE seq = ?', out ? JSON.stringify(out) : null, seq); }
   /** Rewrite a player's id and names in every event: only where an event names a player, never accounts or teams. */
@@ -95,6 +97,11 @@ export class Store {
     for (const r of this.sql.exec('SELECT at, json FROM samples WHERE at > ? AND at <= ? ORDER BY at, part', from, to)) { if (!by.has(r.at)) by.set(r.at, new Map()); for (const [k, v] of JSON.parse(r.json)) by.get(r.at).set(k, v); }
     return [...by.values()];
   }
+  recap(account, checkpoint) { return one(this.sql.exec('SELECT json FROM recaps WHERE account = ? AND checkpoint = ?', account, checkpoint)); }
+  recapsOf(account) { return this.sql.exec("SELECT checkpoint FROM recaps WHERE account = ? AND checkpoint <> ''", account).map((r) => r.checkpoint); }
+  setRecap(account, checkpoint, v) { this.sql.exec('INSERT OR REPLACE INTO recaps (account, checkpoint, json) VALUES (?, ?, ?)', account, checkpoint, JSON.stringify(v)); }
+  starts() { return new Map(this.sql.exec("SELECT account, json FROM recaps WHERE checkpoint = ''").map((r) => [r.account, JSON.parse(r.json)])); }
+  setStarts(held) { this.sql.exec("DELETE FROM recaps WHERE checkpoint = ''"); for (const [account, v] of held) this.setRecap(account, '', v); }
   dropSamples(before) { this.sql.exec('DELETE FROM samples WHERE at < ?', before); }
 }
 

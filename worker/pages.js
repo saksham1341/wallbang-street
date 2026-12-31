@@ -26,7 +26,7 @@ const movers = (m) => { const top = m.phase === 'live' ? m.stocks.filter((s) => 
 const IMAGE = `/og${GAME}.png`, HOW = a(link('how'), 'How it works');
 
 /** { status, title, description, body, crumbs, image, noindex, faq, site } for one address. `data` is what the route needs. */
-export function describe(route, { market: m, boards: b, profile: p }) {
+export function describe(route, { market: m, boards: b, profile: p, recap: r }) {
   const start = coins(m.rules.startCash), stocks = new Map(m.stocks.map((s) => [s.id, s])), teams = new Map(m.teams.map((t) => [t.id, t]));
   if (route.page === 'front') {
     const line = 'The stock market for esports fans: buy the pros you believe in, short the ones you don’t, all with free fake coins.';
@@ -38,7 +38,7 @@ export function describe(route, { market: m, boards: b, profile: p }) {
   if (route.page === 'player' && stocks.has(route.id)) {
     const s = stocks.get(route.id), t = teams.get(s.team), who = t ? `${s.name} plays Valorant for ${t.name}${t.region ? ` (${t.region})` : ''}.` : `${s.name} is a Valorant pro without a team right now.`;
     const at = m.phase === 'soon' ? PHASE.soon(m) : s.price == null ? `Fans have invested ${coins(s.pledged)} coins in the IPO so far.` : m.phase === 'live' ? `Price now: ${price(s.price)} coins${today(s)}.` : `${m.phase === 'ended' ? 'Final' : 'Opening'} price: ${price(s.price)} coins.`;
-    const more = m.phase !== 'live' || s.price == null ? '' : `<p>${count(s.holders, 'fan holds', 'fans hold')} shares${s.shorted > 0.0005 ? `, and ${percent(s.shorted)} of shares are bet against` : ''}.${s.openPrice ? ` The season opened at ${price(s.openPrice)}.` : ''}${isThin(s) ? ' Thinly held: easy to pump.' : ''}</p>`;
+    const more = m.phase !== 'live' || s.price == null ? '' : `<p>${count(s.holders, 'fan holds', 'fans hold')} shares${s.shorted > 0.0005 ? `, and ${percent(s.shorted)} of shares are shorted` : ''}.${s.openPrice ? ` The season opened at ${price(s.openPrice)}.` : ''}${isThin(s) ? ' Thinly held: easy to pump.' : ''}</p>`;
     return { title: `${s.name} stock · ${NAME}`, description: `${who} ${at} Buy or short ${s.name} with free coins. ${HONEST}`, image: `/og${link('player', s.id)}.png`, crumbs: [...(t ? [[t.name, link('team', t.id)]] : []), [s.name, link('player', s.id)]],
       body: `<h1>${esc(s.name)}</h1><p>${esc(who)}</p><p>${esc(at)}</p>${more}${t ? `<p>Team: ${a(link('team', t.id), t.name)}</p>` : ''}<p>${HONEST} ${HOW}</p>` };
   }
@@ -61,6 +61,9 @@ export function describe(route, { market: m, boards: b, profile: p }) {
   }
   if (route.page === 'portfolio') return { title: `Portfolio · ${NAME}`, description: `Your coins, your players and your shorts. ${HONEST}`, noindex: true, image: IMAGE, body: `<h1>Portfolio</h1><p>Log in to see your coins and players. You can look around without logging in.</p><p>${a(link(), 'To the market')}</p>` };
   if (route.page === 'profile' && p) return { title: `${p.name} · ${NAME}`, description: `Worth ${coins(p.value)} play-money coins in the Valorant market${p.rank && ['live', 'ended'].includes(m.phase) ? `, #${p.rank} this season` : ''}. ${HONEST}`, noindex: true, image: IMAGE, body: `<h1>${esc(p.name)}</h1><p>Worth ${coins(p.value)} play-money coins.</p>` };
+  if (route.page === 'recap') return r // a private one says nothing, not even whether it exists
+    ? { title: `${r.name}’s ${r.checkpoint.name} recap · ${NAME}`, description: `${r.gain < 0 ? '−' : '+'}${percent(Math.abs(r.gain))}${r.rank ? `, #${r.rank} of ${coins(r.of)}` : ''} in the Valorant market. ${HONEST}`, noindex: true, image: `/og${link('recap', route.id)}.png`, body: `<h1>${esc(r.name)}: ${esc(r.checkpoint.name)} recap</h1><p>Worth ${coins(r.value)} coins.</p>` }
+    : { title: `Recap · ${NAME}`, description: `A checkpoint recap from the Valorant market. ${HONEST}`, noindex: true, image: IMAGE, body: '<h1>Recap</h1><p>This one is private, or it doesn’t exist.</p>' };
   return { status: 404, title: `Page not found · ${NAME}`, description: HONEST, noindex: true, image: '/og/front.png', body: `<h1>Wrong site</h1><p>Nothing here. The link may be old, or the name changed.</p><p>${a(link(), 'Back to the market')}</p>` };
 }
 
@@ -86,7 +89,7 @@ export function render(shell, route, page, origin, now) {
 }
 
 export const robots = (origin) => `# Everyone may read the public pages, search and answer engines included.
-# My picks, profiles and /api/ say "noindex" themselves; blocking them here would hide that from crawlers.
+# Portfolios, profiles, recaps and /api/ say "noindex" themselves; blocking them here would hide that from crawlers.
 User-agent: *
 Disallow: /auth/
 Allow: /
@@ -127,5 +130,5 @@ Roster data from Liquipedia, CC-BY-SA 3.0.
 export function imageRoute(path) {
   if (!path.startsWith('/og/') || !path.endsWith('.png')) return null;
   const r = path === '/og/front.png' ? parseRoute('/') : parseRoute(path.slice(3, -4));
-  return ['front', 'home', 'boards', 'player', 'team'].includes(r.page) ? r : null;
+  return ['front', 'home', 'boards', 'player', 'team', 'recap'].includes(r.page) ? r : null;
 }

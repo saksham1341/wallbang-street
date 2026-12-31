@@ -33,7 +33,7 @@ export const fill = (el, ...kids) => { el.replaceChildren(); return add(el, kids
 /* ---------- addresses ---------- */
 /** link() is Valorant's market, link('player', id) a page in it. */
 export const link = (kind, id) => `${GAME}${kind ? `/${kind}` : ''}${id == null ? '' : `/${encodeURIComponent(id)}`}`;
-const PAGES = new Set(['portfolio', 'boards', 'how']), WITH_ID = new Set(['player', 'team', 'profile']), LOST = { page: 'lost', id: null };
+const PAGES = new Set(['portfolio', 'boards', 'how']), WITH_ID = new Set(['player', 'team', 'profile', 'recap']), LOST = { page: 'lost', id: null };
 /** '/valorant/player/a%2Fb' -> { page: 'player', id: 'a/b' }; '/' is the front page; anything odd -> { page: 'lost' }. The server uses this too. */
 export function parseRoute(path) {
   if (path === '/') return { page: 'front', id: null };
@@ -121,7 +121,7 @@ const VERB = { buy: 'bought', sell: 'sold', short: 'shorted', cover: 'closed a s
 export function groupTrades(trades) {
   const out = [];
   for (const t of trades) {
-    const last = out.at(-1), key = `${t.at}|${t.who.id ?? t.who.name}|${t.side}|${t.teamId || t.stockId}|${t.reason}`;
+    const last = out.at(-1), key = `${t.at}|${t.who?.id ?? t.who?.name}|${t.side}|${t.teamId || t.stockId}|${t.reason}`;
     if (last?.key === key && t.teamId) { last.coins += t.coins; last.players += 1; } else out.push({ ...t, key, players: 1 });
   }
   return out;

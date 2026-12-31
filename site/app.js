@@ -11,12 +11,13 @@ import portfolio from './views/portfolio.js';
 import boards from './views/boards.js';
 import profile from './views/profile.js';
 import how from './views/how.js';
+import recap from './views/recap.js';
 
-const VIEWS = { front, home, player, team, portfolio, boards, profile, how, lost: (root) => { root.append(emptyState('Wrong site', 'Nothing here. Rotate back to the market.', h('a.btn', { href: link() }, 'Back to the market'))); return {}; } };
+const VIEWS = { front, home, player, team, portfolio, boards, profile, recap, how, lost: (root) => { root.append(emptyState('Wrong site', 'Nothing here. Rotate back to the market.', h('a.btn', { href: link() }, 'Back to the market'))); return {}; } };
 const main = document.querySelector('main'), bar = document.getElementById('notices'), user = document.getElementById('user'), menu = document.getElementById('menu');
 let view = {}, route = null;
 
-const TITLES = { home: 'Valorant market', portfolio: 'Portfolio', boards: 'Leaderboard', how: 'How it works', lost: 'Not found', profile: 'Profile' };
+const TITLES = { home: 'Valorant market', portfolio: 'Portfolio', boards: 'Leaderboard', how: 'How it works', lost: 'Not found', profile: 'Profile', recap: 'Recap' };
 function show() {
   view.leave?.(); closeTicket();
   route = parseRoute(location.pathname);

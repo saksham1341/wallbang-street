@@ -46,7 +46,7 @@ export function runSlice(m, id, now) {
   return transact(m, () => {
     if (m.swaps.get(id)?.status !== 'running') throw new OrderError('gone', 'No such swap.');
     const w = edit(m, 'swaps', id), F = m.params.floor, left = w.slices.length - w.done, part = (n) => (left === 1 ? n : Math.floor(n / left)), fills = [], forced = [];
-    const at = (s) => price(m.stocks.get(s).R, m.k, F), note = (stockId, side, n, coins, before) => n && fills.push({ accountId: `team:${w.teamId}`, stockId, teamId: w.teamId, side, n, coins, fee: 0, priceBefore: before, priceAfter: at(stockId), reason: 'swap' });
+    const at = (s) => price(m.stocks.get(s).R, m.k, F), note = (stockId, side, n, coins, before, more) => n && fills.push({ accountId: `team:${w.teamId}`, stockId, teamId: w.teamId, side, n, coins, fee: 0, priceBefore: before, priceAfter: at(stockId), reason: 'swap', ...more });
     const legs = stockLegs(m, w.outId).filter((l) => l.teamId === w.teamId);
 
     const longs = legs.filter((l) => l.side === 'long').map((l) => [l, part(l.n)]).filter(([, n]) => n > 0), total = longs.reduce((t, [, n]) => t + n, 0);
@@ -64,7 +64,7 @@ export function runSlice(m, id, now) {
       if (back < 0) continue; // left for the ordinary forced close
       s.R += cost; s.shorts -= n; edit(m, 'accounts', l.accountId).cash += back; w.reopen[l.accountId] = (w.reopen[l.accountId] || 0) + back;
       if (n === l.n) drop(m, 'legs', legId); else { l.cost -= Math.floor((l.cost * n) / l.n); l.n -= n; l.locked -= locked; }
-      note(w.outId, 'cover', n, cost, before);
+      note(w.outId, 'cover', n, cost, before, { paidTo: l.accountId, back });
     }
     w.done++;
     forced.push(...settle(m, w.outId)); if (m.stocks.get(w.inId).status === 'live') forced.push(...settle(m, w.inId));

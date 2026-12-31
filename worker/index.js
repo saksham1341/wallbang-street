@@ -4,12 +4,12 @@
 import { handleAuth, sessionAccount, sameOrigin } from './auth.js';
 import { parseRoute, pathOf } from '../site/lib.js';
 import { describe, render, dress, robots, sitemap, llms, imageRoute } from './pages.js';
-import { assetImage, frontImage, homeImage, boardsImage } from './og.js';
+import { assetImage, frontImage, homeImage, boardsImage, recapImage } from './og.js';
 export { Market } from './market.js';
 export { Painter } from './painter.js';
 
 const json = (v, status = 200, headers = {}) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
-const PUBLIC = { '/api/market': 5, '/api/stock': 10, '/api/team': 10, '/api/boards': 60, '/api/profile': 30 }; // seconds in the edge cache
+const PUBLIC = { '/api/market': 5, '/api/stock': 10, '/api/team': 10, '/api/boards': 60, '/api/profile': 30, '/api/recap': 30 }; // seconds in the edge cache
 
 /** One public API answer, from this data centre's cache when it's fresh enough. */
 async function publicAnswer(name, id, origin, env) {
@@ -49,13 +49,13 @@ async function page(req, url, env, ctx) {
     const market = await read('market');
     if (file) made = new Response(file[0](origin, market), { headers: reading(file[1]) });
     else if (image) {
-      const team = route.page === 'team', x = route.id && (team ? market.teams : market.stocks).find((t) => t.id === route.id);
+      const recap = route.page === 'recap' && await read('recap', route.id), team = route.page === 'team', x = recap || route.id && route.page !== 'recap' && (team ? market.teams : market.stocks).find((t) => t.id === route.id);
       if (route.id && !x) return new Response('Not found', { status: 404, headers: { 'x-robots-tag': 'noindex' } });
-      const svg = route.page === 'front' ? frontImage() : route.page === 'home' ? homeImage(market) : route.page === 'boards' ? boardsImage(await read('boards'))
+      const svg = route.page === 'front' ? frontImage() : route.page === 'home' ? homeImage(market) : recap ? recapImage(recap, new Map([...market.stocks, ...market.teams].map((t) => [t.id, t.name]))) : route.page === 'boards' ? boardsImage(await read('boards'))
         : assetImage({ kind: route.page, x, teamName: team ? x.name : market.teams.find((t) => t.id === x.team)?.name, phase: market.phase, points: ['live', 'ended'].includes(market.phase) ? (await read(team ? 'team' : 'stock', route.id))?.points : [] });
       made = new Response(await env.PAINTER.get(env.PAINTER.idFromName('main')).paint(svg), { headers: { 'content-type': 'image/png', 'x-robots-tag': 'noindex' } });
     } else {
-      const about = describe(route, { market, boards: route.page === 'boards' ? await read('boards') : null, profile: route.page === 'profile' ? await read('profile', route.id) : null });
+      const about = describe(route, { market, boards: route.page === 'boards' ? await read('boards') : null, profile: route.page === 'profile' ? await read('profile', route.id) : null, recap: route.page === 'recap' ? await read('recap', route.id) : null });
       made = new Response(render(await shell(), route, about, origin, Date.now()), { status: about.status || 200, headers: { ...reading('text/html'), ...(about.noindex ? { 'x-robots-tag': 'noindex' } : {}) } });
     }
   } catch (e) {
@@ -81,7 +81,8 @@ export default {
     if (req.method === 'GET' && url.pathname in PUBLIC) return publicAnswer(url.pathname.slice(5), url.searchParams.get('id') || '', url.origin, env);
     const who = await sessionAccount(req, env);
     if (req.method === 'GET' && url.pathname === '/api/me') return who ? answer('me', who.id) : json({ error: 'login', message: 'Log in first.' }, 401);
-    if (req.method === 'POST' && ['/api/order', '/api/quote', '/api/pledge'].includes(url.pathname)) {
+    if (req.method === 'GET' && url.pathname === '/api/mine') return who ? answer('mine', who.id, url.searchParams.get('id') || '') : json({ error: 'login', message: 'Log in first.' }, 401);
+    if (req.method === 'POST' && ['/api/order', '/api/quote', '/api/pledge', '/api/share'].includes(url.pathname)) {
       if (!sameOrigin(req)) return json({ error: 'forbidden', message: 'Not from here.' }, 403);
       if (!who) return json({ error: 'login', message: 'Log in first.' }, 401);
       if (Number(req.headers.get('content-length') || 0) > 4096) return json({ error: 'bad_request', message: 'Too long.' }, 400);

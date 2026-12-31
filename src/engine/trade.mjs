@@ -166,7 +166,7 @@ function closeShort(m, o) {
   const after = at(m, m.stocks.get(o.stockId));
   if (after > before * (1 + P.maxMove)) fail('move_limit', 'Too big for one order. Split it up.');
   if (m.accounts.get(o.accountId).cash < 0) fail('cash', 'Not enough coins to close this short.');
-  return { fill: fillOf(m, o, before, 'cover', n, coins, fee), out: back };
+  return { fill: { ...fillOf(m, o, before, 'cover', n, coins, fee), back }, out: back };
 }
 
 /** Close one short at the system's hand: no fee; a loss past its locked coins falls on the reserve, then on new coins. */
