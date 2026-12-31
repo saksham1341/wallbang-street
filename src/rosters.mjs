@@ -1,18 +1,27 @@
 // The launch list, checked before anyone can pledge on it.
 export const MIN_TEAMS = 40;
-/** { problems, gaps }: problems stop the launch, gaps are only worth knowing. */
-export function validateLaunch(teams) {
-  const problems = [], gaps = [], seen = new Map();
-  if (!Array.isArray(teams) || teams.length < MIN_TEAMS) problems.push(`Only ${teams?.length ?? 0} teams, expected about 48.`);
-  for (const t of Array.isArray(teams) ? teams : []) {
-    if (typeof t.team !== 'string' || !t.team || !Array.isArray(t.players)) { problems.push(`A team without a name or players: ${JSON.stringify(t).slice(0, 80)}`); continue; }
-    if (t.players.length !== 5) gaps.push(`${t.team} has ${t.players.length} players listed.`);
+/** Ids and names become parts of keys, so no | or :, and nothing absurdly long. */
+export const okId = (s) => typeof s === 'string' && s.length > 0 && s.length <= 60 && !/[|:]/.test(s);
+/** What makes a list of teams unusable, whenever it arrives. */
+export function oddities(teams) {
+  const out = [], players = new Map(), names = new Set();
+  for (const t of teams) {
+    if (!okId(t.team) || !Array.isArray(t.players)) { out.push(`A team without a proper name or players: ${JSON.stringify(t).slice(0, 80)}`); continue; }
+    if (names.has(t.team)) out.push(`${t.team} is listed twice.`);
+    names.add(t.team);
     for (const p of t.players) {
-      if (typeof p.id !== 'string' || !p.id || /[|:]/.test(p.id) || typeof p.name !== 'string' || !p.name) problems.push(`Odd player in ${t.team}: ${JSON.stringify(p)}`);
-      if (seen.has(p.id)) problems.push(`${p.id} is listed twice: ${seen.get(p.id)} and ${t.team}.`);
-      seen.set(p.id, t.team);
+      if (!okId(p?.id) || typeof p.name !== 'string' || !p.name || p.name.length > 60) { out.push(`Odd player in ${t.team}: ${JSON.stringify(p)?.slice(0, 80)}`); continue; }
+      if (players.has(p.id)) out.push(`${p.id} is listed twice: ${players.get(p.id)} and ${t.team}.`);
+      players.set(p.id, t.team);
     }
   }
-  if (Array.isArray(teams) && teams.length < 48) gaps.push(`${48 - teams.length} teams have no roster yet.`);
+  return out;
+}
+/** { problems, gaps }: problems stop the launch, gaps are only worth knowing. */
+export function validateLaunch(teams) {
+  const list = Array.isArray(teams) ? teams : [], problems = oddities(list), gaps = [];
+  if (list.length < MIN_TEAMS) problems.push(`Only ${list.length} teams, expected about 48.`);
+  for (const t of list) if (Array.isArray(t.players) && t.players.length !== 5) gaps.push(`${t.team} has ${t.players.length} players listed.`);
+  if (list.length < 48) gaps.push(`${48 - list.length} teams have no roster yet.`);
   return { problems, gaps };
 }

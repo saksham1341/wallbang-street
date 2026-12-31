@@ -1,11 +1,12 @@
 // The one Durable Object that runs the market: src/service.mjs with this object's storage, alarms and open sockets.
 import { DurableObject } from 'cloudflare:workers';
 import { Service } from '../src/service.mjs';
+import { restore } from '../src/store.mjs';
 import { OrderError } from '../src/engine/state.mjs';
 import { configureSeason } from '../src/engine/params.mjs';
 import { fillWithCrowd } from './dev.js';
 
-const CALLS = new Set(['market', 'stock', 'team', 'boards', 'profile', 'me', 'quote', 'order', 'pledge', 'admin', 'backup']);
+const CALLS = new Set(['market', 'stock', 'team', 'boards', 'profile', 'me', 'quote', 'order', 'pledge', 'admin', 'events', 'backup', 'restore']);
 // Cloudflare's free plan stops a kind of operation at 100,000 a day (requests are shared with the owner's other sites)
 const FREE = 100_000, WARN = 0.7;
 const STATUS = { bad_request: 400, login: 401, frozen: 403 };
@@ -47,10 +48,17 @@ export class Market extends DurableObject {
   call(name, ...args) {
     if (!CALLS.has(name)) return { status: 404, body: { error: 'not_found', message: 'Not found.' } };
     this.#count('calls', 1);
-    try { const body = this.service[name](...args); this.#soon(); return { status: 200, body }; } catch (e) {
+    try { const body = name === 'restore' ? this.#restore(...args) : this.service[name](...args); this.#soon(); return { status: 200, body }; } catch (e) {
       if (!(e instanceof OrderError)) { console.error(name, e.stack); return { status: 500, body: { error: 'broken', message: 'Something broke on our side. Nothing was traded.' } }; }
       return { status: STATUS[e.code] || 409, body: { error: e.code, message: e.message, ...(e.stockId ? { stockId: e.stockId } : {}), ...(e.max != null ? { max: e.max > 1 ? Math.floor(e.max / 1e4) / 100 : e.max } : {}) } };
     }
+  }
+  /** Put a backup (scripts/restore.mjs) into a market nobody has joined yet. Never over a used one. */
+  #restore(data) {
+    if (this.service.m.accounts.size || !Array.isArray(data?.events) || !data.events.length || !Array.isArray(data.meta)) throw new OrderError('bad_request', 'Needs a backup, and a market nobody has joined yet.');
+    this.ctx.storage.transactionSync(() => { for (const t of ['events', 'recs', 'meta', 'hours', 'samples']) this.ctx.storage.sql.exec(`DELETE FROM ${t}`); restore(this.service.sql, data); });
+    this.#open();
+    return { ok: true, events: this.service.lastSeq, accounts: this.service.m.accounts.size, ...this.service.admin('verify') };
   }
   async fetch() { this.#count('calls', 1); const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server); return new Response(null, { status: 101, webSocket: client }); }
   webSocketMessage(ws, m) { if (m === 'ping') ws.send('pong'); }

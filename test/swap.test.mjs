@@ -84,3 +84,8 @@ test('due swaps are found by time, and an empty index swaps cleanly', () => {
   const m = mk(), id = swapIn(m, 'f'), [t] = m.swaps.get(id).slices; assert.deepEqual(dueSwaps(m, t - 1), []); assert.deepEqual(dueSwaps(m, t), [id]);
   run(m, id); assert.ok(m.teams.get('T').members.includes('f'));
 });
+test('stopping and restarting a swap into the same IPO loses nobody\'s coins', () => {
+  const m = mk(); trade(m, T('u', 'buy', 2000), NOW); const one = swapIn(m, 'new'); run(m, one, 3); cancelSwap(m, one);
+  const two = swapIn(m, 'new', NOW + HOUR); run(m, two, 2); checkInvariants(m); closeListings(m, NOW + 24 * HOUR); checkInvariants(m);
+  assert.ok(m.legs.has('u|new|T')); assert.equal(outShares(m), 0); assert.equal(m.pledges.size, 0); assert.ok(m.teams.get('T').members.includes('new'));
+});

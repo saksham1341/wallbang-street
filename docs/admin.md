@@ -1,0 +1,45 @@
+# Running the market
+
+Every endpoint here needs the login of someone in `ADMIN_IDS` (Discord user ids, comma separated). For anyone else it does not exist.
+
+## The event log
+
+Everything that happens is one event in an append-only log: joining, pledges, orders, each slice of a roster swap, roster changes seen on the wiki, hours passing, checkpoints closing, and everything done here. An order's event also keeps what it did: fills, fees, forced closes. All other data (balances, prices, charts, leaderboards) is worked out from the log, by `src/engine/events.mjs`. Nothing else may change the market.
+
+- `GET /api/admin/events?about=TenZ&type=order&by=<account id>&before=<seq>&limit=200`: look things up. `about` is any player, team or swap id.
+- `POST /api/admin/verify`: replays the whole log and says whether it gives exactly the market that is running.
+- `POST /api/admin/rebuild`: replaces the running market by the replay.
+
+### Fixing a mistake
+
+Say a vandalised wiki page caused a swap:
+
+1. `pause-swaps`, so it can't start again while the wiki is wrong.
+2. Find the events: `events?type=swap-started`.
+3. `preview-fix {"void": [<seq>]}` shows who gains or loses how much, and `dropped`: later events that could not have happened without it (such as buying a player who never came).
+4. `fix {"void": [<seq>], "note": "why"}` takes the events out and replays the rest. Voided events stay in the log, marked.
+
+People's later orders are kept and re-run at the prices of the corrected history, so balances can change for others too. Always preview first. Joining, the IPO closing and trading opening can't be voided.
+
+Changing engine code changes what a replay gives. After an engine change, run `verify`; `same: false` means old events now work out differently.
+
+## Other actions: `POST /api/admin/<action>` with JSON
+
+| Action | Body |
+|---|---|
+| `freeze-account`, `exclude` (from leaderboards) | `{ id, on }` |
+| `freeze-stock` | `{ id, on }` |
+| `relabel` (erase a player's name everywhere, history included) | `{ id, label }` |
+| `pause-swaps`, `resume-swaps` | `{}`; resuming lets through the changes waiting now |
+| `cancel-swap` | `{ id }` |
+| `add-swap` | `{ team, out, in: { id, name } }` |
+| `move-checkpoint` | `{ id, closesAt }` (ms) |
+| `set-rule` | `{ key, value }`, for example `fee` |
+
+Roster changes pause by themselves when more than 6 teams change within a day.
+
+## Alerts and backups
+
+Set the secret `ALERT_WEBHOOK` to a Discord webhook to hear about paused swaps, unusable roster data and reaching 70% of Cloudflare's free daily limits.
+
+`scripts/backup.mjs` saves the log; `scripts/restore.mjs` opens a backup locally to look into it, or puts it into a new, unused site. Backups contain Discord names and ids: keep them private.

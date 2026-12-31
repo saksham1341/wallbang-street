@@ -26,12 +26,16 @@ export function observe(pending, keys, now, hold) {
   return { pending: next, ready: keys.filter((k) => now - next[k] >= hold) };
 }
 
-export function startSwap(m, { teamId, outId, inPlayer }, now, random = Math.random) {
+/** When a swap's slices run: random moments in the day after `now`. */
+export const pickSlices = (m, now, random = Math.random) => Array.from({ length: m.params.swapSlices }, () => now + 1 + Math.floor(random() * (m.params.listingHours * HOUR - 1))).sort((a, b) => a - b);
+
+/** how: a random function, or { id, slices } already decided (from the event log). */
+export function startSwap(m, { teamId, outId, inPlayer }, now, how = Math.random) {
   return transact(m, () => {
-    const P = m.params, id = `w${++m.seq}`, span = P.listingHours * HOUR;
+    const P = m.params, id = how.id || `w${++m.seq}`, span = P.listingHours * HOUR;
     if (!m.stocks.has(inPlayer.id)) addStock(m, { id: inPlayer.id, name: inPlayer.name, teamId, closesAt: now + span });
-    const slices = Array.from({ length: P.swapSlices }, () => now + 1 + Math.floor(random() * (span - 1))).sort((a, b) => a - b);
-    put(m, 'swaps', { id, teamId, outId, inId: inPlayer.id, slices, done: 0, status: 'running', proceeds: {}, reopen: {} });
+    const slices = how.slices || pickSlices(m, now, how);
+    put(m, 'swaps', { id, teamId, outId, inId: inPlayer.id, slices, done: 0, status: 'running', proceeds: {}, reopen: {}, ...(how.byHand ? { byHand: true } : {}) });
     return id;
   }).result;
 }
@@ -40,6 +44,7 @@ export const dueSwaps = (m, now) => [...m.swaps.values()].filter((w) => w.status
 /** Move 1 / (slices left) of what the index holds in the leaver; after the last slice the team changes. */
 export function runSlice(m, id, now) {
   return transact(m, () => {
+    if (m.swaps.get(id)?.status !== 'running') throw new OrderError('gone', 'No such swap.');
     const w = edit(m, 'swaps', id), F = m.params.floor, left = w.slices.length - w.done, part = (n) => (left === 1 ? n : Math.floor(n / left)), fills = [], forced = [];
     const at = (s) => price(m.stocks.get(s).R, m.k, F), note = (stockId, side, n, coins, before) => n && fills.push({ accountId: `team:${w.teamId}`, stockId, teamId: w.teamId, side, n, coins, fee: 0, priceBefore: before, priceAfter: at(stockId), reason: 'swap' });
     const legs = stockLegs(m, w.outId).filter((l) => l.teamId === w.teamId);
@@ -100,16 +105,19 @@ function finish(m, w, now, fills = []) {
 }
 /** Stop: slices already done stand. Coins waiting for the newcomer's IPO still go into it. */
 export function cancelSwap(m, id) {
-  transact(m, () => { if (Object.keys(m.swaps.get(id).proceeds).length) edit(m, 'swaps', id).status = 'cancelled'; else drop(m, 'swaps', id); });
+  transact(m, () => { if (!m.swaps.has(id)) throw new OrderError('gone', 'No such swap.'); if (Object.keys(m.swaps.get(id).proceeds).length) edit(m, 'swaps', id).status = 'cancelled'; else drop(m, 'swaps', id); });
 }
 
 /** Just before these players open: finish their swaps' selling and pledge the coins. Returns the swaps to complete. */
 export function deliver(m, opening, now) {
-  const ws = [...m.swaps.values()].filter((w) => opening.includes(w.inId));
+  const ws = [...m.swaps.values()].filter((w) => opening.includes(w.inId)).sort((a, b) => (a.id < b.id ? -1 : 1));
   for (const { id } of ws) {
     while (m.swaps.get(id).status === 'running' && m.swaps.get(id).done < m.swaps.get(id).slices.length) runSlice(m, id, now);
     const w = edit(m, 'swaps', id);
-    for (const [accountId, coins] of Object.entries(w.proceeds)) put(m, 'pledges', { id: `${accountId}|stock|${w.inId}|${w.teamId}`, accountId, target: 'stock', targetId: w.inId, teamId: w.teamId, coins, split: [[w.inId, coins]] });
+    for (const [accountId, coins] of Object.entries(w.proceeds)) {
+      const key = `${accountId}|stock|${w.inId}|${w.teamId}`, sum = coins + (m.pledges.get(key)?.coins || 0); // two swaps can bring in the same player: one stopped, one started again
+      put(m, 'pledges', { id: key, accountId, target: 'stock', targetId: w.inId, teamId: w.teamId, coins: sum, split: [[w.inId, sum]] });
+    }
     w.proceeds = {};
   }
   return ws.map((w) => w.id);

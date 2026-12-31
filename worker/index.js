@@ -37,8 +37,9 @@ export default {
     }
     // the owner's tools (docs/admin.md); anyone else gets the same answer as for a wrong address
     if (url.pathname.startsWith('/api/admin/') && who && String(env.ADMIN_IDS || '').split(',').map((s) => s.trim()).includes(who.id)) {
-      if (req.method === 'GET' && url.pathname === '/api/admin/backup') return answer('backup');
-      if (req.method === 'POST' && sameOrigin(req)) { let body; try { body = await req.json(); } catch { return json({ error: 'bad_request', message: 'Not JSON.' }, 400); } return answer('admin', url.pathname.slice(11), body || {}); }
+      if (req.method === 'GET' && url.pathname === '/api/admin/backup') return answer('backup', Number(url.searchParams.get('after')) || 0);
+      if (req.method === 'GET' && url.pathname === '/api/admin/events') { const q = Object.fromEntries(url.searchParams); return answer('events', { type: q.type, by: q.by, about: q.about, before: Number(q.before) || null, limit: Math.min(Number(q.limit) || 200, 1000) }); }
+      if (req.method === 'POST' && sameOrigin(req)) { let body; try { body = await req.json(); } catch { return json({ error: 'bad_request', message: 'Not JSON.' }, 400); } return url.pathname === '/api/admin/restore' ? answer('restore', body) : answer('admin', url.pathname.slice(11), body || {}, who.id); }
     }
     return json({ error: 'not_found', message: 'Not found.' }, 404);
   },

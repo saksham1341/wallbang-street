@@ -214,3 +214,7 @@ An early throwaway simulation (60,000 orders per run, 100 to 2,000 users) found 
 ## After launch
 
 Badges, a "biggest haters" board, a borrow fee paid by shorts to holders, and alerts.
+
+## Event log (added 2026-12-31 at the owner's request)
+
+The market is a derivation of an event stream: every change, roster swaps included, is an event, and all state is what the events make of it in order. A wrong event is corrected by voiding it and replaying, never by editing balances. Handlers are deterministic: time and random choices are stored in the event, and logarithms and exponentials use our own arithmetic so that engine updates cannot change old results. See `docs/admin.md`.

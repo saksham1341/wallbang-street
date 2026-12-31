@@ -49,7 +49,7 @@ export function setPledge(m, { accountId, target, id, coins }, now) {
 /** Turn the pledges on these players into shares at each player's opening price. */
 function openStocks(m, ids) {
   const set = new Set(ids), parts = [];
-  for (const p of [...m.pledges.values()]) {
+  for (const p of [...m.pledges.values()].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const due = p.split.filter(([s]) => set.has(s));
     if (!due.length) continue;
     for (const [stockId, coins] of due) if (coins) parts.push({ accountId: p.accountId, stockId, teamId: p.teamId, coins });

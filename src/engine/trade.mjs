@@ -1,4 +1,5 @@
 // Orders on one player: buy, sell, short, cover, their limits, and the forced closing of shorts.
+import { expm1 } from './math.mjs';
 import { U, price, buyQuote, sellQuote, coverCost, coinsToMove, sharesFor } from './curve.mjs';
 import { transact, edit, put, drop, accountLegs, stockLegs, OrderError } from './state.mjs';
 import { positions, accountValue } from './value.mjs';
@@ -195,4 +196,4 @@ export function settle(m, stockId) {
 }
 
 /** The price at which a short is closed. */
-export const liquidationPrice = (m, l) => l.locked / U / (m.params.maintenance * m.k * Math.expm1(l.n / U / m.k));
+export const liquidationPrice = (m, l) => l.locked / U / (m.params.maintenance * m.k * expm1(l.n / U / m.k));

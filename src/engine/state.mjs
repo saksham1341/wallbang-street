@@ -3,14 +3,14 @@ import { params as defaults } from './params.mjs';
 import { U } from './curve.mjs';
 
 export const TABLES = ['stocks', 'teams', 'accounts', 'legs', 'pledges', 'swaps'];
-const SCALARS = ['season', 'phase', 'k', 'reserve', 'minted', 'seq'];
+const SCALARS = ['season', 'phase', 'k', 'reserve', 'minted', 'seq', 'params', 'closes', 'roster'];
 
 export class OrderError extends Error {
   constructor(code, message, extra = {}) { super(message); this.code = code; Object.assign(this, extra); }
 }
 
 export function newMarket({ season, params = {} } = {}) {
-  const m = { season, phase: 'ipo', k: 0, reserve: 0, minted: 0, seq: 0, params: { ...defaults, ...params }, tx: null };
+  const m = { season, phase: 'ipo', k: 0, reserve: 0, minted: 0, seq: 0, params: { ...defaults, ...params }, closes: {}, roster: { pending: {}, started: {}, allow: [], paused: false }, tx: null };
   for (const t of TABLES) m[t] = new Map();
   m.legsOf = new Map(); // account id -> Set of leg ids
   m.legsIn = new Map(); // stock id -> Set of leg ids
@@ -62,8 +62,10 @@ export const addStock = (m, s) => put(m, 'stocks', { teamId: null, label: null, 
 export const addTeam = (m, t) => put(m, 'teams', { region: null, level: 100, basePrices: null, ...t });
 export const addAccount = (m, a) => put(m, 'accounts', { cash: m.params.startCash * U, founder: false, frozen: false, excluded: false, dayUse: null, ...a });
 
-export const accountLegs = (m, id) => [...(m.legsOf.get(id) || [])].map((l) => m.legs.get(l));
-export const stockLegs = (m, id) => [...(m.legsIn.get(id) || [])].map((l) => m.legs.get(l));
+// always oldest first, whatever order storage returned them in: rounding depends on it, and a replay must agree
+const bySeq = (a, b) => a.seq - b.seq;
+export const accountLegs = (m, id) => [...(m.legsOf.get(id) || [])].map((l) => m.legs.get(l)).sort(bySeq);
+export const stockLegs = (m, id) => [...(m.legsIn.get(id) || [])].map((l) => m.legs.get(l)).sort(bySeq);
 
 export function totalCoins(m) {
   let t = m.reserve;

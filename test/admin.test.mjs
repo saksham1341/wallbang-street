@@ -77,3 +77,25 @@ test('a backup restored elsewhere is the same market; a used one refuses it', ()
   restore(sql, dump); const c = new Service({ sql, now: () => b.clock.t }); checkInvariants(c.m); assert.deepEqual(c.me('0'), b.s.me('0')); assert.deepEqual([...c.m.legs].sort(), [...b.s.m.legs].sort());
   assert.throws(() => restore(sql, dump), /not empty/);
 });
+const change = (l, i) => { l.filter((t) => t.players.length === 5)[i].players[0] = { id: `n${i}`, name: `n${i}` }; };
+test('changes trickling in over a day count together', () => {
+  const b = live(), l = copy(); for (let i = 0; i < 7; i++) { change(l, i); b.s.setRosters(l); b.clock.t += HOUR; }
+  for (let i = 0; i < 8; i++) { b.s.setRosters(l); b.clock.t += HOUR; }
+  assert.equal(b.s.m.swaps.size, 6); assert.ok(b.s.m.roster.paused); assert.equal(b.alerts.length, 1);
+});
+test('resuming lets through only the changes that were waiting then', () => {
+  const b = live(), l = copy(); for (let i = 0; i < 7; i++) change(l, i); b.s.setRosters(l); b.clock.t += 6 * HOUR; b.s.setRosters(l); b.s.admin('resume-swaps', {}); b.s.setRosters(l); assert.equal(b.s.m.swaps.size, 7);
+  for (let i = 7; i < 14; i++) change(l, i); b.s.setRosters(l); b.clock.t += 6 * HOUR; b.s.setRosters(l); assert.equal(b.s.m.swaps.size, 7); assert.ok(b.s.m.roster.paused);
+  const c = live(); c.s.admin('resume-swaps', {}); c.s.setRosters(l); c.clock.t += 6 * HOUR; c.s.setRosters(l); assert.equal(c.s.m.swaps.size, 0);
+});
+test('odd names never get in, and a mass change during the IPO waits for the owner', () => {
+  const b = boot(); b.s.setRosters(copy()); b.clock.t = S.ipoStart + HOUR; const has = (id) => b.s.m.stocks.has(id);
+  for (const bad of ['a|b', 'x'.repeat(61), '']) { const l = copy(); l.push({ team: bad, region: 'EMEA', players: [{ id: 'zz', name: 'zz' }] }); b.s.setRosters(l); assert.ok(!has('zz')); }
+  const l = copy(); for (let i = 0; i < 7; i++) change(l, i); b.s.setRosters(l); assert.ok(!has('n0')); assert.ok(b.alerts.some((a) => /paused/.test(a)));
+  b.s.admin('resume-swaps', {}); b.s.setRosters(l); assert.ok(has('n0') && has('n6')); assert.deepEqual(b.s.m.roster.pending, {});
+});
+test('a second relabel still recognises the source\'s player, and the old name is nowhere in the log', () => {
+  const b = live(), s = b.s; s.admin('relabel', { id: 'TenZ', label: 'Player 12' }); s.admin('relabel', { id: 'Player 12', label: 'Player 13' });
+  s.setRosters(copy()); b.clock.t += 7 * HOUR; s.setRosters(copy()); s.tick(); assert.equal(s.m.swaps.size, 0); assert.ok(s.m.teams.get('T1').members.includes('Player 13'));
+  assert.ok(!/TenZ|Player 12/.test(JSON.stringify(s.events({}).events))); assert.equal(s.admin('verify', {}).same, true); checkInvariants(s.m);
+});
