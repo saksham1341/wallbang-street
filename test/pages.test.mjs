@@ -80,3 +80,7 @@ test('a shared recap has its own preview; a private one gives nothing away', () 
   const hidden = html(link('recap', 'k-2')); assert.equal(hidden.page.noindex, true); assert.doesNotMatch(hidden.page.body + hidden.page.title, /k-2/); assert.deepEqual(imageRoute(`/og${link('recap', 'k-1')}.png`), { page: 'recap', id: 'k-1' });
   assert.equal(html(link('recap', 'k-1')).page.noindex, true);
 });
+test('the shell links the Discord server in the menu and the footer', async () => {
+  const { readFileSync } = await import('node:fs'), { dress } = await import('../worker/pages.js'), { DISCORD } = await import('../site/config.js');
+  const html = dress(readFileSync(new URL('../site/index.html', import.meta.url), 'utf8')); assert.match(DISCORD, /^https:\/\/discord\.gg\/\w+$/); assert.equal(html.split(`href="${DISCORD}"`).length, 3); assert.ok(!html.includes('%DISCORD%'));
+});

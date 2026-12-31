@@ -1,6 +1,6 @@
 // What a page says before any JavaScript runs: its head (title, link preview, structured data) and a short readable
 // summary, which the app then replaces. Pure functions; worker/index.js fetches the data and caches the result.
-import { NAME, GAME, REPOSITORY } from '../site/config.js';
+import { NAME, GAME, REPOSITORY, DISCORD } from '../site/config.js';
 import { link, pathOf, parseRoute, coins, price, change, count, percent, isThin } from '../site/lib.js';
 import { questions } from '../site/faq.js';
 
@@ -69,7 +69,7 @@ export function describe(route, { market: m, boards: b, profile: p, recap: r }) 
 
 /** The app's HTML (site/index.html) with the site's name and the game's address filled in. */
 const MARK = NAME.replace(/^(\S+)\s*(.*)$/, (_, first, rest) => `<span class="wordmark"><b>${esc(first)}</b> <span>${esc(rest)}</span></span>`);
-export const dress = (shell) => shell.replaceAll('%MARK%', () => MARK).replaceAll('%NAME%', () => esc(NAME)).replaceAll('%GAME%', () => esc(GAME));
+export const dress = (shell) => shell.replaceAll('%MARK%', () => MARK).replaceAll('%NAME%', () => esc(NAME)).replaceAll('%GAME%', () => esc(GAME)).replaceAll('%DISCORD%', () => esc(DISCORD));
 /** Put a described page into the app's HTML. */
 export function render(shell, route, page, origin, now) {
   const canonical = origin + (page.status === 404 ? '/' : pathOf(route)), image = `${origin}${page.image}?v=${Math.floor(now / 6e5)}`; // chat apps keep an image by its address: a new one every ten minutes
@@ -115,6 +115,7 @@ ${PHASE[m.phase](m)} Season ${m.season}. Everything can be read without logging 
 - [How it works](${origin}${link('how')}): the rules as questions and answers
 - [Ranks](${origin}${link('boards')}): the current checkpoint and the season
 - [Sitemap](${origin}/sitemap.xml): every player and team page
+- [Discord server](${DISCORD}): news, talk and feedback
 ${REPOSITORY ? `- [Source code](${REPOSITORY})\n` : ''}
 ## Questions and answers
 
