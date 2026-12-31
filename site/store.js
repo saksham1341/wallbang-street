@@ -47,9 +47,8 @@ const live = new Live({
     tell('prices', changed);
   },
   onState(s, again) {
-    clearTimeout(live.grace);
-    if (s === 'open') { if (state.link !== 'ok') { state.link = 'ok'; tell('link'); } if (again) loadMarket().catch(() => {}); }
-    else live.grace = setTimeout(() => { state.link = 'lost'; tell('link'); }, 2500); // short blips stay silent
+    if (s === 'open') { clearTimeout(live.grace); live.grace = null; if (state.link !== 'ok') { state.link = 'ok'; tell('link'); } if (again) loadMarket().catch(() => {}); }
+    else live.grace ??= setTimeout(() => { state.link = 'lost'; tell('link'); }, 2500); // short blips stay silent
   },
 });
 

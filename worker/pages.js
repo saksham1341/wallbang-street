@@ -82,7 +82,7 @@ export function render(shell, route, page, origin, now) {
     meta('property', 'og:image', image), meta('property', 'og:image:type', 'image/png'), meta('property', 'og:image:width', '1200'), meta('property', 'og:image:height', '630'), meta('property', 'og:image:alt', page.title),
     meta('name', 'twitter:card', 'summary_large_image'), meta('name', 'twitter:title', page.title), meta('name', 'twitter:description', page.description), meta('name', 'twitter:image', image),
     ...data.map((d) => `<script type="application/ld+json">${inScript(d)}</script>`)].join('\n');
-  return dress(shell).replace(/<!--head-->[\s\S]*?<!--\/head-->/, () => head).replace(/<!--main-->[\s\S]*?<!--\/main-->/, () => `<div class="summary">${page.body}</div>`);
+  return dress(shell).replace('<body>', () => (route.page === 'front' ? '<body class="front">' : '<body>')).replace(/<!--head-->[\s\S]*?<!--\/head-->/, () => head).replace(/<!--main-->[\s\S]*?<!--\/main-->/, () => `<div class="summary">${page.body}</div>`);
 }
 
 export const robots = (origin) => `# Everyone may read the public pages, search and answer engines included.

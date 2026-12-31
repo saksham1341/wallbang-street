@@ -22,7 +22,7 @@ function show() {
   route = parseRoute(location.pathname);
   const asset = { player: state.stocks, team: state.teams }[route.page]?.get(route.id)?.name, name = asset ? `${asset} stock` : TITLES[route.page] ?? route.id;
   document.title = route.page === 'front' ? NAME : `${name} · ${NAME}`;
-  document.body.className = route.page;
+  document.body.classList.toggle('front', route.page === 'front');
   for (const a of document.querySelectorAll('nav a[data-page]')) if (a.dataset.page === route.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   main.replaceChildren(); view = VIEWS[route.page](main, route) || {};
   scrollTo(0, history.state?.y || 0);

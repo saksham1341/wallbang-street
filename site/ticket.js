@@ -6,15 +6,23 @@ import { OrderSender, Quoter } from './order.js';
 import { block, coin, money, loginButton, livePrice, liveMove, teamName, openFor } from './ui.js';
 
 const sender = new OrderSender((order) => post('/api/order', order));
+let opener; // data-k of the button that opened the slip
+/** The page may have been redrawn behind the slip: put the keyboard back on the button that opened it, or its successor. */
+function refocus() {
+  if (document.activeElement !== document.body || dialog.open) return;
+  const main = document.querySelector('main'), same = opener && [...document.querySelectorAll('[data-k]')].find((x) => x.dataset.k === opener);
+  (same || main.querySelector('.act button') || main).focus({ preventScroll: true });
+}
 let unsure = null; // { target, id, side, words } of an order nobody knows the fate of
 let dialog, stop;
 
 function shell(...kids) {
   if (!dialog) {
-    dialog = h('dialog.slip', { onclick: (e) => { if (e.target === dialog) dialog.close(); }, onclose: () => { stop?.(); stop = null; dialog.replaceChildren(); }, 'aria-labelledby': 'slip-title' });
+    dialog = h('dialog.slip', { onclick: (e) => { if (e.target === dialog) dialog.close(); }, onclose: () => { stop?.(); stop = null; dialog.replaceChildren(); setTimeout(refocus); }, 'aria-labelledby': 'slip-title' });
     document.body.append(dialog);
   }
   stop?.(); stop = null;
+  if (!dialog.open) opener = document.activeElement?.dataset.k;
   fill(dialog, h('div.paper', kids), h('button.x', { type: 'button', 'aria-label': 'Close', onclick: () => dialog.close() }, '✕'));
   if (!dialog.open) dialog.showModal();
 }
