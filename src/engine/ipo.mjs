@@ -2,7 +2,6 @@
 import { U, price } from './curve.mjs';
 import { transact, edit, put, drop, addStock, OrderError, accountPledges } from './state.mjs';
 import { accountValue } from './value.mjs';
-import { useAllowance } from './trade.mjs';
 import { rebase } from './basket.mjs';
 import { season as S } from './params.mjs';
 import { deliver, membersFor } from './swap.mjs';
@@ -39,7 +38,6 @@ export function setPledge(m, { accountId, target, id, coins }, now) {
     if (coins - was > a.cash) fail('cash', 'Not enough coins.', { max: was + a.cash });
     edit(m, 'accounts', accountId).cash -= coins - was;
     if (coins) put(m, 'pledges', { id: key, accountId, target, targetId: id, teamId: team ? id : null, coins, split: next }); else drop(m, 'pledges', key);
-    if (!main) for (const [s, d] of rise) useAllowance(m, { accountId, stockId: s, coins: d }, now);
     const cap = P.capValue * (main ? P.startCash * U : accountValue(m, accountId)), on = new Map();
     for (const p of accountPledges(m, accountId)) for (const [s, c] of p.split) on.set(s, (on.get(s) || 0) + c);
     for (const [s] of rise) if (on.get(s) > cap) fail('cap_value', `You can put at most ${P.capValue * 100}% of your coins on one player.`, { stockId: s });
@@ -77,7 +75,6 @@ export function closeIpo(m) {
     if (m.phase !== 'ipo') fail('phase', 'The IPO is already closed.');
     openStocks(m, [...m.stocks.keys()]);
     for (const t of m.teams.values()) rebase(m, t.id, t.members);
-    for (const id of m.accounts.keys()) edit(m, 'accounts', id).founder = true;
     m.phase = 'closed';
   });
 }

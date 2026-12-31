@@ -42,15 +42,6 @@ test('one account holds at most 10% of a player, but 1,000 coins is always fine'
   trade(m, buy(990), NOW);
   assert.throws(() => trade(m, buy(600), NOW), code('cap_shares'));
 });
-test('accounts under 7 days old that missed the IPO: 500 a player a day', () => {
-  const m = liveMarket({ stocks: ['a', 'b'] }); m.params.newAccountDaily = 500;
-  transact(m, () => Object.assign(edit(m, 'accounts', 'u'), { founder: false, createdAt: NOW - 864e5 }));
-  trade(m, buy(400), NOW);
-  assert.throws(() => trade(m, buy(200), NOW), code('new_account'));
-  trade(m, buy(400, { id: 'b' }), NOW);
-  trade(m, buy(200), NOW + 864e5);
-  trade(m, buy(900), NOW + 7 * 864e5);
-});
 test('a price that moved over 2% since the quote stops the order', () => {
   const m = liveMarket({ accounts: ['u', 'v'] });
   const q = quote(m, buy(1000), NOW);

@@ -10,7 +10,7 @@ From `node sim/sim.mjs <users>` and the comparison runs behind it. Simulated peo
 | Target opening price | 100 | 50 | Same coins, deeper market |
 | Liquidation line | 125% | 130% | With the depth limit on shorts, closings are always covered |
 | Shorts per player | 20% of shares | 50% of shares, and under 0.1 x depth | 20% left almost nothing to short in small crowds. The depth limit is what keeps losses covered |
-| New-account limit | 500 a day | 200 a day | Weakens alts made after the IPO |
+| New-account limit | 500 a day | none | Turned real newcomers away and barely slowed alts: at 500 users, 5 alts gave their main 9.8% without it and 6.4% with 200 a day |
 
 ## What it looks like
 
@@ -25,6 +25,8 @@ Coins balanced in every run and none were created.
 ## Alt accounts
 
 Gain of a main account that owns the maximum in one stock while its alts pump it for a week and nobody else trades. The group as a whole lost coins every time.
+
+The columns for new alts were measured with a limit of 200 coins a day per player, since removed; without it they are close to the columns for alts from before the IPO.
 
 | Users | 5 new alts | 20 new alts | 5 alts from before the IPO | 20 alts from before the IPO |
 |---:|---:|---:|---:|---:|

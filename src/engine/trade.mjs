@@ -4,7 +4,6 @@ import { U, price, buyQuote, sellQuote, coverCost, coinsToMove, sharesFor } from
 import { transact, edit, put, drop, accountLegs, stockLegs, OrderError } from './state.mjs';
 import { positions, accountValue } from './value.mjs';
 
-const DAY = 864e5;
 const fail = (code, msg, extra) => { throw new OrderError(code, msg, extra); };
 const at = (m, s) => price(s.R, m.k, m.params.floor);
 
@@ -79,15 +78,6 @@ function checkFraction(m, o, side) {
   if (!(o.fraction > 0 && o.fraction <= 1)) fail('too_small', 'Choose how much to close.');
   return legs;
 }
-/** The daily allowance of accounts that joined after the IPO, in their first week. */
-export function useAllowance(m, o, now) {
-  const a = m.accounts.get(o.accountId), P = m.params;
-  if (a.founder || now - a.createdAt >= P.newAccountDays * DAY) return;
-  const day = Math.floor(now / DAY), per = a.dayUse?.day === day ? a.dayUse.per : {};
-  const used = per[o.stockId] || 0, max = P.newAccountDaily * U;
-  if (used + o.coins > max) fail('new_account', `New accounts can put ${P.newAccountDaily} coins a day into one player for their first week.`, { max: max - used });
-  edit(m, 'accounts', o.accountId).dayUse = { day, per: { ...per, [o.stockId]: used + o.coins } };
-}
 function checkCaps(m, o, side) {
   const P = m.params, p = positions(m, o.accountId)[o.stockId], s = m.stocks.get(o.stockId);
   const size = side === 'long' ? p.longValue : p.locked;
@@ -103,7 +93,6 @@ function openLong(m, o, now) {
   if (net > room) fail('move_limit', 'Too big for one order. Split it up.', { max: Math.floor(room / (1 - P.fee)) });
   const q = buyQuote(s0.R, m.k, P.floor, net);
   if (net <= 0 || q.n <= 0) fail('too_small', 'That buys nothing.');
-  useAllowance(m, o, now);
   const a = edit(m, 'accounts', o.accountId), s = edit(m, 'stocks', o.stockId);
   a.cash -= o.coins; m.reserve += fee; s.R = q.R; s.longs += q.n;
   if (m.legs.has(longId(o))) { const l = edit(m, 'legs', longId(o)); l.n += q.n; l.cost += o.coins; } else put(m, 'legs', { id: longId(o), accountId: o.accountId, stockId: o.stockId, teamId: o.teamId, side: 'long', n: q.n, locked: 0, cost: o.coins, seq: ++m.seq });
@@ -140,7 +129,6 @@ function openShort(m, o, now) {
   if (n <= 0) fail('too_small', 'That shorts nothing.');
   if (mine(m, o, 'short').length >= P.maxShortLegs) fail('short_limit', `You already have ${P.maxShortLegs} open shorts here. Close some first.`);
   if (s0.shorts + n > Math.min(P.shortLimit * s0.longs, P.shortDepth * m.k * U)) fail('short_limit', 'Too many people are already shorting this player.');
-  if (!o.system) useAllowance(m, o, now);
   const q = sellQuote(s0.R, m.k, F, n), fee = o.system ? 0 : Math.ceil(q.coins * P.fee);
   if (q.coins <= 0) fail('too_small', 'That shorts nothing.');
   const a = edit(m, 'accounts', o.accountId), s = edit(m, 'stocks', o.stockId);

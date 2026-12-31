@@ -34,7 +34,7 @@ export const HANDLERS = {
     }
   },
   'player-renamed': (m, e) => { need(m, 'stocks', e.data.id); edit(m, 'stocks', e.data.id).name = e.data.name; },
-  joined: (m, e) => { addAccount(m, { id: e.by, name: e.data.name, avatar: e.data.avatar, createdAt: e.at, founder: m.phase === 'ipo' }); },
+  joined: (m, e) => { addAccount(m, { id: e.by, name: e.data.name, avatar: e.data.avatar, createdAt: e.at }); },
   'profile-changed': (m, e) => { need(m, 'accounts', e.by); Object.assign(edit(m, 'accounts', e.by), e.data); },
 
   pledged: (m, e) => { const had = m.accounts.get(e.by)?.cash; setPledge(m, { accountId: e.by, ...e.data }, e.at); return { paid: had - m.accounts.get(e.by).cash }; },

@@ -13,14 +13,14 @@ import { Store, dump } from './store.mjs';
 import { diffRosters, observe, pickSlices, dueSwaps } from './engine/swap.mjs';
 import { validateLaunch, oddities, okId, withoutOddQualifiers, okColours } from './rosters.mjs';
 
-const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 2, TOP = 100;
+const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 3, TOP = 100;
 const coins = (x) => Math.round(x / 1e4) / 100; // millionths to coins with cents
 const bad = (msg) => { throw new OrderError('bad_request', msg); };
 /** The whole state as text, for comparing two markets. */
 const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]].sort((a, b) => (a[0] < b[0] ? -1 : 1)))]);
 /** What an event's outcome keeps in the log. */
 const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}) } : null);
-const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capValue', 'capShares', 'alwaysAllowed', 'newAccountDays', 'newAccountDaily', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers'];
+const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capValue', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers'];
 
 /** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */
 const keyOf = (kind, t) => [kind, t.team, ...t.players.map((p) => p.id).sort()].join('|');
@@ -357,7 +357,7 @@ export class Service {
     return this.#memo('live', 120_000, () => {
       const now = this.lastHour ? this.store.samples(this.lastHour - 1, this.lastHour) : [sampleValues(this.m)], c = this.#checkpoints().find((x) => !this.closed.some((y) => y.id === x.id)), exclude = this.#excluded();
       const base = c && this.store.get(`baseline:${c.id}`);
-      return { values: now[0] || new Map(), season: board(now, { exclude }), checkpoint: base && { id: c.id, name: c.name, closesAt: c.closesAt, rows: board(now, { exclude, baseline: new Map(base) }) } };
+      return { values: now[0] || new Map(), season: board(now, { exclude }), checkpoint: base && { id: c.id, name: c.name, closesAt: c.closesAt, rows: board(now, { exclude, baseline: new Map(base), start: this.m.params.startCash * U }) } };
     });
   }
   boards() { const l = this.#live(); return { season: this.#rows(l.season), checkpoint: l.checkpoint ? { ...l.checkpoint, rows: this.#rows(l.checkpoint.rows) } : null, closed: this.closed }; }

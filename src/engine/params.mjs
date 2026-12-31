@@ -17,8 +17,6 @@ export const params = {
   capValue: 0.25,        // of an account's value, in one player
   capShares: 0.10,       // of a player's shares, for one account
   alwaysAllowed: 1_000,  // a position this small ignores both caps
-  newAccountDays: 7,
-  newAccountDaily: 200,  // coins per player per day for accounts that missed the IPO
   minDiscordAgeDays: 90,
   ipoLockHours: 12,      // pledges can't be lowered this close to the end
   listingHours: 24,

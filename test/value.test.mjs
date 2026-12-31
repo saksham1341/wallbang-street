@@ -28,10 +28,10 @@ test('boards use the average of the samples', () => {
   const b = board(hours, {});
   assert.deepEqual(b.map((x) => [x.accountId, x.rank]), [['u', 1], ['v', 2]]); near(b[0].value, 10_000 + 10_000 / 72);
 });
-test('checkpoints rank by gain, leave out newcomers and excluded accounts, and share ties', () => {
-  const now = [S({ a: 200, b: 110, c: 220, new: 999, x: 999 })];
-  const b = board(now, { baseline: S({ a: 100, b: 100, c: 110, x: 1 }), exclude: new Set(['x']) });
-  assert.deepEqual(b.map((r) => [r.accountId, r.gain, r.rank]), [['a', 1, 1], ['c', 1, 1], ['b', 0.10000000000000009, 3]]);
+test('checkpoints rank by gain, count newcomers from their starting coins, leave out excluded accounts, and share ties', () => {
+  const now = [S({ a: 200, b: 110, c: 220, new: 150, x: 999 })];
+  const b = board(now, { baseline: S({ a: 100, b: 100, c: 110, x: 1 }), exclude: new Set(['x']), start: 100 });
+  assert.deepEqual(b.map((r) => [r.accountId, r.gain, r.rank]), [['a', 1, 1], ['c', 1, 1], ['new', 0.5, 3], ['b', 0.10000000000000009, 4]]);
   assert.ok(board(now, {}).some((r) => r.accountId === 'new'));
 });
 test('hours before an account existed count as its starting coins', () => {

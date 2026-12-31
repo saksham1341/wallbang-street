@@ -72,9 +72,9 @@ test('a recap is private until its owner shares it, and again after they stop', 
   s.share('1', { checkpoint: 'kickoff', on: false }); refused(() => s.recap('kickoff-1'));
   for (const x of ['', 'kickoff', 'kickoff-', '-1', 'kickoff-__proto__', 'nope-1', undefined]) refused(() => s.recap(x));
 });
-test('someone who joined midway gets a recap from their first coins, without a rank', () => {
+test('someone who joined midway gets a recap from their first coins, with a rank', () => {
   const b = opened(); b.clock.t += HOUR; b.s.login({ id: '99', name: 'late' }); b.go(99, 'buy', 'a0', 100); b.close(K);
-  const x = b.s.mine('99', 'kickoff'); assert.equal(x.rank, null); assert.equal(x.start, 10_000); assert.ok(Math.abs(sum(x) - (x.value - x.start)) < 0.1);
+  const x = b.s.mine('99', 'kickoff'); assert.ok(x.rank >= 1 && x.rank <= x.of); assert.equal(x.start, 10_000); assert.ok(Math.abs(sum(x) - (x.value - x.start)) < 0.1);
   b.s.login({ id: '98', name: 'idle' }); refused(() => b.s.mine('98', 'kickoff'));
 });
 test('a trade does not show up in anyone’s public worth until the hour, and then only roughly', () => {
@@ -83,4 +83,12 @@ test('a trade does not show up in anyone’s public worth until the hour, and th
   s.login({ id: '77', name: 'new' }); assert.equal(s.profile('77').score, 0);
   clock.t = S.open + HOUR; s.tick(); clock.t += 3 * 6e4; const p = s.profile('3'), r = s.boards().season.find((x) => x.id === '3'); assert.equal(r.score, p.score); assert.notEqual(p.score, 0);
   for (const x of [p, ...s.boards().season, ...s.boards().checkpoint.rows]) { assert.equal(x.score, Math.round(x.score * 1000) / 1000); assert.ok(!('value' in x) && !('gain' in x)); }
+});
+test('someone who joins in the middle of a checkpoint trades without a special limit and can win it', () => {
+  const { s, clock, go, close, make } = opened(); clock.t = K.closesAt - 200 * HOUR; s.tick(); s.login({ id: 'late', name: 'Late' });
+  assert.ok(go('late', 'buy', 'a0', 900)); go('late', 'buy', 'a0', 900);
+  for (let i = 0; i < 12; i++) go(i, 'buy', 'a0', 1500);
+  clock.t += 2 * HOUR; s.tick(); const row = s.boards().checkpoint.rows.find((r) => r.id === 'late'); assert.ok(row?.rank >= 1, 'on the board at once');
+  close(K); const r = s.closed[0]; assert.ok(r.rows.some((x) => x.id === 'late')); assert.ok(s.me('late').recaps.includes(K.id));
+  assert.equal(s.admin('verify').same, true); assert.deepEqual(make().closed[0].rows, r.rows);
 });

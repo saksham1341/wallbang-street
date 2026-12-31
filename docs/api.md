@@ -49,7 +49,7 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 - `expect` is in millionths of a coin or share; pass it on as it is. Send the quote's `expect` with the order: it is refused (`slippage`) if the price got over 2% worse.
 - `clientId`: a fresh random string per order. Reuse the same one when retrying after a lost connection; it never trades twice.
 - `fills`: `[{ stockId, shares, coins, averagePrice, priceBefore, priceAfter }]`. A quote for a short has `closesAt: [{ stockId, price }]`, where each player's short closes by itself.
-- Error codes: `phase, frozen, cash, too_small, move_limit, slippage, cap_value, cap_shares, new_account, opposite_side, short_limit, gone, login, forbidden, bad_request, broken`.
+- Error codes: `phase, frozen, cash, too_small, move_limit, slippage, cap_value, cap_shares, opposite_side, short_limit, gone, login, forbidden, bad_request, broken`.
 
 ## Live prices
 

@@ -31,16 +31,16 @@ export const sampleValues = (m) => new Map([...m.accounts.keys()].map((id) => [i
 /**
  * A leaderboard from value samples (the hourly ones of the last 72 hours; for a live board, just the current one).
  * An hour before an account existed counts as `start` coins, so joining late can't dodge the average.
- * With a baseline it ranks by gain since then, and accounts that did not exist then are left out.
+ * With a baseline it ranks by gain since then; accounts that did not exist then count from `start`.
  */
 export function board(samples, { baseline = null, exclude = new Set(), start = 0 } = {}) {
-  const sum = new Map();
+  const sum = new Map(), from = (id) => baseline.get(id) ?? start;
   for (const s of samples) for (const [id, v] of s) { const x = sum.get(id) || [0, 0]; x[0] += v; x[1]++; sum.set(id, x); }
   const rows = [];
   for (const [accountId, [t, n]] of sum) {
-    if (exclude.has(accountId) || (baseline && !baseline.get(accountId))) continue;
-    const value = (t + (samples.length - n) * (baseline ? baseline.get(accountId) : start)) / samples.length;
-    rows.push({ accountId, value, gain: baseline ? value / baseline.get(accountId) - 1 : null });
+    if (exclude.has(accountId) || (baseline && !from(accountId))) continue;
+    const value = (t + (samples.length - n) * (baseline ? from(accountId) : start)) / samples.length;
+    rows.push({ accountId, value, gain: baseline ? value / from(accountId) - 1 : null });
   }
   const by = baseline ? 'gain' : 'value';
   rows.sort((a, b) => b[by] - a[by] || (a.accountId < b.accountId ? -1 : 1));

@@ -27,7 +27,6 @@ test('depth aims for an average of 100; everyone pays the closing price', () => 
   near(m.k, 1000); near(open(m, 'a'), 100); near(m.stocks.get('a').openPrice, 100);
   near(leg(m, 'u0|a|').n / U, 25); near(leg(m, 'u35|a|').n / U, 25);
   assert.equal(m.phase, 'closed'); assert.equal(m.pledges.size, 0);
-  assert.ok([...m.accounts.values()].every((a) => a.founder));
   checkInvariants(m);
   openTrading(m); assert.equal(m.phase, 'live');
 });
@@ -84,12 +83,6 @@ test('a later listing runs its own 24 hours with the season depth', () => {
   checkInvariants(m);
 });
 
-test('a later listing counts toward the daily allowance of a new account', () => {
-  const m = liveMarket({ accounts: ['u'] }); transact(m, () => Object.assign(edit(m, 'accounts', 'u'), { founder: false, createdAt: NOW - HOUR }));
-  listStocks(m, [{ id: 'new', name: 'new' }], NOW + 24 * HOUR);
-  const max = m.params.newAccountDaily, p = (coins) => setPledge(m, { accountId: 'u', target: 'stock', id: 'new', coins: coins * U }, NOW);
-  p(max); assert.throws(() => p(max + 1), code('new_account'));
-});
 test('a team pledge keeps the five it was made for', () => {
   const five = ['a', 'b', 'c', 'd', 'e'], m = ipoMarket([...five, 'f'], 1, { T: five }); pledge(m, 0, 'T', 1000, T0, 'team');
   transact(m, () => { edit(m, 'teams', 'T').members = ['a', 'b', 'c', 'd', 'f']; });

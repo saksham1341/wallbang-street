@@ -12,7 +12,7 @@ export function liveMarket({ stocks = ['a'], pool = 90_000, accounts = ['u'], te
   transact(m, () => {
     for (const s of stocks) addStock(m, { id: s, name: s, status: 'live' });
     for (const [id, members] of Object.entries(teams)) addTeam(m, { id, name: id, region: 'EMEA', members });
-    for (const a of ['whale', ...accounts]) addAccount(m, { id: a, name: a, createdAt: NOW - 30 * 864e5, founder: true });
+    for (const a of ['whale', ...accounts]) addAccount(m, { id: a, name: a, createdAt: NOW - 30 * 864e5 });
     const whale = m.accounts.get('whale');
     const spent = pool * U * stocks.length;
     m.minted += spent; // the whale's extra coins, so the books balance
