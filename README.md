@@ -1,4 +1,4 @@
-# VCT market
+# Wallbang Street
 
 A play-money stock market for Valorant esports. Players are stocks, teams are indices of their players, and prices move only when people buy, sell or bet against them. One season at a time, with a leaderboard per checkpoint. Fan project, not affiliated with Riot Games.
 
