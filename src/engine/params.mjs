@@ -33,7 +33,7 @@ export const params = {
 const at = (s) => Date.parse(`${s}:00Z`);
 export const season = { // configureSeason() replaces dates for rehearsals
   id: 2027,
-  ipoStart: at('2027-01-07T00:00'), ipoEnd: at('2027-01-10T00:00'), open: at('2027-01-10T12:00'),
+  ipoStart: at('2026-12-31T12:00'), ipoEnd: at('2027-01-10T00:00'), open: at('2027-01-10T12:00'),
   checkpoints: [
     { id: 'kickoff', name: 'Kickoff', closesAt: at('2027-02-10T00:00') },
     { id: 'seoul', name: 'Masters Seoul', closesAt: at('2027-03-09T00:00') },

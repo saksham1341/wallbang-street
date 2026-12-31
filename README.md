@@ -23,6 +23,6 @@ node scripts/dev-setup.mjs live 60      # or soon, ipo, closed, ended
 2. Set the secrets with `npx wrangler secret put`: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `SESSION_KEY`, and optionally `ALERT_WEBHOOK`. Never set `DEV_LOGIN` there.
 3. Set the secret `ADMIN_IDS` to your Discord user id, and check `ROSTERS_URL` and `SITE_ORIGIN` in `wrangler.jsonc`. The calendar with `/api/rosters/` must be online first.
 4. `npx wrangler deploy`.
-5. In the Cloudflare dashboard, under Security, add a rate limiting rule for the site's `/api/` paths (the free plan has one): 100 requests in 10 seconds from one address, then block. Requests it blocks don't count towards the 100,000 a day.
+5. In the Cloudflare dashboard, under Security, add a rate limiting rule for the site's `/api/` paths (the free plan has one): 100 requests in 10 seconds from one address, then block. The Worker has the same limit of its own, but requests it refuses still count towards the 100,000 a day; the ones this rule blocks don't.
 
 Season dates are in `src/engine/params.mjs`. Don't change them once the season has started; move a checkpoint with `move-checkpoint` instead.

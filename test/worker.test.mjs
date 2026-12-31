@@ -29,3 +29,9 @@ test('making a recap private works at once, in the API, on the page and in its p
   assert.equal((await get(api)).status, 409); assert.doesNotMatch(await (await get(path)).text(), /Fan One/); assert.equal((await get(og)).status, 404);
   assert.ok([...kept.keys()].some((k) => k.includes('/api/market')), 'public answers are still kept');
 });
+test('one address asking too often is refused before it reaches the market; files and other addresses are not', async () => {
+  let asked = 0; const refused = new Set(['1.1.1.1']), env = { DEV_LOGIN: 'on', ADDRESSES: { limit: async ({ key }) => ({ success: !refused.has(key) }) }, MARKET: { idFromName: () => 1, get: () => ({ call: async () => { asked++; return { status: 200, body: {} }; }, fetch: async () => { asked++; return new Response(null); }, login: () => { asked++; } }) } };
+  const go = (path, ip) => worker.fetch(new Request(`https://x.test${path}`, { headers: { 'cf-connecting-ip': ip, upgrade: 'websocket' } }), env, { waitUntil() {} });
+  for (const path of ['/api/market', '/api/live', '/api/me', '/auth/login', '/valorant']) { const r = await go(path, '1.1.1.1'); assert.equal(r.status, 429, path); assert.equal(r.headers.get('retry-after'), '10'); }
+  assert.equal(asked, 0); assert.equal((await go('/api/market', '2.2.2.2')).status, 200); assert.equal(asked, 1);
+});
