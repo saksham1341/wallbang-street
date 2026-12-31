@@ -42,3 +42,19 @@ test('one bad qualifier team is skipped; a bad VCT team still stops the update',
   twice(b, l); assert.ok(b.s.m.teams.has('fine')); assert.equal(b.alerts.length, 0);
   const bad = copy(); bad.find((t) => t.tier === 'vct').players[0] = { id: 'a|b', name: 'x' }; b.s.setRosters(bad); assert.equal(b.alerts.length, 1);
 });
+test('logo colours come with the rosters: at the launch, for teams that join later, and when a logo changes', () => {
+  const RED = ['#E6141E', '#ECE8E1'], BLUE = ['#143CDC', '#FFFFFF'], paint = (l, id, colours) => { l.find((t) => t.team === id).colours = colours; return l; }, colours = (s, id) => team(s, id).colours;
+  const fresh = new Service({ sql: nodeSql(new DatabaseSync(':memory:')), now: () => S.ipoStart - HOUR }); fresh.setRosters(paint(copy(), 'T1', RED)); assert.deepEqual(colours(fresh, 'T1'), RED);
+  const b = live(boot()), seq = () => b.s.lastSeq, l = () => paint(copy(), 'Chiiwa Gang', RED); assert.equal(colours(b.s, 'Chiiwa Gang'), null);
+  b.s.setRosters(l()); assert.deepEqual(colours(b.s, 'Chiiwa Gang'), RED); const was = seq(); b.s.setRosters(l()); b.s.setRosters(copy()); assert.equal(seq(), was, 'nothing new, nothing stored'); assert.deepEqual(colours(b.s, 'Chiiwa Gang'), RED);
+  b.s.setRosters(paint(copy(), 'Chiiwa Gang', BLUE)); assert.deepEqual(colours(b.s, 'Chiiwa Gang'), BLUE);
+  twice(b, [...l(), { team: 'Late Five', region: 'EMEA', tier: 'qualifier', players: five('late'), colours: BLUE }]); assert.deepEqual(colours(b.s, 'Late Five'), BLUE);
+  assert.equal(b.s.events({ type: 'team-changed' }).events.length, 3); assert.equal(b.s.admin('verify').same, true); assert.deepEqual(colours(b.make(), 'Late Five'), BLUE);
+  const now = seq(); for (const bad of ['red', ['red', 'blue'], ['#E6141E'], ['#E6141E;}', '#FFFFFF'], [{}, null], 5]) b.s.setRosters(paint(l(), 'Cloud9', bad)); assert.equal(b.s.events({ type: 'team-changed' }).events.filter((e) => e.seq > now && e.data.id === 'Cloud9').length, 0);
+});
+test('pages and pictures draw a team in the colours it came with', async () => {
+  const { teamLook, learnColours } = await import('../site/lib.js'), before = teamLook('Late Five').colour;
+  learnColours([{ name: 'Late Five', colours: ['#E6141E', '#ECE8E1'] }, { name: 'Plain' }]);
+  assert.notEqual(before, teamLook('Late Five').colour); assert.equal(teamLook('Late Five').second, '#ECE8E1');
+  learnColours([]); assert.equal(teamLook('Late Five').colour, before);
+});

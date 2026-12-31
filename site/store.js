@@ -1,6 +1,6 @@
 // What the page knows: the market, the user, and whether prices are live. Pages listen with on().
 import { get, Live } from './api.js';
-import { api } from './lib.js';
+import { api, learnColours } from './lib.js';
 
 const listeners = new Set();
 export const on = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -19,6 +19,7 @@ export function loadMarket() {
     // where each price stood a day ago, so live prices can update the change too
     for (const x of m.stocks) x.was = x.price && x.change24h != null ? x.price / (1 + x.change24h) : null;
     for (const x of m.teams) x.was = x.level && x.change24h != null ? x.level / (1 + x.change24h) : null;
+    learnColours(m.teams);
     Object.assign(state, { market: m, stocks: new Map(m.stocks.map((s) => [s.id, s])), teams: new Map(m.teams.map((t) => [t.id, t])), loadedAt: Date.now(), skew: m.now - Date.now() });
     if (m.phase === 'live') live.start(); else live.stop();
     watchClock();

@@ -65,7 +65,7 @@ export function drop(m, table, id) {
 export function reindex(m) { m.legsOf.clear(); m.legsIn.clear(); m.pledgesOf.clear(); for (const l of m.legs.values()) link(m, l); for (const p of m.pledges.values()) linkPledge(m, p); return m; }
 
 export const addStock = (m, s) => put(m, 'stocks', { teamId: null, label: null, status: 'ipo', frozen: false, R: 0, longs: 0, shorts: 0, openPrice: 0, closesAt: null, ...s });
-export const addTeam = (m, t) => put(m, 'teams', { region: null, tier: 'vct', level: 100, basePrices: null, ...t });
+export const addTeam = (m, t) => put(m, 'teams', { region: null, tier: 'vct', colours: null, level: 100, basePrices: null, ...t });
 export const addAccount = (m, a) => put(m, 'accounts', { cash: m.params.startCash * U, founder: false, frozen: false, excluded: false, dayUse: null, ...a });
 
 // always oldest first, whatever order storage returned them in: rounding depends on it, and a replay must agree

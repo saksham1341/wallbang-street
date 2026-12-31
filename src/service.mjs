@@ -10,7 +10,7 @@ import { accountValue, sampleValues, board, positions as valuePositions } from '
 import { season as S, params as defaults } from './engine/params.mjs';
 import { Store, dump } from './store.mjs';
 import { diffRosters, observe, pickSlices, dueSwaps } from './engine/swap.mjs';
-import { validateLaunch, oddities, okId, withoutOddQualifiers } from './rosters.mjs';
+import { validateLaunch, oddities, okId, withoutOddQualifiers, okColours } from './rosters.mjs';
 
 const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 3000, TOP = 100;
 const coins = (x) => Math.round(x / 1e4) / 100; // millionths to coins with cents
@@ -139,7 +139,7 @@ export class Service {
 
   // ---- who and what
   /** The launch list: teams with their players. */
-  seed(teams) { this.#emit('players-listed', { teams: teams.map(({ team, region, tier, players }) => ({ team, region: region ?? null, tier: tier || 'vct', players: players.map(({ id, name }) => ({ id, name })) })) }); }
+  seed(teams) { this.#emit('players-listed', { teams: teams.map(({ team, region, tier, players, colours }) => ({ team, region: region ?? null, tier: tier || 'vct', colours: okColours(colours), players: players.map(({ id, name }) => ({ id, name })) })) }); }
   login({ id, name, avatar = null }) {
     const a = this.m.accounts.get(id);
     if (!a) this.#emit('joined', { name, avatar }, id); else if (a.name !== name || a.avatar !== avatar) this.#emit('profile-changed', { name, avatar }, id);
@@ -148,7 +148,7 @@ export class Service {
   setRosters(source) {
     if (!Array.isArray(source) || !source.length || !source.every((t) => t && typeof t.team === 'string' && Array.isArray(t.players))) return;
     const m = this.m, now = this.now(), P = m.params;
-    const teams = withoutOddQualifiers(source.map((t) => ({ team: t.team, region: t.region ?? null, tier: t.tier === 'qualifier' ? 'qualifier' : 'vct', players: t.players.map((p) => { const id = Object.hasOwn(this.aliases, p.id) ? this.aliases[p.id] : p.id; return { id, name: id === p.id ? p.name : id }; }) })));
+    const teams = withoutOddQualifiers(source.map((t) => ({ team: t.team, region: t.region ?? null, tier: t.tier === 'qualifier' ? 'qualifier' : 'vct', colours: okColours(t.colours), players: t.players.map((p) => { const id = Object.hasOwn(this.aliases, p.id) ? this.aliases[p.id] : p.id; return { id, name: id === p.id ? p.name : id }; }) })));
     if (!m.stocks.size) {
       const { problems } = validateLaunch(teams);
       if (problems.length) this.#warn(`The player list can't be used yet: ${problems.slice(0, 5).join(' ')}`); else this.seed(teams);
@@ -159,7 +159,11 @@ export class Service {
     if (wrong.length) { this.#warn(`A roster update can't be used and is ignored until it is fixed: ${wrong.slice(0, 5).join(' ')}`); return; }
     this.warned = null;
     for (const p of players) if (m.stocks.has(p.id) && m.stocks.get(p.id).name !== p.name) this.#emit('player-renamed', { id: p.id, name: p.name });
-    for (const t of teams) if (t.tier === 'vct' && m.teams.get(t.team)?.tier === 'qualifier' && m.phase !== 'ended') this.#emit('team-promoted', { id: t.team });
+    if (m.phase !== 'ended') for (const t of teams) { // what is known about a team; never back to qualifier, never back to nothing
+      const old = m.teams.get(t.team); if (!old) continue;
+      const now = { ...(t.tier === 'vct' && old.tier !== 'vct' && { tier: 'vct' }), ...(t.region && t.region !== old.region && { region: t.region }), ...(t.colours && t.colours.join() !== old.colours?.join() && { colours: t.colours }) };
+      if (Object.keys(now).length) this.#emit('team-changed', { id: t.team, ...now });
+    }
     if (m.phase === 'ipo') {
       const changed = teams.filter((t) => t.players.length && t.players.map((p) => p.id).join('|') !== m.teams.get(t.team)?.members.join('|')), keys = changed.map((t) => keyOf('follow', t));
       if (this.phase === 'ipo') { // people have pledged by now, so a wiki gone wild needs a look
@@ -282,7 +286,7 @@ export class Service {
       });
       const teams = [...m.teams.values()].map((t) => {
         const level = m.phase === 'ipo' ? null : indexLevel(m, t.id);
-        return { id: t.id, name: t.name, region: t.region, tier: t.tier, players: t.members, level, change24h: level ? level / (day.teams[t.id] ?? 100) - 1 : null, holders: backers.get(t.id)?.size || 0, pledged: coins(t.members.reduce((x, s) => x + (pledged.get(s) || 0), 0)) };
+        return { id: t.id, name: t.name, region: t.region, tier: t.tier, colours: t.colours, players: t.members, level, change24h: level ? level / (day.teams[t.id] ?? 100) - 1 : null, holders: backers.get(t.id)?.size || 0, pledged: coins(t.members.reduce((x, s) => x + (pledged.get(s) || 0), 0)) };
       });
       const P = m.params;
       return { season: S.id, now: this.now(), phase: this.phase, dates: { ipoStart: S.ipoStart, pledgesLock: S.ipoEnd - P.ipoLockHours * HOUR, ipoEnd: S.ipoEnd, open: S.open, end: this.#checkpoints().at(-1).closesAt },

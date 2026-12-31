@@ -1,5 +1,4 @@
 // Small shared pieces with no page state: building DOM, addresses, numbers, team colours, words.
-import { TEAM_COLOURS } from './teams.js';
 import { GAME } from './config.js';
 
 /* ---------- DOM ----------
@@ -103,12 +102,15 @@ function readable(c) {
 }
 /** A colour for a person, from their name. */
 export const nameColour = (name) => COLOURS[hash(name) % COLOURS.length];
+const learned = new Map();
+/** The market's teams come with their logo colours; without a logo, a colour is made from the name. */
+export function learnColours(teams) { learned.clear(); for (const t of teams) if (t.colours) learned.set(t.name, t.colours); }
 /** { colour, second: trim colour or null, on: text colour, pattern, mono: letters } */
 export function teamLook(name) {
   if (!name) return { colour: '#B9BDB8', second: null, on: '#0F1923', pattern: 0, mono: '?' };
   const x = hash(name), words = name.split(/[\s.]+/).filter((w) => w && !/^(esports|gaming|team|club)$/i.test(w)), use = words.length ? words : [name];
   const first = [...use[0]], mono = use.length > 1 ? use.map((w) => [...w][0]).join('').slice(0, 3) : first.slice(0, first.length <= 4 ? 4 : 3).join('');
-  const [main, second = null] = Object.hasOwn(TEAM_COLOURS, name) ? TEAM_COLOURS[name] : [COLOURS[x % COLOURS.length]];
+  const [main, second = null] = learned.get(name) ?? [COLOURS[x % COLOURS.length]];
   const [colour, on] = readable(main);
   return { colour, second, on, pattern: Math.floor(x / 97) % 4, mono: mono.toUpperCase() };
 }

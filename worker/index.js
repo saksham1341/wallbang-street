@@ -2,7 +2,7 @@
 // every other address is a page: site/index.html with its own head and summary (pages.js), or a preview image (og.js).
 // The API is described in docs/api.md.
 import { handleAuth, sessionAccount, sameOrigin } from './auth.js';
-import { parseRoute, pathOf } from '../site/lib.js';
+import { parseRoute, pathOf, learnColours } from '../site/lib.js';
 import { describe, render, dress, robots, sitemap, llms, imageRoute } from './pages.js';
 import { assetImage, frontImage, homeImage, boardsImage, recapImage } from './og.js';
 export { Market } from './market.js';
@@ -51,6 +51,7 @@ async function page(req, url, env, ctx) {
     const market = await read('market');
     if (file) made = new Response(file[0](origin, market), { headers: reading(file[1]) });
     else if (image) {
+      learnColours(market.teams);
       const team = route.page === 'team', x = recap || route.id && route.page !== 'recap' && (team ? market.teams : market.stocks).find((t) => t.id === route.id);
       if (route.id && !x) return new Response('Not found', { status: 404, headers: { 'x-robots-tag': 'noindex' } });
       const svg = route.page === 'front' ? frontImage() : route.page === 'home' ? homeImage(market) : recap ? recapImage(recap, new Map([...market.stocks, ...market.teams].map((t) => [t.id, t.name]))) : route.page === 'boards' ? boardsImage(await read('boards'))
