@@ -68,7 +68,7 @@ async function start() {
     main.replaceChildren(emptyState('Can’t reach the server', 'It might be your connection, or we’re having a timeout.', h('button.btn', { type: 'button', onclick: start }, 'Try again')));
     return;
   }
-  try { const back = sessionStorage.getItem('back'); sessionStorage.removeItem('back'); if (back && location.pathname === '/' && !['front', 'lost'].includes(parseRoute(back).page)) history.replaceState(null, '', back); } catch { /* private mode */ }
+  try { const back = sessionStorage.getItem('back'); sessionStorage.removeItem('back'); if (back && ['/', '/valorant'].includes(location.pathname) && !['front', 'lost'].includes(parseRoute(back).page)) history.replaceState(null, '', back); } catch { /* private mode */ }
   show();
 }
 if (/^https:\/\//.test(REPOSITORY)) fill(document.getElementById('source'), ' ', h('a', { href: REPOSITORY, target: '_blank', rel: 'noopener' }, 'Source code'), '.');

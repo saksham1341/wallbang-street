@@ -30,7 +30,7 @@ export default function home(root) {
   }
   function paintList() { repaint(list, board ? ipoBoard(phase, paintList) : marketList(paintList)); }
   function paintMoney() { if (phase !== 'soon') fill(money, pot()); }
-  function paintTop() { paintMoney(); fill(top, { soon, ipo: ipoTop, closed, live: liveTop, ended }[phase]()); if (phase === 'live') repaint(spots, spotlights()); }
+  function paintTop() { paintMoney(); fill(top, { soon, ipo: ipoTop, closed, live: liveTop, ended }[phase]()); if (phase === 'live') repaint(spots, spotlights()); else if (phase === 'ipo') repaint(spots, ipoSpots()); }
   paintTop(); paintTools(); paintList();
   return { update(what) { if (what === 'market' || what === 'me') { paintTop(); if (what === 'me') paintTools(); paintList(); } else if (what === 'prices') paintMoney(); } };
 }
@@ -79,6 +79,16 @@ function ended() {
 export const spot = (title, s, fact, none) => (s
   ? h('a.spot', { href: link('player', s.id), 'data-k': `spot:${title}:${s.id}` }, block('div.top', teamName(s), h('span.team', title), h('h3', { class: s.name.length > 9 ? 'long' : '' }, s.name)), h('div.fact', fact))
   : h('div.spot.none', h('span.team', title), h('p', none)));
+function ipoSpots() {
+  const { stocks, teams } = state.market, top = (all, key) => all.reduce((a, b) => (b[key] > (a?.[key] || 0) ? b : a), null);
+  const most = top(stocks, 'pledged'), team = top(teams, 'pledged'), crowd = top(stocks, 'holders'), under = top(stocks.filter((s) => state.teams.get(s.team)?.tier === 'qualifier'), 'pledged');
+  const put = (x) => x && [coin(), h('b', coins(x.pledged)), h('small', 'invested')];
+  return h('div.spots',
+    spot('Top player', most, put(most), 'Nobody yet'),
+    team ? h('a.spot', { href: link('team', team.id), 'data-k': `spot:team:${team.id}` }, block('div.top', team.name, h('span.team', 'Top team'), h('h3', { class: team.name.length > 9 ? 'long' : '' }, team.name)), h('div.fact', put(team))) : h('div.spot.none', h('span.team', 'Top team'), h('p', 'Nobody yet')),
+    spot('Most investors', crowd, crowd && [h('b', coins(crowd.holders)), h('small', crowd.holders === 1 ? 'investor' : 'investors')], 'Nobody yet'),
+    spot('Top underdog', under, put(under), 'Nobody yet'));
+}
 function spotlights() {
   const all = state.market.stocks.filter((s) => s.status === 'live' && s.price), steady = all.filter((s) => !isThin(s)), on = steady.length ? steady : all, best = (key) => on.reduce((a, b) => (key(b) > (a ? key(a) : 0) ? b : a), null);
   const up = best((s) => s.change24h || 0), down = best((s) => -(s.change24h || 0)), hated = best((s) => s.shorted), loved = best((s) => s.holders);

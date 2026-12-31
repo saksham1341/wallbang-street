@@ -82,7 +82,7 @@ export default {
     // per address, counted by Cloudflare in each data centre; keeps a flood away from the market, though it still counts as requests
     const from = req.headers.get('cf-connecting-ip');
     if (from && env.ADDRESSES && !(await env.ADDRESSES.limit({ key: from })).success) return json({ error: 'busy', message: 'Too many requests. Try again in a moment.' }, 429, { 'retry-after': '10' });
-    if (url.pathname.startsWith('/auth/')) return handleAuth(req, env, { login: (a) => market.login(a) });
+    if (url.pathname.startsWith('/auth/')) return handleAuth(req, env, { login: (a) => market.login(a), known: (id) => market.known(id), nameTaken: (name) => market.nameTaken(name) });
     if (!url.pathname.startsWith('/api/')) return page(req, url, env, ctx);
     if (url.pathname === '/api/live') return req.headers.get('upgrade') === 'websocket' ? market.fetch(req) : json({ error: 'bad_request', message: 'WebSocket only.' }, 400);
     if (url.pathname.startsWith('/api/dev/')) {

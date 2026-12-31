@@ -53,13 +53,15 @@ export class Market extends DurableObject {
   #soon() { if (!this.service.dirty.size || this.timer) return; this.timer = setTimeout(() => { this.timer = null; this.service.flush(); }, 1000); }
 
   login(a) { this.service.login(a); }
+  known(id) { return this.service.m.accounts.has(id); }
+  nameTaken(name) { const n = name.toLowerCase(); return [...this.service.m.accounts.values()].some((a) => a.name.toLowerCase() === n); }
   /** One API call: { status, body }. `requests`: how many the Worker has answered since it last asked. */
   call(requests, name, ...args) {
     this.#count('calls', requests);
     if (!CALLS.has(name)) return { status: 404, body: { error: 'not_found', message: 'Not found.' } };
     if (WRITES.has(name) && !this.limiter.take(args[0], Date.now(), this.usage?.rows >= LIMITS.rows[0] * TIGHT)) return { status: STATUS.busy, body: { error: 'busy', message: 'That was a lot of orders. Try again in a moment.' } };
     this.#keep();
-    try { const body = name === 'restore' ? this.#restore(...args) : name === 'admin' && args[0] === 'usage' ? { ...this.usage, limits: Object.fromEntries(Object.entries(LIMITS).map(([k, [n]]) => [k, n])), sockets: this.ctx.getWebSockets().length } : this.service[name](...args); this.#soon(); return { status: 200, body }; } catch (e) {
+    try { const body = name === 'restore' ? this.#restore(...args) : name === 'admin' && args[0] === 'usage' ? { ...this.usage, limits: Object.fromEntries(Object.entries(LIMITS).map(([k, [n]]) => [k, n])), sockets: this.ctx.getWebSockets().length } : this.service[name](...args); if (name === 'market') body.google = Boolean(this.env.GOOGLE_CLIENT_ID && this.env.GOOGLE_CLIENT_SECRET); this.#soon(); return { status: 200, body }; } catch (e) {
       if (!(e instanceof OrderError)) { console.error(name, e.stack); return { status: 500, body: { error: 'broken', message: 'Something broke on our side. Nothing was traded.' } }; }
       return { status: STATUS[e.code] || 409, body: { error: e.code, message: e.message, ...(e.stockId ? { stockId: e.stockId } : {}), ...(e.max != null ? { max: e.max > 1 ? Math.floor(e.max / 1e4) / 100 : e.max } : {}) } };
     }

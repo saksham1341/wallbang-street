@@ -3,7 +3,7 @@ import { NAME } from './config.js';
 import { coins, percent } from './lib.js';
 
 const utc = (t) => `${new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
-export function questions({ rules: r, dates: d, checkpoints, season }) {
+export function questions({ rules: r, dates: d, checkpoints, season, google }) {
   const start = coins(r.startCash);
   return [
     { id: 'what', q: `What is ${NAME}?`, a: [`${NAME} is a free fan game: a stock market for Valorant esports, played with play money. You get ${start} coins, buy the pros and teams you believe in, and short the ones you don’t.`, 'It’s a fan project, not affiliated with Riot Games.'] },
@@ -15,7 +15,7 @@ export function questions({ rules: r, dates: d, checkpoints, season }) {
     { id: 'against', q: 'What does shorting a player mean?', a: ['Shorting is the opposite of buying: you win if their price drops.', 'If the price climbs instead, you can lose everything you put in.', 'Your short closes by itself if the price climbs too far, and you see that price before you confirm. It can also close early if too many holders sell.'] },
     { id: 'win', q: 'How do I win?', a: [`The season has ${checkpoints.length} checkpoints: ${checkpoints.map((c) => c.name).join(', ')}. The biggest gain wins each one and a trophy next to your name, and whoever is up the most at the end wins the season.`, 'Your score is how far you’re up or down, in percent. Scores and ranks update every hour.', 'What counts is your average over the last three days.'] },
     { id: 'fair', q: 'What keeps it fair?', a: [`One order can move a price by at most ${percent(r.maxMove)}, and you can’t put more than ${percent(r.maxOnePlayer)} of your account into one player once you hold over 1,000 coins of them. Each order costs a ${percent(r.fee)} fee.`] },
-    { id: 'login', q: 'What do you see when I log in with Discord?', a: ['We only see your Discord name and picture. No email, no messages, no servers.', 'Your name, picture, score and rank are public in the game once you join. What you’re worth, hold and trade is not.'] },
+    { id: 'login', q: 'What do you see when I log in?', a: ['From Discord, only your name and picture. No email, no messages, no servers.', ...(google ? ['From Google, neither your name nor your email. You pick a name for the game.'] : []), 'Your name, picture, score and rank are public in the game once you join. What you’re worth, hold and trade is not.'] },
     { id: 'public', q: 'Can others see my trades?', a: ['Not during the season. Trades show up without your name, and nobody can see what you hold.', 'When the season ends, every trade goes public with names. Until then, each checkpoint gives you a private recap that you can share if you want.'] },
     { id: 'data', q: 'Where does the roster data come from?', a: ['Rosters come from Liquipedia, under the CC-BY-SA 3.0 license, by way of the VCT season calendar at vct.sxm.li.'] },
   ];

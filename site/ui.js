@@ -103,9 +103,10 @@ export function feed(trades, { hideWhat = false, you = false } = {}) {
   }));
 }
 
-/** Every Discord button comes with what it does and doesn't see. */
-export const loginButton = () => h('div.login', h('a.btn.big', { href: '/auth/login', rel: 'nofollow', onclick: () => { try { sessionStorage.setItem('back', location.pathname); } catch { /* private mode */ } } }, 'Log in with Discord'),
-  h('p', 'We only see your Discord name and picture. Your trades go public when the season ends.'));
+const remember = () => { try { sessionStorage.setItem('back', location.pathname); } catch { /* private mode */ } };
+/** The ways to log in, with what each one shows us. Google only where it is set up. */
+export const loginButton = () => { const google = state.market?.google; return h('div.login', h('div.ways', h('a.btn.big', { href: '/auth/login', rel: 'nofollow', onclick: remember }, 'Log in with Discord'), google && h('a.btn.big.calm', { href: '/auth/google', rel: 'nofollow', onclick: remember }, 'Log in with Google')),
+  h('p', google ? 'Discord shows us your name and picture, Google neither. Your trades go public when the season ends.' : 'We only see your Discord name and picture. Your trades go public when the season ends.')); };
 export const note = (cls, ...kids) => h('p.note', { class: cls }, kids);
 export const emptyState = (title, text, ...actions) => h('div.empty', h('h2', title), text && h('p', text), h('div.actions', actions));
 export const loadingState = (n = 8) => h('div.grid.loading', { 'aria-label': 'Loading', role: 'status' }, Array.from({ length: n }, () => h('div.skeleton')));

@@ -45,3 +45,34 @@ test('without a Discord app, the login button is a pretend login, and only on lo
   assert.ok((await go('localhost:8790', { DEV_LOGIN: 'on' })).startsWith('/auth/dev?'));
   for (const [host, env] of [['m.test', { DEV_LOGIN: 'on' }], ['localhost', {}], ['localhost', { DEV_LOGIN: 'on', DISCORD_CLIENT_ID: '1' }]]) assert.ok((await go(host, env)).startsWith('https://discord.com/'));
 });
+// ---- Google
+const genv = { ...env, GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' }, claims = (o = {}) => ({ iss: 'https://accounts.google.com', aud: 'gid', sub: '110169484474386276334', exp: NOW / 1000 + 60, ...o });
+const google = (c) => async (url) => { assert.equal(String(url), 'https://oauth2.googleapis.com/token'); return new Response(JSON.stringify({ id_token: `x.${Buffer.from(JSON.stringify(c)).toString('base64url')}.y` })); };
+const jar = (r, name) => r.headers.getSetCookie().find((c) => c.startsWith(`${name}=`))?.split(';')[0];
+const people = (names = {}) => { const m = new Map(Object.entries(names)); return { m, known: (id) => m.has(id), nameTaken: (n) => [...m.values()].some((x) => x.toLowerCase() === n.toLowerCase()), login: (a) => void m.set(a.id, a.name) }; };
+async function viaGoogle(world, c = claims()) {
+  const r = await handleAuth(req('/auth/google'), genv, world), u = new URL(r.headers.get('location'));
+  return { u, back: await handleAuth(req(`/auth/google/callback?code=c&state=${u.searchParams.get('state')}`, { headers: { cookie: jar(r, 'login') } }), genv, { ...world, fetch: google(c), now: () => NOW }) };
+}
+const pick = (cookie, name, world, o = {}) => handleAuth(req('/auth/name', { method: 'POST', headers: { origin: 'https://m.test', cookie, 'content-type': 'application/x-www-form-urlencoded', 'content-length': String(new URLSearchParams({ name }).toString().length), ...o }, body: new URLSearchParams({ name }) }), genv, { ...world, now: () => NOW });
+test('Google is asked only who someone is; newcomers pick a name, and come back as the same account', async () => {
+  const w = people(), { u, back } = await viaGoogle(w); assert.equal(u.hostname, 'accounts.google.com'); assert.equal(u.searchParams.get('scope'), 'openid'); assert.equal(u.searchParams.get('redirect_uri'), 'https://m.test/auth/google/callback');
+  assert.equal(back.status, 200); assert.match(await back.text(), /<form/); assert.equal(w.m.size, 0); assert.equal(jar(back, 'session'), undefined);
+  const done = await pick(jar(back, 'newcomer'), '  Eco   Frag ', w); assert.equal(done.status, 302); const [[id, name]] = [...w.m]; assert.equal(name, 'Eco Frag'); assert.match(id, /^g[0-9a-f]{20}$/); assert.ok(!id.includes('1101'));
+  const who = await sessionAccount(req('/', { headers: { cookie: jar(done, 'session') } }), genv, NOW); assert.equal(who.id, id);
+  const again = await viaGoogle(w); assert.equal(again.back.status, 302); assert.ok(jar(again.back, 'session').includes(id)); assert.equal(w.m.size, 1);
+  await pick(jar(back, 'newcomer'), 'Other', w); assert.equal(w.m.get(id), 'Eco Frag', 'the form works once');
+});
+test('names that are taken, too short, too long or empty are asked for again, and shown safely', async () => {
+  const w = people({ 7: 'aspas fan' }), { back } = await viaGoogle(w), c = jar(back, 'newcomer');
+  for (const n of ['ASPAS fan', 'a', 'x'.repeat(21), '', '\u200b\u200b\u200b', '...', '<b>"x']) { const r = await pick(c, n, w); if (n === '<b>"x') { assert.equal(r.status, 302); continue; } assert.equal(r.status, 400, n); assert.match(await r.text(), /<form/); }
+  const r = await pick(c, '<img src=x onerror=1>', people()); assert.ok(!(await r.text()).includes('<img'));
+});
+test('answers meant for another app, stale ones, other sites and made-up newcomers are refused', async () => {
+  for (const c of [{ aud: 'other' }, { iss: 'https://evil.test' }, { exp: NOW / 1000 - 600 }, { sub: undefined }]) assert.equal((await viaGoogle(people(), claims(c))).back.status, 502);
+  const w = people(), { back } = await viaGoogle(w), c = jar(back, 'newcomer');
+  assert.equal((await pick(c, 'Fine', w, { origin: 'https://evil.test' })).status, 403); assert.equal((await pick('newcomer=g00000000000000000000.9999999999999.abc', 'Fine', w)).status, 400);
+  assert.equal(await sessionAccount(req('/', { headers: { cookie: c.replace('newcomer=', 'session=') } }), genv, NOW), null, 'not a session'); assert.equal(w.m.size, 0);
+  const s = await signSession('42', genv, NOW); assert.equal((await pick(`newcomer=${s}`, 'Fine', w)).status, 400);
+  assert.equal((await handleAuth(req('/auth/google/callback?code=c&state=nope'), genv, w)).status, 400); assert.equal((await handleAuth(req('/auth/google'), env, w)).status, 404);
+});

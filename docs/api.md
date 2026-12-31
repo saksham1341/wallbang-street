@@ -57,4 +57,4 @@ WebSocket `/api/live`: `{ type: 'prices', at, money, prices: { stockId: price },
 
 ## Logging in
 
-`GET /auth/login` goes to Discord and returns to `/`. `POST /auth/logout`. Locally: `/auth/dev?id=7&name=you`.
+`GET /auth/login` goes to Discord, `GET /auth/google` to Google (only when `google` in `/api/market` is true; newcomers then pick a name at `POST /auth/name`); both return to `/`. `POST /auth/logout`. Locally: `/auth/dev?id=7&name=you`.
