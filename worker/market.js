@@ -48,7 +48,7 @@ export class Market extends DurableObject {
   call(name, ...args) {
     if (!CALLS.has(name)) return { status: 404, body: { error: 'not_found', message: 'Not found.' } };
     this.#count('calls', 1);
-    try { const body = name === 'restore' ? this.#restore(...args) : this.service[name](...args); this.#soon(); return { status: 200, body }; } catch (e) {
+    try { const body = name === 'restore' ? this.#restore(...args) : name === 'admin' && args[0] === 'usage' ? { ...this.usage, limit: FREE, sockets: this.ctx.getWebSockets().length } : this.service[name](...args); this.#soon(); return { status: 200, body }; } catch (e) {
       if (!(e instanceof OrderError)) { console.error(name, e.stack); return { status: 500, body: { error: 'broken', message: 'Something broke on our side. Nothing was traded.' } }; }
       return { status: STATUS[e.code] || 409, body: { error: e.code, message: e.message, ...(e.stockId ? { stockId: e.stockId } : {}), ...(e.max != null ? { max: e.max > 1 ? Math.floor(e.max / 1e4) / 100 : e.max } : {}) } };
     }
@@ -65,8 +65,8 @@ export class Market extends DurableObject {
   webSocketClose(ws) { try { ws.close(1000, 'bye'); } catch { /* closed */ } }
 
   /** Local testing only (worker/index.js lets nobody else in): start over in a given phase with a made-up crowd. */
-  async dev({ phase = 'live', teams, crowd = 60 }) {
-    const dates = fillWithCrowd.dates(phase, Date.now()); configureSeason(dates);
+  async dev({ phase = 'live', teams, crowd = 60, dates = fillWithCrowd.dates(phase, Date.now()) }) {
+    configureSeason(dates);
     await this.ctx.storage.deleteAll(); await this.ctx.storage.put('season', dates); this.#open();
     fillWithCrowd(this.service, { phase, teams, crowd, clock: (t) => { this.skew = t - Date.now(); }, dates });
     this.skew = 0; this.service.memo.clear(); await this.wake();

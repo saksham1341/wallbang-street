@@ -34,6 +34,7 @@ Changing engine code changes what a replay gives. After an engine change, run `v
 | `cancel-swap` | `{ id }` |
 | `add-swap` | `{ team, out, in: { id, name } }` |
 | `move-checkpoint` | `{ id, closesAt }` (ms) |
+| `usage` | `{}`: rows written and requests today, against Cloudflare's free limit |
 | `set-rule` | `{ key, value }`, for example `fee` |
 
 Roster changes pause by themselves when more than 6 teams change within a day.
