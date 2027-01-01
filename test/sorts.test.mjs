@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sortsFor, sorter } from '../site/sorts.js';
+import { sortsFor, sorter, emptyOnes } from '../site/sorts.js';
 const P = (id, o) => ({ id, name: id, status: 'live', holders: 0, pledged: 0, price: 10, openPrice: 10, change24h: 0, shorted: 0, ...o });
 const names = (list, phase, kind, sort, stock) => [...list].sort(sorter(phase, kind, sort, stock)).map((x) => x.id).join('');
 test('the IPO sorts players and teams by coins, investors and name', () => {
@@ -19,4 +19,8 @@ test('live teams sort by the coins in their players and by their players’ shor
 });
 test('before the IPO only names, and no phase offers a number it does not have', () => {
   assert.deepEqual(sortsFor('soon', 'players').map(([k]) => k), ['name']); assert.ok(!sortsFor('closed', 'players').some(([k]) => ['up', 'down', 'hated'].includes(k)));
+});
+test('only the orders that start with the least set aside those with nothing', () => {
+  const a = P('a', { pledged: 5, holders: 1 }), z = P('z'); for (const [phase, sort, word] of [['ipo', 'least', 'invested'], ['ipo', 'fewest', 'investors'], ['live', 'fewest', 'holders']]) { const e = emptyOnes(phase, sort); assert.deepEqual([e.none(a), e.none(z), e.word], [false, true, word]); }
+  assert.equal(emptyOnes('ipo', 'invested'), null); assert.equal(emptyOnes('live', 'low'), null);
 });

@@ -4,12 +4,12 @@ import { state, now, nameOf, playersOf } from '../store.js';
 import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState, pot } from '../ui.js';
 import { get } from '../api.js';
 import { openTicket } from '../ticket.js';
-import { sortsFor, sorter } from '../sorts.js';
+import { sortsFor, sorter, emptyOnes } from '../sorts.js';
 
 const REGIONS = [['', 'All'], ['Americas', 'Americas'], ['EMEA', 'EMEA'], ['Pacific', 'Pacific'], ['China', 'China']];
 const TIERS = [['', 'All'], ['vct', 'VCT'], ['qualifier', 'Underdogs']];
 const PAGE = 24;
-const f = { kind: null, tier: '', region: '', q: '', sorts: {}, shown: PAGE, mine: false }; // kept while you look at a player and come back
+const f = { kind: null, tier: '', region: '', q: '', sorts: {}, empty: false, shown: PAGE, mine: false }; // kept while you look at a player and come back
 const isBoard = (phase) => phase === 'ipo' || phase === 'soon', kindOf = (phase) => f.kind || (isBoard(phase) ? 'teams' : 'players'), sortOf = (phase) => f.sorts[`${phase}:${kindOf(phase)}`] || sortsFor(phase, kindOf(phase))[0][0];
 
 export default function home(root) {
@@ -107,14 +107,21 @@ function spotlights() {
 /* ---------- lists ---------- */
 const inTier = (t) => f.q || !f.tier || t?.tier === f.tier;
 const more = (all, shown, repaintAll) => all > shown && h('div.actions.center', h('button.btn.ghost', { type: 'button', 'data-k': 'more', onclick: () => { f.shown += PAGE * 2; repaintAll(); } }, `Show more (${all - shown} left)`));
+/** Set aside those with nothing in the orders that start with the least, with a line to bring them in. A search finds everyone. */
+function setAside(phase, all, of, repaintAll) {
+  const e = !f.q && emptyOnes(phase, sortOf(phase)), none = e ? all.filter((x) => e.none(of(x))) : [];
+  if (!none.length) return [all, null];
+  return [f.empty ? all : all.filter((x) => !e.none(of(x))), h('button.small.zeros', { type: 'button', 'data-k': 'zeros', 'aria-pressed': String(f.empty), onclick: () => { f.empty = !f.empty; f.shown = PAGE; repaintAll(); } }, `${f.empty ? 'Hide' : 'Show'} ${coins(none.length)} with 0 ${e.word}`)];
+}
 const playersIn = (team) => state.teams.get(team)?.players || [];
 function marketList(phase, repaintAll) {
   const has = search(f.q), team = kindOf(phase) === 'teams', my = f.mine && phase === 'ipo' && state.me?.pledges.length ? new Set(state.me.pledges.flatMap((p) => (p.target === 'team' ? playersIn(p.id) : [p.id]))) : null;
   const by = sorter(phase, kindOf(phase), sortOf(phase), (id) => state.stocks.get(id));
   const all = (team ? state.market.teams.filter((t) => inTier(t) && (!f.region || t.region === f.region) && has(t.name, ...t.players.map((id) => nameOf('stock', id)))) : state.market.stocks.filter((s) => (!my || my.has(s.id)) && inTier(state.teams.get(s.team)) && (!f.region || s.region === f.region) && has(s.name, teamName(s)))).sort((a, b) => (a.status === 'ipo' ? -1 : 0) - (b.status === 'ipo' ? -1 : 0) || by(a, b) || a.name.localeCompare(b.name));
   if (!all.length) return emptyState('Nobody by that name', 'Try fewer letters, or another region.');
-  return [h('div.grid', { class: team ? 'teams' : '' }, all.slice(0, f.shown).map(team ? teamCard : playerCard)),
-    more(all.length, f.shown, repaintAll)];
+  const [list, line] = setAside(phase, all, (x) => x, repaintAll);
+  return [line, h('div.grid', { class: team ? 'teams' : '' }, list.slice(0, f.shown).map(team ? teamCard : playerCard)),
+    more(list.length, f.shown, repaintAll)];
 }
 
 function ipoBoard(phase, repaintAll) {
@@ -126,7 +133,8 @@ function ipoBoard(phase, repaintAll) {
     .filter(({ t, players }) => players.length && inTier(t) && (!f.region || t.region === f.region) && (!f.mine || !pledges.length || onTeam(t.id) || players.some((s) => onStock(s.id))))
     .sort((a, b) => (a.t.id == null) - (b.t.id == null) || (sort === 'name' && (a.t.tier === 'qualifier') - (b.t.tier === 'qualifier')) || order(a.t, b.t));
   if (!groups.length) return emptyState('Nobody by that name', 'Try fewer letters, or another region.');
-  return [h('div.rosters', groups.slice(0, f.shown * 2).map(({ t, players }) => {
+  const [list, line] = setAside(phase, groups, (g) => g.t, repaintAll);
+  return [line, h('div.rosters', list.slice(0, f.shown * 2).map(({ t, players }) => {
     const mine = t.id && onTeam(t.id);
     return h('article.roster',
       block('header.top', t.name, h('h3', { class: t.name.length > 14 ? 'long' : '' }, t.id ? h('a', { href: link('team', t.id), 'data-k': `t:${t.id}` }, t.name) : t.name), phase === 'ipo' && h('p', `${coins(t.pledged)} coins invested${t.holders ? ` · ${count(t.holders, 'investor')}` : ''}`)),
@@ -136,5 +144,5 @@ function ipoBoard(phase, repaintAll) {
           openFor('stock', s) && actButton('stock', s, p ? `You: ${coins(p.coins)}` : 'Invest', { cls: p ? 'mini on' : 'mini', label: p ? `Change your investment in ${s.name}, now ${coins(p.coins)} coins` : `Invest in ${s.name}` }));
       })),
       t.id && openFor('team', t) && actButton('team', t, mine ? `Whole team: ${coins(mine.coins)} coins` : 'Invest in team', { cls: mine ? 'btn teamgo on' : 'btn teamgo', label: mine ? `Change your investment in ${t.name}, now ${coins(mine.coins)} coins` : `Invest in all of ${t.name}` }));
-  })), more(groups.length, f.shown * 2, repaintAll)];
+  })), more(list.length, f.shown * 2, repaintAll)];
 }

@@ -304,6 +304,7 @@ main>div>.panel{margin-top:44px}
 .result{min-height:30px;font-size:18px} .result b{font:400 24px var(--disp)} .asking .result{opacity:.6}
 .oops:not(:empty){display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;background:#FFD9D6;border-left:6px solid var(--red-dk)} .oops p{flex:1 1 180px}
 .small{min-height:44px;padding:0 14px;border:0;background:var(--ink);color:var(--bone);font:700 15px var(--mono)}
+.small.zeros{display:block;width:100%;margin:0 0 18px;background:none;border:2px dashed var(--line);color:var(--bone-2)} .small.zeros:hover{background:var(--panel);color:var(--bone)}
 .plain{min-height:44px;border:0;background:none;text-decoration:underline;font-weight:600}
 .go{width:100%} .slip .go:disabled{opacity:1;background:var(--paper-2);color:#5F6A70} .slip .btn.big.short{background:var(--hate-dk);color:#fff} .slip .btn.big.short:hover{background:#3A2890}
 .slip :focus-visible{outline-color:var(--red-dk);box-shadow:none;outline-offset:2px} .slip .btn:focus-visible{outline-color:var(--ink);outline-offset:-6px} .amount input:focus-visible{outline:none}

@@ -18,3 +18,5 @@ export function sorter(phase, kind, sort, stock = () => null) {
   const [value, up] = { invested: [invested, -1], least: [invested, 1], backed: [(x) => x.holders, -1], fewest: [(x) => x.holders, 1], up: [(x) => x.change24h, -1], down: [(x) => x.change24h, 1], rise: [since, -1], drop: [since, 1], high: [price, -1], low: [price, 1], hated: [shorts, -1], name: [() => 0, 1] }[list.includes(sort) ? sort : list[0]];
   return (a, b) => { const x = value(a), y = value(b); return (x == null) - (y == null) || (x != null && (x - y) * up) || a.name.localeCompare(b.name); };
 }
+/** The orders that start with the least leave out those with nothing until asked: { none(x), word }, or null for other orders. */
+export const emptyOnes = (phase, sort) => (sort === 'least' ? { none: (x) => !x.pledged, word: 'invested' } : sort === 'fewest' ? { none: (x) => !x.holders, word: phase === 'ipo' ? 'investors' : 'holders' } : null);
