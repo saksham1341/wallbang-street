@@ -134,7 +134,12 @@ export function tradeWords(t) {
   if (t.reason === 'swap') return { verb: t.side === 'sell' || t.side === 'cover' ? 'moved out of' : 'moved into', note: 'roster change' };
   return { verb: VERB[t.side] || t.side, note: '' };
 }
-export const search = (q) => { const f = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), want = f(q).trim(); return (...texts) => !want || texts.some((t) => f(t).includes(want)); };
+const flat = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const search = (q) => { const want = flat(q).trim(); return (...texts) => !want || texts.some((t) => flat(t).includes(want)); };
+/** The letters on a team's card, to search by. */
+export const lettersOf = (team) => (team ? teamLook(team).mono : '');
+/** Orders teams whose letters are exactly what was typed before the rest: TH is Team Heretics, not everyone with a "th". */
+export const lettersFirst = (q) => { const want = flat(q).trim(), is = (team) => Boolean(want) && flat(lettersOf(team)) === want; return (a, b) => is(b) - is(a); };
 /** The most one pledge may be set to, given everything already pledged. */
 export function pledgeMax({ rules, cash, pledges, target, id, players, playersOf }) {
   const was = pledges.find((p) => p.target === target && p.id === id)?.coins || 0, cap = rules.startCash * rules.maxOnePlayer;

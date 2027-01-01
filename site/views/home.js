@@ -1,5 +1,5 @@
 // Home: the IPO board while pledging, a countdown before and after it, the market once trading opens, the podium at the end.
-import { h, fill, link, api, coins, count, cash, price, change, search, day, dayTime, percent, isThin } from '../lib.js';
+import { h, fill, link, api, coins, count, cash, price, change, search, lettersOf, lettersFirst, day, dayTime, percent, isThin } from '../lib.js';
 import { state, now, nameOf, playersOf } from '../store.js';
 import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState, pot } from '../ui.js';
 import { get } from '../api.js';
@@ -116,8 +116,8 @@ function setAside(phase, all, of, repaintAll) {
 const playersIn = (team) => state.teams.get(team)?.players || [];
 function marketList(phase, repaintAll) {
   const has = search(f.q), team = kindOf(phase) === 'teams', my = f.mine && phase === 'ipo' && state.me?.pledges.length ? new Set(state.me.pledges.flatMap((p) => (p.target === 'team' ? playersIn(p.id) : [p.id]))) : null;
-  const by = sorter(phase, kindOf(phase), sortOf(phase), (id) => state.stocks.get(id));
-  const all = (team ? state.market.teams.filter((t) => inTier(t) && (!f.region || t.region === f.region) && has(t.name, ...t.players.map((id) => nameOf('stock', id)))) : state.market.stocks.filter((s) => (!my || my.has(s.id)) && inTier(state.teams.get(s.team)) && (!f.region || s.region === f.region) && has(s.name, teamName(s)))).sort((a, b) => (a.status === 'ipo' ? -1 : 0) - (b.status === 'ipo' ? -1 : 0) || by(a, b) || a.name.localeCompare(b.name));
+  const by = sorter(phase, kindOf(phase), sortOf(phase), (id) => state.stocks.get(id)), first = lettersFirst(f.q);
+  const all = (team ? state.market.teams.filter((t) => inTier(t) && (!f.region || t.region === f.region) && has(t.name, lettersOf(t.name), ...t.players.map((id) => nameOf('stock', id)))) : state.market.stocks.filter((s) => (!my || my.has(s.id)) && inTier(state.teams.get(s.team)) && (!f.region || s.region === f.region) && has(s.name, teamName(s), lettersOf(teamName(s))))).sort((a, b) => first(team ? a.name : teamName(a), team ? b.name : teamName(b)) || (a.status === 'ipo' ? -1 : 0) - (b.status === 'ipo' ? -1 : 0) || by(a, b) || a.name.localeCompare(b.name));
   if (!all.length) return emptyState('Nobody by that name', 'Try fewer letters, or another region.');
   const [list, line] = setAside(phase, all, (x) => x, repaintAll);
   return [line, h('div.grid', { class: team ? 'teams' : '' }, list.slice(0, f.shown).map(team ? teamCard : playerCard)),
@@ -126,12 +126,12 @@ function marketList(phase, repaintAll) {
 
 function ipoBoard(phase, repaintAll) {
   const has = search(f.q), pledges = state.me?.pledges || [], onTeam = (id) => pledges.find((p) => p.target === 'team' && p.id === id), onStock = (id) => pledges.find((p) => p.target === 'stock' && p.id === id);
-  const sort = sortOf(phase), order = sorter(phase, 'teams', sort);
+  const sort = sortOf(phase), order = sorter(phase, 'teams', sort), first = lettersFirst(f.q);
   const loose = state.market.stocks.filter((s) => !state.teams.has(s.team));
   const groups = state.market.teams.map((t) => ({ t, players: t.players.map((id) => state.stocks.get(id)).filter(Boolean) })).concat(loose.length ? [{ t: { id: null, name: 'No team', region: '', pledged: 0 }, players: loose }] : [])
-    .map((g) => ({ ...g, players: has(g.t.name) ? g.players : g.players.filter((s) => has(s.name)) }))
+    .map((g) => ({ ...g, players: has(g.t.name, g.t.id && lettersOf(g.t.name)) ? g.players : g.players.filter((s) => has(s.name)) }))
     .filter(({ t, players }) => players.length && inTier(t) && (!f.region || t.region === f.region) && (!f.mine || !pledges.length || onTeam(t.id) || players.some((s) => onStock(s.id))))
-    .sort((a, b) => (a.t.id == null) - (b.t.id == null) || (sort === 'name' && (a.t.tier === 'qualifier') - (b.t.tier === 'qualifier')) || order(a.t, b.t));
+    .sort((a, b) => first(a.t.id && a.t.name, b.t.id && b.t.name) || (a.t.id == null) - (b.t.id == null) || (sort === 'name' && (a.t.tier === 'qualifier') - (b.t.tier === 'qualifier')) || order(a.t, b.t));
   if (!groups.length) return emptyState('Nobody by that name', 'Try fewer letters, or another region.');
   const [list, line] = setAside(phase, groups, (g) => g.t, repaintAll);
   return [line, h('div.rosters', list.slice(0, f.shown * 2).map(({ t, players }) => {

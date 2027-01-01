@@ -106,3 +106,8 @@ test('a team shows its official short name, else letters from its name', async (
   const { teamLook, learnColours } = await import('../site/lib.js'); learnColours([{ name: 'FNATIC', colours: null, tag: 'FNC' }, { name: 'Paper Rex', colours: ['#ECE8E1', '#0B0B0D'], tag: 'PRX' }, { name: 'Gen.G Esports', colours: ['#D2B984', '#0B0B0D'], tag: null }]);
   assert.deepEqual(['FNATIC', 'Paper Rex', 'Gen.G Esports', 'Sentinels'].map((n) => teamLook(n).mono), ['FNC', 'PRX', 'GG', 'SEN']); assert.equal(teamLook('Paper Rex').colour, '#ECE8E1'); learnColours([]);
 });
+test('teams are found by their letters, and an exact match comes first', async () => {
+  const { search, lettersOf, lettersFirst, learnColours } = await import('../site/lib.js'); learnColours([{ name: 'Gentle Mates', tag: 'M8' }, { name: 'Team Heretics', tag: 'TH' }, { name: 'KRÜ Esports', tag: 'KRÜ' }]);
+  const found = (q, n) => search(q)(n, lettersOf(n)); assert.ok(found('m8', 'Gentle Mates')); assert.ok(found('kru', 'KRÜ Esports')); assert.ok(!found('m8', 'Team Heretics')); assert.ok(found('', 'Anyone'));
+  assert.deepEqual(['100 Thieves', 'Team Heretics', 'Xth'].sort(lettersFirst('th')), ['Team Heretics', '100 Thieves', 'Xth']); assert.deepEqual(['B', 'A'].sort(lettersFirst('')), ['B', 'A']); assert.equal(lettersOf(null), ''); assert.equal(lettersFirst('?')(null, 'A'), 0); learnColours([]);
+});
