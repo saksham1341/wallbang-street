@@ -6,13 +6,14 @@ import { block, coin, money, moveChip, openFor, actButton, loginButton, emptySta
 
 const SORTS = { big: ['Biggest', (a, b) => size(b) - size(a)], small: ['Smallest', (a, b) => size(a) - size(b)], up: ['Best profit', (a, b) => (b.profit || 0) - (a.profit || 0)], down: ['Worst profit', (a, b) => (a.profit || 0) - (b.profit || 0)], name: ['A to Z', (a, b) => nameOf(a.target, a.id).localeCompare(nameOf(b.target, b.id))] };
 const WORDS = { start: ['Starting coins'], invest: ['Invested in'], back: ['Took back from'], buy: ['Bought'], sell: ['Sold'], short: ['Shorted'], cover: ['Closed short on'], match: ['Match payout:'], closed: ['Short closed:'], roster: ['Roster change:'], correction: ['Correction'] };
+const PAGE = 24; // lines of the wallet history to begin with
 const size = (p) => p.value ?? p.coins;
 let sorted = 'big'; // kept while you look at a player and come back
 
 export default function portfolio(root) {
   const el = h('div'); root.append(el);
   let box, offered, seen = null, asked = 0;
-  const ledger = h('section.panel.ledger', { hidden: true }), held = { lines: [], older: null };
+  const ledger = h('section.panel.ledger', { hidden: true }), held = { lines: [], older: null, shown: PAGE };
   function sortBox(profits) { // the same box for as long as it offers the same, so that it isn't closed under someone's finger
     if (offered !== profits) { offered = profits; box = h('label.sort', h('span', 'Sort'), h('select', { 'aria-label': 'Sort by', onchange: (e) => { sorted = e.target.value; paint(); } }, Object.entries(SORTS).filter(([k]) => profits || !['up', 'down'].includes(k)).map(([k, [t]]) => h('option', { value: k, selected: k === sorted }, t)))); }
     return box;
@@ -39,17 +40,21 @@ export default function portfolio(root) {
     const mine = ++asked;
     try {
       const w = await get(`${api('wallet')}${part == null ? '' : `?part=${part}`}`); if (mine !== asked) return;
-      held.lines = part == null ? w.lines : [...held.lines, ...w.lines]; held.older = w.older; paintWallet();
+      const known = part == null && held.lines.length ? w.lines.findIndex((l) => JSON.stringify(l) === JSON.stringify(held.lines[0])) : -1;
+      if (part != null) { held.lines = [...held.lines, ...w.lines]; held.older = w.older; }
+      else if (known >= 0) held.lines = [...w.lines.slice(0, known), ...held.lines]; // only what is new: what was opened stays open
+      else Object.assign(held, w);
+      paintWallet();
     } catch { if (part == null) seen = null; }
   }
   function paintWallet() {
     ledger.hidden = !held.lines.length;
-    repaint(ledger, h('h2', 'Wallet history'), h('ul', held.lines.map((l) => {
+    repaint(ledger, h('h2', 'Wallet history'), h('ul', held.lines.slice(0, held.shown).map((l) => {
       const [word, after] = WORDS[l.kind], x = l.id && thing(l.target, l.id), name = l.id && nameOf(l.target, l.id);
       return h('li', l.id ? badge(l.target === 'team' ? name : teamName(x || {}) || '') : h('span.badge.own', coin()),
         h('p', word, l.id && [word && ' ', h('a', { href: link(l.target === 'team' ? 'team' : 'player', l.id) }, name)], after, h('small', dayTime(l.at), l.fee > 0 && ` · fee ${cash(l.fee)}`)),
         h('span.sum', h('b', { class: l.coins < 0 ? 'down' : 'up' }, signed(l.coins)), h('small', h('span.sr', 'left in the wallet: '), cash(l.left))));
-    })), held.older != null && h('button.btn.ghost', { type: 'button', 'data-k': 'older', onclick: () => readWallet(held.older) }, 'Show older'));
+    })), (held.lines.length > held.shown || held.older != null) && h('div.actions.center', h('button.btn.ghost', { type: 'button', 'data-k': 'older', onclick: () => { held.shown += PAGE * 2; paintWallet(); if (held.lines.length < held.shown && held.older != null) readWallet(held.older); } }, 'Show more')));
   }
   function card(p) {
     const x = thing(p.target, p.id), team = p.target === 'team', short = p.side === 'short', name = nameOf(p.target, p.id), can = x && openFor(p.target, x) === 'trade', first = p.players.filter((q) => q.closesAtPrice);
