@@ -78,7 +78,7 @@ test('during a match its players and both teams are locked, others are not, and 
 test('results: role, stats and the win together', () => {
   assert.equal(roleOf(['Jett', 'Raze', 'Omen']), 'duelist'); assert.equal(roleOf(['KAY/O']), 'initiator'); assert.equal(roleOf(['Someone New']), 'any');
   const p = (kills, deaths, acs, won) => resultOf({ kills, deaths, acs, won, agents: ['Jett'] });
-  assert.equal(p(50, 28, 280, true), 'star'); assert.equal(p(32, 30, 215, true), 'quiet'); assert.equal(p(36, 29, 240, true), 'good'); assert.equal(p(20, 38, 140, false), 'disaster'); assert.equal(p(50, 30, 270, false), 'quiet'); assert.equal(p(0, 0, 0, false), 'disaster');
+  assert.equal(p(50, 28, 280, true), 'star'); assert.equal(p(32, 30, 215, true), 'quiet'); assert.equal(p(36, 29, 240, true), 'good'); assert.equal(p(20, 38, 140, false), 'disaster'); assert.equal(p(50, 30, 270, false), 'good'); assert.equal(p(0, 0, 0, false), 'disaster');
 });
 
 const TEAMS = ['A', 'B', 'C'].map((t) => ({ team: t, region: 'EMEA', players: [0, 1, 2, 3, 4].map((i) => ({ id: `${t.toLowerCase()}${i}`, name: `${t}-${i}` })) }));
@@ -117,6 +117,13 @@ test('the K/D and ACS shown for each result are enough for it, and just short of
   for (const [role, m] of Object.entries(marks())) for (const [result, [kd, acs]] of Object.entries(m)) {
     const won = result === 'star' || result === 'good', back = won ? -1 : 1, at = (k, a) => resultOf({ kills: Math.round(k * 1e4), deaths: 1e4, acs: a, agents: [who[role]], won });
     assert.equal(at(kd, acs), result, `${role} ${result}`); assert.notEqual(at(kd + back * 0.02, acs + back * 2), result, `${role} just short of ${result}`);
-    assert.equal(resultOf({ kills: Math.round(kd * 1e4), deaths: 1e4, acs, agents: [who[role]], won: !won }), 'quiet', `${role} ${result} the other way round`);
+    assert.equal(resultOf({ kills: Math.round(kd * 1e4), deaths: 1e4, acs, agents: [who[role]], won: !won }), result === 'star' ? 'good' : 'quiet', `${role} ${result} the other way round`);
+  }
+});
+
+test('a win never drops the price, however bad the game; a loss never pops off, however good', async () => {
+  const { resultOf } = await import('../src/form.mjs');
+  for (const agents of [['jett'], ['sova'], ['omen'], ['cypher'], []]) {
+    assert.equal(resultOf({ kills: 0, deaths: 60, acs: 0, agents, won: true }), 'quiet'); assert.equal(resultOf({ kills: 90, deaths: 5, acs: 600, agents, won: false }), 'good');
   }
 });
