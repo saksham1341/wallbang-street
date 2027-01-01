@@ -8,7 +8,7 @@ import { locks } from './engine/company.mjs';
 import { RULES } from './service.mjs';
 import { FIXED, datesOf, limitsOf } from './owner.mjs';
 
-const HOUR = 36e5, DAY = 24 * HOUR, SLOT = 15 * 6e4, DAYS = 15, PART = 500, READ = 2000, MOST = 40_000, SPAN = 5000, FRESH = 15_000, LATE = 5 * HOUR;
+const HOUR = 36e5, DAY = 24 * HOUR, SLOT = 15 * 6e4, DAYS = 15, PART = 500, READ = 2000, MOST = 40_000, SPAN = 5000, FRESH = 5000, LATE = 5 * HOUR;
 const coins = (x) => Math.round(x / 1e4) / 100;
 const who = (m, id) => { const a = m.accounts.get(id); return { id, name: a?.name ?? 'someone', avatar: a?.avatar ?? null }; };
 const text = (q, k) => (typeof q[k] === 'string' ? q[k].trim() : '');
@@ -143,7 +143,7 @@ const PAGES = {
     for (const a of all) if (a.createdAt > from) { const t = Math.floor(a.createdAt / SLOT) * SLOT; (slots[t] ??= [0, 0, 0])[0]++; }
     const market = s.market();
     return { now: s.now(), phase: s.phase, people: all.length, invested: market.money, frozen: all.filter((a) => a.frozen).length, excluded: all.filter((a) => a.excluded).length, halt: m.halt ?? {}, next: datesOf(s).find((d) => !d.past) ?? null,
-      slots, counting: act.upto < s.lastSeq, events: s.lastSeq, readAt: s.readAt ?? null, rosters: { paused: m.roster.paused, waiting: Object.keys(m.roster.pending).length, running: [...m.swaps.values()].filter((w) => w.status === 'running').length }, attention: attention(s, feeders) };
+      slots, counting: s.lastSeq - act.upto > READ, events: s.lastSeq, readAt: s.readAt ?? null, rosters: { paused: m.roster.paused, waiting: Object.keys(m.roster.pending).length, running: [...m.swaps.values()].filter((w) => w.status === 'running').length }, attention: attention(s, feeders) };
   },
   /** q: q (name or id), show (frozen, excluded, feeding), sort, dir, offset, limit. */
   people(s, q) {

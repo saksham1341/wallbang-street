@@ -14,7 +14,7 @@ import how from './views/how.js';
 import recap from './views/recap.js';
 
 const VIEWS = { front, home, player, team, portfolio, boards, profile, recap, how, lost: (root) => { root.append(emptyState('Wrong site', 'Nothing here. Rotate back to the market.', h('a.btn', { href: link() }, 'Back to the market'))); return {}; } };
-const main = document.querySelector('main'), bar = document.getElementById('notices'), user = document.getElementById('user'), menu = document.getElementById('menu'), admin = h('div', { id: 'admin', hidden: true });
+const main = document.querySelector('main'), bar = document.getElementById('notices'), user = document.getElementById('user'), menu = document.getElementById('menu'), admin = h('div', { id: 'admin', hidden: true }), admin2 = h('a', { id: 'admin2', href: '/admin' }, 'Admin'); // in the bar; on a phone in the menu
 user.before(admin);
 let view = {}, route = null;
 
@@ -49,7 +49,7 @@ function paintUser() {
   const me = state.me;
   fill(user, !state.meKnown ? null : me ? h('a.me', { href: link('portfolio'), 'aria-label': `${me.name}, ${cash(me.cash)} coins to spend` }, face(me), h('span', coin(), cash(me.cash))) : h('button.btn.big', { type: 'button', onclick: askLogin }, 'Log in'));
   document.getElementById('logout').hidden = !me;
-  fill(admin, me?.admin && h('a', { href: '/admin' }, 'Admin')); admin.hidden = !me?.admin;
+  fill(admin, me?.admin && h('a', { href: '/admin' }, 'Admin')); admin.hidden = !me?.admin; if (me?.admin) menu.lastElementChild.prepend(admin2); else admin2.remove();
   const mine = document.getElementById('mine'); mine.hidden = !me; if (me) mine.href = link('profile', me.id);
 }
 function paintNotices() {

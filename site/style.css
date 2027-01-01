@@ -68,7 +68,7 @@ nav a[aria-current]{color:#fff;border-color:var(--red)}
 nav svg{width:18px;height:18px;fill:currentColor;display:none}
 .discord{display:flex;align-items:center;gap:8px;height:60px;padding:0 14px;margin:0 auto 0 -16px;border-bottom:4px solid transparent;text-decoration:none;font:600 16px var(--mono);color:var(--bone-2)} .discord:hover{color:#fff} .discord svg{width:22px;height:22px;fill:currentColor} .front .discord{margin:0 0 0 auto}
 #user .me{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 18px var(--mono);min-height:44px}
-#admin a{display:flex;align-items:center;min-height:44px;padding:0 12px;font:600 15px var(--mono);text-decoration:none;box-shadow:inset 0 0 0 2px var(--line)} #admin a:hover{box-shadow:inset 0 0 0 2px currentColor}
+#admin a{display:flex;align-items:center;min-height:44px;padding:0 12px;font:600 15px var(--mono);text-decoration:none;box-shadow:inset 0 0 0 2px var(--line)} #admin a:hover{box-shadow:inset 0 0 0 2px currentColor} #menu #admin2{display:none}
 #user{flex:none;white-space:nowrap} nav a{white-space:nowrap}
 #user .btn{min-height:44px;padding:0 16px;font-size:15px}
 #menu{position:relative}
@@ -323,6 +323,7 @@ main>div>.panel{margin-top:44px}
 @media (max-width:1000px){ .bar{gap:10px} .brand{font-size:26px} nav a{padding:0 7px} .discord{padding:0 11px;margin-left:-8px} .discord span{display:none} }
 @media (max-width:380px){ #user .me>:first-child{display:none} }
 @media (max-width:760px){
+  #admin{display:none} #menu #admin2{display:block}
   .bar{padding:0 8px 0 16px;gap:4px;height:56px} .brand{font-size:22px}
   .discord,.front .discord{margin:0 0 0 auto;padding:0;border:0;width:44px;height:44px;justify-content:center} .discord span{display:none}
   nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--ink);border-top:1px solid var(--line);gap:0;padding-bottom:env(safe-area-inset-bottom)}
