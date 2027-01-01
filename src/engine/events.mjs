@@ -7,6 +7,7 @@ import { setPledge, followTeams, closeIpo, openTrading, closeListings } from './
 import { startSwap, runSlice, cancelSwap } from './swap.mjs';
 import { rebase } from './basket.mjs';
 import { playMatch } from './company.mjs';
+import { OWNER, release } from './owner.mjs';
 
 const HOUR = 36e5;
 const need = (m, t, id) => m[t].get(id) || (() => { throw new OrderError('gone', `No such ${t.slice(0, -1)}.`); })();
@@ -53,7 +54,7 @@ export const HANDLERS = {
   /** What is scheduled: { id: { at, teams } }. Trading in these teams stops when their match starts. */
   'matches-set': (m, e) => { m.matches = e.data.matches; },
   /** A match is over: its players' companies earn or sell, and trading goes on. */
-  'match-played': (m, e) => { const { [e.data.id]: _, ...rest } = m.matches; m.matches = rest; return playMatch(m, Object.fromEntries(e.data.players.map((p) => [p.id, p.result]))); },
+  'match-played': (m, e) => { const { [e.data.id]: _, ...rest } = m.matches; m.matches = rest; release(m, e.data.id); return playMatch(m, Object.fromEntries(e.data.players.map((p) => [p.id, p]))); },
   'season-ended': (m) => { m.phase = 'ended'; },
   // these only move the charts and boards on (src/service.mjs)
   'hour-passed': () => {}, 'checkpoint-closed': () => {}, corrected: () => {}, 'player-relabelled': () => {},
@@ -82,6 +83,7 @@ export const HANDLERS = {
   'account-excluded': (m, e) => { need(m, 'accounts', e.data.id); edit(m, 'accounts', e.data.id).excluded = e.data.on; },
   'stock-frozen': (m, e) => { need(m, 'stocks', e.data.id); edit(m, 'stocks', e.data.id).frozen = e.data.on; },
   'rule-changed': (m, e) => { m.params = { ...m.params, [e.data.key]: e.data.value }; },
+  ...OWNER,
   'checkpoint-moved': (m, e) => { m.closes = { ...m.closes, [e.data.id]: e.data.closesAt }; },
 };
 

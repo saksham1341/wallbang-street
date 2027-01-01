@@ -11,10 +11,13 @@ function toy() {
   paint();
   return h('div.toy', h('p', h('b', 'Try it: '), 'drag to send in the fans.'), out, h('div.bar', bar), range, said, h('p.quiet', 'In this example, every 1,000 coins moves the price by 1.'));
 }
-const marks = (t) => h('div.marks', h('h3', t.title), h('div.wide', h('table', h('thead', h('tr', t.head.map((x, i) => h('th', { scope: 'col' }, x, t.under[i] && h('small', t.under[i]))))), h('tbody', t.rows.map(([role, ...cells]) => h('tr', h('th', { scope: 'row' }, role), cells.map((c) => { const [kd, acs] = c.split(' / '); return h('td', h('span', kd), h('i', ' / '), h('span', acs)); })))))), t.notes.map((n) => h('p.quiet', n)));
+const tone = (c) => (c.startsWith('+') ? 'up' : c.startsWith('Price') ? 'down' : '');
+/** A cell's two parts go under each other on phones. */
+const cell = (c) => { const [a, sep, b] = c.split(/( \/ |, )/); return h('td', { class: tone(c) }, h('span', a), b && [h('i', sep), h('span', b)]); };
+const marks = (t) => h('div.marks', h('h3', t.title), h('div.wide', h('table', h('thead', h('tr', t.head.map((x) => (x ? h('th', { scope: 'col' }, x) : h('td'))))), h('tbody', t.rows.map(([name, ...cells]) => h('tr', h('th', { scope: 'row' }, name), cells.map(cell)))))), t.notes.map((n) => h('p.quiet', n)));
 export default function how(root) {
-  root.append(h('h1.page', 'How it works'), h('p.lede', `You get ${coins(state.market.rules.startCash)} fake coins. Buy the pros you believe in. When they pop off, you get paid. When they flop, the price crashes.`),
-    h('div.steps', questions(state.market).map(({ id, q, a, table }) => h('section.step', { id }, h('h2', q), h('div', a.map((t, i) => h('p', { class: id === 'against' && i === 1 ? 'risk' : '' }, id === 'results' && /^[A-Z][a-z ]+: /.test(t) ? [h('b', t.slice(0, t.indexOf(':') + 1)), t.slice(t.indexOf(':') + 1)] : t)), id === 'price' && toy(), table && marks(table))))),
+  root.append(h('h1.page', 'How it works'), h('p.lede', `You get ${coins(state.market.rules.startCash)} fake coins. Buy the pros you believe in. When they win, you get paid. When they pop off, you get paid big. When they flop, the price crashes.`),
+    h('div.steps', questions(state.market).map(({ id, q, a, tables }) => h('section.step', { id }, h('h2', q), h('div', a.map((t, i) => h('p', { class: id === 'against' && i === 1 ? 'risk' : '' }, id === 'results' && /^[A-Z][a-z ]+: /.test(t) ? [h('b', t.slice(0, t.indexOf(':') + 1)), t.slice(t.indexOf(':') + 1)] : t)), id === 'price' && toy(), tables?.map(marks))))),
     h('div.actions', state.me ? h('a.btn.big', { href: link() }, 'To the players') : loginButton()));
   return {};
 }

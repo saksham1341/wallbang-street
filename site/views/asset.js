@@ -1,5 +1,5 @@
 // A player's page and a team's page: price, line, what you hold, what others did.
-import { h, fill, link, api, coins, price, signed, percent, count, calendarTeam, dayTime, RESULT } from '../lib.js';
+import { h, fill, link, api, coins, price, signed, percent, count, calendarTeam, dayTime, resultWords } from '../lib.js';
 import { state, now, thing, nameOf, matchFor } from '../store.js';
 import { get } from '../api.js';
 import { chart } from '../chart.js';
@@ -56,7 +56,7 @@ function page(root, target, id) {
       if (nothing) { graph.hidden = true; latest.hidden = true; return; }
       line = chart({ points: d.points, base: isTeam ? 100 : x.openPrice, baseLabel: isTeam ? 'Started at' : 'Opened at', label: x.name });
       fill(graph, h('h2', isTeam ? 'Team level' : 'Price so far'), line.el); fill(latest, h('h2', 'Latest moves'), feed(d.trades, { hideWhat: target }));
-      form.hidden = !d.results?.length; if (d.results?.length) fill(form, h('h2', 'Results'), h('ul.results', d.results.map((r) => { const [word, did] = RESULT[r.result], i = r.score && r.won != null && (r.won === (r.score[0] > r.score[1]) ? 0 : 1); return h('li', { class: r.result }, h('b', word), h('span', did(state.market.rules)), h('span.quiet', `v ${r.teams[i === 1 ? 0 : 1]}${r.score ? ` ${i === 1 ? [...r.score].reverse().join(':') : r.score.join(':')}` : ''}`), h('span.quiet', `${r.kills}/${r.deaths} · ${r.acs} ACS`), h('small', dayTime(r.at))); })));
+      form.hidden = !d.results?.length; if (d.results?.length) fill(form, h('h2', 'Results'), h('ul.results', d.results.map((r) => { const [word, did] = resultWords(r, state.market.rules), i = r.score && r.won != null && r.score[0] !== r.score[1] ? (r.won === (r.score[0] > r.score[1]) ? 0 : 1) : r.teams.indexOf(x.team); return h('li', { class: r.result === 'quiet' && r.won ? 'won' : r.result }, h('b', word), h('span', did), h('span.quiet', `v ${r.teams[i === 1 ? 0 : 1]}${r.score ? ` ${i === 1 ? [...r.score].reverse().join(':') : r.score.join(':')}` : ''}`), r.kills != null && h('span.quiet', `${r.kills}/${r.deaths} · ${r.acs} ACS`), h('small', dayTime(r.at))); })));
     } catch (e) {
       if (gone) return;
       fill(graph, h('h2', isTeam ? 'Team level' : 'Price so far'), h('p', e.message), h('button.btn.ghost', { type: 'button', onclick: load }, 'Try again')); fill(latest);

@@ -143,7 +143,10 @@ export const lettersOf = (team) => (team ? teamLook(team).mono : '');
 /** Orders teams whose letters are exactly what was typed before the rest: TH is Team Heretics, not everyone with a "th". */
 export const lettersFirst = (q) => { const want = flat(q).trim(), is = (team) => Boolean(want) && flat(lettersOf(team)) === want; return (a, b) => is(b) - is(a); };
 /** How a match went for a player, and what that did. */
-export const RESULT = { star: ['Popped off', (r) => `+${coins(r.earnStar / 2)} coins a share`], good: ['Good', (r) => `+${coins(r.earnGood / 2)} coins a share`], quiet: ['Quiet', () => ''], flop: ['Flop', () => 'Price dropped'], disaster: ['Disaster', () => 'Price crashed'] };
+export function resultWords({ result, won }, r) {
+  const paid = ((won ? r.earnWin : 0) + (result === 'star' ? r.earnStar : 0)) / 2;
+  return [{ star: 'Popped off', flop: 'Flop', disaster: 'Disaster' }[result] ?? (won ? 'Won' : 'Quiet'), paid ? `+${coins(paid)} coins a share` : { flop: 'Price dropped', disaster: 'Price crashed' }[result] ?? ''];
+}
 /** The most one pledge may be set to. */
 export function pledgeMax({ cash, pledges, target, id }) {
   const was = pledges.find((p) => p.target === target && p.id === id)?.coins || 0;

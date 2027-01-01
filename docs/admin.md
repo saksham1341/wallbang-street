@@ -2,6 +2,12 @@
 
 Every endpoint here needs the login of someone in `ADMIN_IDS` (Discord user ids, comma separated). For anyone else it does not exist.
 
+## The page: `/admin`
+
+Everything below can be done there, each action after a confirmation that says what will happen; most ask for a note, which stays in the log. Its files are in `worker/admin/` and not in `site/`, because files in `site/` are served to anyone without asking the Worker. For everyone but an admin `/admin` is the usual "wrong address" page, and only an admin's `/api/me` has `admin: true`, which shows the link in the top bar.
+
+It reads `GET /api/admin/<overview|people|person|log|rosters|matches|season|names>` (`src/overview.mjs`): worked out from memory, and from counts that read each event once. "Same top holder" on a person compares whose holdings their buys add to: numbers to look into, not proof of anything.
+
 ## The event log
 
 Everything that happens is one event in an append-only log: joining, pledges, orders, each slice of a roster swap, roster changes seen on the wiki, hours passing, checkpoints closing, and everything done here. An order's event also keeps what it did: fills, fees, forced closes. All other data (balances, prices, charts, leaderboards) is worked out from the log, by `src/engine/events.mjs`. Nothing else may change the market.
@@ -38,6 +44,23 @@ Changing engine code changes what a replay gives. After an engine change, run `v
 | `move-checkpoint` | `{ id, closesAt }` (ms) |
 | `usage` | `{}`: requests, rows written and rows read today, against Cloudflare's free limits |
 | `set-rule` | `{ key, value }`, for example `fee` |
+
+These are events too (`src/engine/owner.mjs`, checked in `src/owner.mjs`), need a `note`, and can be taken back with `fix`:
+
+| Action | Body |
+|---|---|
+| `halt` (everyone; matches, roster changes and the clock go on) | `{ what: 'trading' or 'investing', on }` |
+| `give-coins` (negative takes; never below 0 cash) | `{ id, coins }` |
+| `lock-match`, `unlock-match`, `follow-schedule` | `{ id }` or `{ teams }`, with `hours` to lock |
+| `set-result` (enter, or correct with `void`) | `{ id, teams or void, players: [{ id, result }], score }` |
+| `add-player`, `rename-player` (`name: null`: the wiki's again) | `{ id, name }` |
+| `lineup` (a roster change when trading is open, at once during the IPO) | `{ team, out, in: { id, name } }` |
+| `hold-team` (keep the line-up whatever the wiki says) | `{ id, on }` |
+| `change-team` | `{ id, set: { name, tag, region, colours, tier } }` |
+| `approve-change` (one waiting change) | `{ key }` |
+| `move-date` (only to a time to come) | `{ id: 'ipoEnd' or 'open', at }` (ms) |
+
+`read-rosters` `{}` reads the wiki's rosters now; `post` `{ text }` writes in #market.
 
 Until the IPO closes, team investments follow the team's lineup (`team-pledges-followed` in the log): same coins, split over its players of now.
 

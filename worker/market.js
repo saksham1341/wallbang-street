@@ -10,7 +10,7 @@ import { daily } from '../src/news.mjs';
 import { server, ask, post } from './discord.js';
 import { fillWithCrowd } from './dev.js';
 
-const CALLS = new Set(['market', 'stock', 'team', 'boards', 'profile', 'recap', 'mine', 'share', 'me', 'quote', 'order', 'pledge', 'admin', 'events', 'backup', 'restore']);
+const CALLS = new Set(['market', 'stock', 'team', 'boards', 'profile', 'recap', 'mine', 'share', 'me', 'quote', 'order', 'pledge', 'admin', 'events', 'backup', 'restore', 'desk']);
 // Cloudflare's free plan stops these at a daily limit (shared with the owner's other sites) and the market with them
 const LIMITS = { calls: [100_000, 'requests'], rows: [100_000, 'rows written'], reads: [5_000_000, 'rows read'] }, WARN = 0.7;
 const WRITES = new Set(['order', 'pledge', 'share']), TIGHT = 0.85;
@@ -85,10 +85,19 @@ export class Market extends DurableObject {
     if (!CALLS.has(name)) return { status: 404, body: { error: 'not_found', message: 'Not found.' } };
     if (WRITES.has(name) && !this.limiter.take(args[0], Date.now(), this.usage?.rows >= LIMITS.rows[0] * TIGHT)) return { status: STATUS.busy, body: { error: 'busy', message: 'That was a lot of orders. Try again in a moment.' } };
     this.#keep();
-    try { const body = name === 'restore' ? this.#restore(...args) : name === 'admin' && args[0] === 'usage' ? { ...this.usage, limits: Object.fromEntries(Object.entries(LIMITS).map(([k, [n]]) => [k, n])), sockets: this.ctx.getWebSockets().length } : this.service[name](...args); if (name === 'market') body.google = Boolean(this.env.GOOGLE_CLIENT_ID && this.env.GOOGLE_CLIENT_SECRET); this.#soon(); if (this.roles && (name === 'pledge' || name === 'order')) this.ctx.waitUntil(this.roles.check(args[0])); return { status: 200, body }; } catch (e) {
+    try { const body = name === 'restore' ? this.#restore(...args) : name === 'admin' && args[0] === 'usage' ? { ...this.usage, limits: Object.fromEntries(Object.entries(LIMITS).map(([k, [n]]) => [k, n])), sockets: this.ctx.getWebSockets().length } : this.service[name](...args); if (name === 'market') body.google = Boolean(this.env.GOOGLE_CLIENT_ID && this.env.GOOGLE_CLIENT_SECRET); this.#soon(); if (name === 'admin') this.ctx.waitUntil(this.wake()); /* a date may have moved */ if (this.roles && (name === 'pledge' || name === 'order')) this.ctx.waitUntil(this.roles.check(args[0])); return { status: 200, body }; } catch (e) {
       if (!(e instanceof OrderError)) { console.error(name, e.stack); return { status: 500, body: { error: 'broken', message: 'Something broke on our side. Nothing was traded.' } }; }
       return { status: STATUS[e.code] || 409, body: { error: e.code, message: e.message, ...(e.stockId ? { stockId: e.stockId } : {}), ...(e.max != null ? { max: e.max > 1 ? Math.floor(e.max / 1e4) / 100 : e.max } : {}) } };
     }
+  }
+  /** The owner wants the rosters read now: how many events that made. */
+  async readRosters() { const was = this.service.lastSeq, at = this.service.readAt; await this.poll(true); return this.service.readAt !== at ? { status: 200, body: { ok: true, events: this.service.lastSeq - was } } : { status: 502, body: { error: 'no_answer', message: 'The roster list did not answer.' } }; }
+  /** Say something in #market, exactly as written. */
+  async say(text, by) {
+    if (typeof text !== 'string' || !text.trim() || text.length > 1900) return { status: 400, body: { error: 'bad_request', message: 'Needs a text of up to 1,900 letters.' } };
+    if (!server(this.env)) return { status: 409, body: { error: 'no_bot', message: 'No Discord bot is set up here.' } };
+    if (!(await post(this.env, text))) return { status: 502, body: { error: 'no_answer', message: 'Discord did not take it. Nothing was posted.' } };
+    this.service.posted(text, by); return { status: 200, body: { ok: true } };
   }
   /** One page of a backup (scripts/restore.mjs), into a market nobody has invested in yet. Never over a used one. */
   #restore(page) {

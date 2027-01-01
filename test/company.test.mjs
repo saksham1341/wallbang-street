@@ -14,7 +14,7 @@ import { nodeSql } from '../src/store.mjs';
 import { resultOf, roleOf } from '../src/form.mjs';
 import { liveMarket, NOW, U, near, code, rng } from './helpers.mjs';
 
-const five = ['a', 'b', 'c', 'd', 'e'], P = (m, id) => priceOf(m, m.stocks.get(id)), play = (m, r) => transact(m, () => playMatch(m, r)).result;
+const five = ['a', 'b', 'c', 'd', 'e'], P = (m, id) => priceOf(m, m.stocks.get(id)), of = (r) => Object.fromEntries(Object.entries(r).map(([id, x]) => [id, x === 'win' ? { result: 'quiet', won: true } : { result: x, won: false }])), play = (m, r) => transact(m, () => playMatch(m, of(r))).result;
 const order = (accountId, side, x, id = 'a', target = 'stock') => ({ accountId, target, id, side, ...(side === 'buy' || side === 'short' ? { coins: x * U } : { fraction: x }) });
 const based = (m) => { transact(m, () => { for (const t of m.teams.keys()) { const ids = m.teams.get(t).members; edit(m, 'teams', t).basePrices = ids.map((x) => P(m, x)); } }); return m; };
 
@@ -37,7 +37,7 @@ test('everyone can still get out after any run of results, and no coin appears f
     for (let i = 0; i < 150; i++) {
       const who = users[Math.floor(r() * 4)], team = r() < 0.4, side = ['buy', 'sell', 'short', 'cover'][Math.floor(r() * 4)];
       try { trade(m, order(who, side, side === 'buy' || side === 'short' ? 20 + r() * 300 : r(), team ? 'T' : five[Math.floor(r() * 5)], team ? 'team' : 'stock'), NOW); } catch (e) { if (!e.code) throw e; }
-      if (i % 6 === 5) play(m, Object.fromEntries(five.map((x) => [x, ['star', 'good', 'quiet', 'flop', 'disaster'][Math.floor(r() * 5)]])));
+      if (i % 6 === 5) play(m, Object.fromEntries(five.map((x) => [x, ['star', 'win', 'quiet', 'flop', 'disaster'][Math.floor(r() * 5)]])));
       checkInvariants(m);
     }
     for (const s of m.stocks.values()) { const { k, F } = lineOf(m, s), net = s.longs - s.shorts; assert.ok(Number.isFinite(P(m, s.id)) && P(m, s.id) >= 0.009); if (net > 0) assert.ok(sellQuote(s.R, k, F, net).coins <= s.R, `seed ${seed}: ${s.id} can't pay everyone`); }
@@ -45,13 +45,13 @@ test('everyone can still get out after any run of results, and no coin appears f
 });
 test('a short gains from a crash and never pays or gets earnings', () => {
   const m = liveMarket(), v0 = accountValue(m, 'u'); trade(m, order('u', 'short', 500), NOW); const cash = m.accounts.get('u').cash;
-  play(m, { a: 'good' }); assert.equal(m.accounts.get('u').cash, cash); assert.ok(accountValue(m, 'u') < v0);
+  play(m, { a: 'win' }); assert.equal(m.accounts.get('u').cash, cash); assert.ok(accountValue(m, 'u') < v0);
   play(m, { a: 'disaster' }); assert.ok(accountValue(m, 'u') > v0 + 100); checkInvariants(m);
 });
 test('a team pays its holders for every player in it, and its index moves with them', () => {
   const m = based(liveMarket({ stocks: five, teams: { T: five } })); trade(m, order('u', 'buy', 1000, 'T', 'team'), NOW);
   const cash = m.accounts.get('u').cash, level = indexLevel(m, 'T'), n = five.map((x) => m.legs.get(`u|${x}|T`).n);
-  const r = play(m, { a: 'star', b: 'good', c: 'quiet', d: 'flop', e: 'quiet' });
+  const r = play(m, { a: 'star', b: 'win', c: 'quiet', d: 'flop', e: 'quiet' });
   near((m.accounts.get('u').cash - cash) / U, (20 * n[0] + 2.5 * n[1]) / U, 0.01); assert.ok(r.income.filter(([a]) => a === 'u').every(([, , t]) => t === 'T'));
   assert.ok(Math.abs(indexLevel(m, 'T') - level) > 0.1); checkInvariants(m);
   trade(m, order('u', 'sell', 1, 'T', 'team'), NOW); assert.ok(!m.legs.has('u|a|T'));
@@ -64,7 +64,7 @@ test('shorting a whole team wins when it collapses and loses when it pops off', 
 });
 test('a player nobody owns still moves, without coins', () => {
   const x = liveMarket(); transact(x, () => addStock(x, { id: 'b', name: 'b', status: 'live' }));
-  const minted = x.minted; transact(x, () => playMatch(x, { b: 'star' })); near(P(x, 'b'), 30); transact(x, () => playMatch(x, { b: 'disaster' })); near(P(x, 'b'), 15); assert.equal(x.minted, minted);
+  const minted = x.minted; transact(x, () => playMatch(x, of({ b: 'star' }))); near(P(x, 'b'), 30); transact(x, () => playMatch(x, of({ b: 'disaster' }))); near(P(x, 'b'), 15); assert.equal(x.minted, minted);
 });
 test('during a match its players and both teams are locked, others are not, and never for longer than lockHours', () => {
   const m = based(liveMarket({ stocks: [...five, 'z'], teams: { T: five, Z: ['z'] } })); transact(m, () => { for (const x of five) edit(m, 'stocks', x).teamId = 'T'; edit(m, 'stocks', 'z').teamId = 'Z'; });
@@ -78,7 +78,7 @@ test('during a match its players and both teams are locked, others are not, and 
 test('results: role, stats and the win together', () => {
   assert.equal(roleOf(['Jett', 'Raze', 'Omen']), 'duelist'); assert.equal(roleOf(['KAY/O']), 'initiator'); assert.equal(roleOf(['Someone New']), 'any');
   const p = (kills, deaths, acs, won) => resultOf({ kills, deaths, acs, won, agents: ['Jett'] });
-  assert.equal(p(50, 28, 280, true), 'star'); assert.equal(p(32, 30, 215, true), 'quiet'); assert.equal(p(36, 29, 240, true), 'good'); assert.equal(p(20, 38, 140, false), 'disaster'); assert.equal(p(50, 30, 270, false), 'good'); assert.equal(p(0, 0, 0, false), 'disaster');
+  assert.equal(p(50, 28, 280, true), 'star'); assert.equal(p(32, 30, 215, true), 'quiet'); assert.equal(p(36, 29, 240, true), 'quiet'); assert.equal(p(20, 38, 140, false), 'disaster'); assert.equal(p(50, 30, 270, false), 'star'); assert.equal(p(0, 0, 0, false), 'disaster');
 });
 
 const TEAMS = ['A', 'B', 'C'].map((t) => ({ team: t, region: 'EMEA', players: [0, 1, 2, 3, 4].map((i) => ({ id: `${t.toLowerCase()}${i}`, name: `${t}-${i}` })) }));
@@ -94,7 +94,7 @@ test('a match from start to finish: listed, locked, paid once, open again, and t
   s.setMatches([match()]); const seq = s.lastSeq; s.setMatches([match()]); assert.equal(s.lastSeq, seq, 'nothing new, nothing stored'); assert.equal(s.market().matches[0].id, 'K27_0001');
   buy('a1', 'before'); clock.t = S.open + 36e5; assert.throws(() => buy('a1', 'during'), code('locked')); buy('c1', 'other');
   const was = s.market().stocks.find((x) => x.id === 'a0').price, cash = s.me('0').cash; clock.t += 2 * 36e5; s.setMatches([ended()]);
-  const now = s.market(), a0 = now.stocks.find((x) => x.id === 'a0'); near(a0.price, was + 20, 0.01); assert.ok(s.me('0').cash > cash); assert.ok(s.me('0').earned > 0); assert.deepEqual(now.matches, []);
+  const now = s.market(), a0 = now.stocks.find((x) => x.id === 'a0'); near(a0.price, was + 22.5, 0.01); assert.ok(s.me('0').cash > cash); assert.ok(s.me('0').earned > 0); assert.deepEqual(now.matches, []);
   assert.ok(now.stocks.find((x) => x.id === 'b0').price < 15); assert.equal(s.stock('a0').results[0].result, 'star'); assert.equal(s.stock('a0').trades[0].who.name, 'Company'); buy('a1', 'after');
   const end = s.lastSeq; s.setMatches([ended()]); assert.equal(s.lastSeq, end, 'paid once'); assert.ok(said.some((l) => l.includes('A') && l.includes('2')), said.join(' / '));
   assert.equal(s.admin('verify').same, true); const again = make(); again.setMatches([ended()]); assert.equal(again.lastSeq, end, 'also after a restart');
@@ -113,17 +113,24 @@ test('recaps still add up when companies pay', () => {
 });
 
 test('the K/D and ACS shown for each result are enough for it, and just short of both is not', async () => {
-  const { marks, resultOf } = await import('../src/form.mjs'), who = { duelist: 'jett', initiator: 'sova', controller: 'omen', sentinel: 'cypher' };
+  const { marks } = await import('../src/form.mjs'), who = { duelist: 'jett', initiator: 'sova', controller: 'omen', sentinel: 'cypher' };
   for (const [role, m] of Object.entries(marks())) for (const [result, [kd, acs]] of Object.entries(m)) {
-    const won = result === 'star' || result === 'good', back = won ? -1 : 1, at = (k, a) => resultOf({ kills: Math.round(k * 1e4), deaths: 1e4, acs: a, agents: [who[role]], won });
-    assert.equal(at(kd, acs), result, `${role} ${result}`); assert.notEqual(at(kd + back * 0.02, acs + back * 2), result, `${role} just short of ${result}`);
-    assert.equal(resultOf({ kills: Math.round(kd * 1e4), deaths: 1e4, acs, agents: [who[role]], won: !won }), result === 'star' ? 'good' : 'quiet', `${role} ${result} the other way round`);
+    const back = result === 'star' ? -1 : 1, at = (k, a, won) => resultOf({ kills: Math.round(k * 1e4), deaths: 1e4, acs: a, agents: [who[role]], won });
+    assert.equal(at(kd, acs, false), result, `${role} ${result}`); assert.notEqual(at(kd + back * 0.02, acs + back * 2, false), result, `${role} just short of ${result}`);
+    assert.equal(at(kd, acs, true), result === 'star' ? 'star' : 'quiet', `${role} ${result} in a win`);
   }
 });
-
-test('a win never drops the price, however bad the game; a loss never pops off, however good', async () => {
-  const { resultOf } = await import('../src/form.mjs');
-  for (const agents of [['jett'], ['sova'], ['omen'], ['cypher'], []]) {
-    assert.equal(resultOf({ kills: 0, deaths: 60, acs: 0, agents, won: true }), 'quiet'); assert.equal(resultOf({ kills: 90, deaths: 5, acs: 600, agents, won: false }), 'good');
-  }
+test('a win pays everyone in the team on top of their own game, and never drops a price', () => {
+  const go = (x) => { const m = liveMarket(), b = P(m, 'a'); transact(m, () => playMatch(m, { a: x })); checkInvariants(m); return P(m, 'a') - b; };
+  near(go({ result: 'quiet', won: true }), 2.5, 0.01); near(go({ result: 'star', won: true }), 22.5, 0.01); near(go({ result: 'star', won: false }), 20, 0.01);
+  for (const result of ['flop', 'disaster']) { near(go({ result, won: true }), 2.5, 0.01); assert.ok(go({ result, won: false }) < 0); assert.equal(go({ result: 'quiet', won: null }), 0); }
+  for (const agents of [['jett'], []]) assert.equal(resultOf({ kills: 0, deaths: 60, acs: 0, agents, won: true }), 'quiet');
+});
+test('without numbers the win still counts, also for a teammate who is not in them; a walkover pays nobody', () => {
+  const { s, make } = market(), price = (id) => s.market().stocks.find((x) => x.id === id).price, a = price('a0'), a4 = price('a4'), b = price('b0');
+  s.setMatches([match()]); const win = { ...ended(), players: undefined, none: true, score: ['2', '1'] }; s.setMatches([win]);
+  near(price('a0'), a + 2.5, 0.01); near(price('a4'), a4 + 2.5, 0.01); assert.equal(price('b0'), b); assert.equal(s.stock('a0').results[0].won, true); assert.equal(s.stock('a0').results[0].kills, null);
+  s.setMatches([{ ...win, id: 'K27_0002', score: ['W', 'FF'] }]); near(price('a0'), a + 2.5, 0.01);
+  const part = ended(); s.setMatches([{ ...part, id: 'K27_0003', players: part.players.filter((p) => p.id !== 'a4') }]); near(price('a4'), a4 + 5, 0.01);
+  assert.equal(s.admin('verify').same, true); assert.equal(make().market().stocks.find((x) => x.id === 'a4').price, price('a4'));
 });

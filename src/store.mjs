@@ -7,6 +7,7 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS recs (tbl TEXT, id TEXT, json TEXT NOT NULL, PRIMARY KEY (tbl, id)) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, json TEXT NOT NULL) WITHOUT ROWID',
   `CREATE TABLE IF NOT EXISTS events ${EVENTS}`,
+  'CREATE INDEX IF NOT EXISTS events_type ON events (type, seq)', // matches, rule changes and the like are few among many orders
   'CREATE TABLE IF NOT EXISTS hours (at INTEGER PRIMARY KEY, json TEXT NOT NULL)', // { prices: { stock: price }, teams: { team: index } }
   'CREATE TABLE IF NOT EXISTS samples (at INTEGER, part INTEGER, json TEXT NOT NULL, PRIMARY KEY (at, part)) WITHOUT ROWID', // [[account, value]]
   // one account's recap of a finished checkpoint; checkpoint '' holds what its positions were worth when the current one began

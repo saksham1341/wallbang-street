@@ -68,7 +68,7 @@ function closed() {
 function liveTop() {
   const m = state.market, c = m.checkpoints.find((x) => !x.closed), me = state.me, i = m.checkpoints.indexOf(c), fresh = me && m.checkpoints.findLast((x) => x.closed && now() - x.closesAt < 7 * 864e5 && me.recaps?.includes(x.id));
   const side = c && until(`${c.name} ends in`, c.closesAt, [`Biggest gain ${i ? `since ${m.checkpoints[i - 1].name}` : 'since the start'} wins it. `, h('a', { href: link('boards') }, 'See the leaderboard')]);
-  if (!me) return hero('Buy your pros. Short the hype.', '10,000 free coins. Good matches pay you, bad ones crash the price.', [pitch(), howLink()], side);
+  if (!me) return hero('Buy your pros. Short the hype.', '10,000 free coins. Wins pay you, flops crash the price.', [pitch(), howLink()], side);
   return hero(['You’re worth ', h('span.nowrap', coins(me.value))], [`${cash(me.cash)} coins to spend.`, me.rank ? ` You’re #${me.rank} of ${coins(m.accounts)} this season.` : ''], [h('a.btn.big', { href: link('portfolio') }, 'Portfolio'), fresh ? h('a.btn.ghost', { href: link('recap', `${fresh.id}-${me.id}`) }, `${fresh.name} recap`) : me.positions.length ? null : howLink()], side);
 }
 let finale = null;
@@ -108,7 +108,7 @@ function spotlights() {
 /** Matches on now and in the next two days. */
 function fixtures() {
   const t = now(), all = (state.market.matches || []).filter((x) => t < x.until && x.at < t + 2 * 864e5).slice(0, 12), name = (id) => (thing('team', id) ? h('a', { href: link('team', id) }, badge(id), h('b', id)) : h('b', id));
-  return all.length > 0 && h('section.panel.fixtures', h('h2', 'Matches'), h('ul', all.map((x) => h('li', { class: t >= x.at ? 'on' : '' }, name(x.teams[0]), h('span.quiet', 'v'), name(x.teams[1]), h('span.when', t >= x.at ? h('span.playing', 'Trading locked') : `Locks ${dayTime(x.at)}`)))));
+  return all.length > 0 && h('section.panel.fixtures', h('h2', 'Matches'), h('ul', all.map((x) => h('li', { class: t >= x.at ? 'on' : '' }, name(x.teams[0]), x.teams[1] && [h('span.quiet', 'v'), name(x.teams[1])], h('span.when', t >= x.at ? h('span.playing', 'Trading locked') : `Locks ${dayTime(x.at)}`)))));
 }
 
 /* ---------- lists ---------- */

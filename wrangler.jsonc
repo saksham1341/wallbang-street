@@ -8,7 +8,7 @@
   "assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": ["/", "/api/*", "/auth/*"] },
   "durable_objects": { "bindings": [{ "name": "MARKET", "class_name": "Market" }, { "name": "PAINTER", "class_name": "Painter" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Market"] }, { "tag": "v2", "new_sqlite_classes": ["Painter"] }],
-  "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }],
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }, { "type": "Text", "globs": ["**/admin/*.js", "**/admin/*.css", "**/admin/*.html"], "fallthrough": true }], // the owner's page (worker/adminpage.js)
   "ratelimits": [{ "name": "ADDRESSES", "namespace_id": "1341", "simple": { "limit": 100, "period": 10 } }], // per visitor address
   "routes": [{ "pattern": "wallbang.sxm.li", "custom_domain": true }],
   "workers_dev": false,

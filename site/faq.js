@@ -5,21 +5,20 @@ import { coins, percent } from './lib.js';
 const utc = (t) => `${new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
 export function questions({ rules: r, dates: d, checkpoints, season, google }) {
   const start = coins(r.startCash);
-  const half = (x) => coins(x / 2);
+  const up = (x) => `+${coins(x / 2)} coins, price +${coins(x / 2)}`, down = (x) => `Price −${percent(x)} or worse`;
   return [
     { id: 'what', q: `What is ${NAME}?`, a: [`${NAME} is a free fan game: a stock market for Valorant esports, played with play money. You get ${start} coins, buy the pros and teams you believe in, and short the ones you don’t.`, 'It’s a fan project, not affiliated with Riot Games.'] },
     { id: 'money', q: 'Is any real money involved?', a: ['No. The coins are play money: you can’t buy them, cash them out or win prizes with them.'] },
-    { id: 'price', q: 'What makes a player’s price go up or down?', a: ['Buying pushes it up. Selling and shorting push it down.', 'Match results move it too: a big game sends it up, a bad loss crashes it.'] },
-    { id: 'results', q: 'What do match results do?', a: ['After a match, every player in it gets one of five results.',
-      `Popped off: they won and played far above their role’s average. You get ${half(r.earnStar)} coins for each share you hold, and the price goes up by ${half(r.earnStar)}.`,
-      `Good: they won and played above average, or lost but put up Popped off numbers. You get ${half(r.earnGood)} coins a share, and the price goes up by ${half(r.earnGood)}.`,
-      `Flop: they lost and played below average. The price drops by at least ${percent(r.sellFlop)}.`,
-      `Disaster: they lost and played far below average. The price drops by at least ${percent(r.sellDisaster)}.`,
-      'Quiet: anything else. Nothing happens. A win never drops the price.',
-      'The pricier the player, the harder a flop or disaster hits.'],
-      table: r.marks && { title: 'K/D and ACS needed', head: ['Role', 'Popped off', 'Good', 'Flop', 'Disaster'], under: ['', 'win', 'win', 'loss', 'loss'],
-        rows: Object.entries(r.marks).map(([role, m]) => [role[0].toUpperCase() + role.slice(1), ...['star', 'good', 'flop', 'disaster'].map((k) => `${m[k][0].toFixed(2)} / ${m[k][1]}`)]),
-        notes: ['Popped off and Good: these numbers or higher. Flop and Disaster: these or lower. If one misses, the other can make up for it.', 'Stats are for the whole match, role is the one they played most. No stats on Liquipedia means Quiet.'] } },
+    { id: 'price', q: 'What makes a player’s price go up or down?', a: ['Buying pushes it up. Selling and shorting push it down.', 'Match results move it too: wins and big games send it up, a bad game in a loss crashes it.'] },
+    { id: 'results', q: 'What do match results do?', a: ['Team wins: you get paid for every share of its players.', 'Player pops off: you get paid big, even if the team loses.', 'Bad game in a loss: the price crashes.'],
+      tables: [
+        { title: 'What you get per share', head: ['', 'Team won', 'Team lost'], rows: [
+          ['Popped off', up(r.earnStar + r.earnWin), up(r.earnStar)], ['Normal game', up(r.earnWin), 'Nothing'], ['Flop', up(r.earnWin), down(r.sellFlop)], ['Disaster', up(r.earnWin), down(r.sellDisaster)]],
+        notes: ['Flops and disasters hit expensive players harder.'] },
+        r.marks && { title: 'K/D and ACS it takes', head: ['', 'Popped off', 'Flop', 'Disaster'],
+          rows: Object.entries(r.marks).map(([role, m]) => [role[0].toUpperCase() + role.slice(1), ...['star', 'flop', 'disaster'].map((k) => `${m[k][0].toFixed(2)} / ${m[k][1]}`)]),
+          notes: ['Popped off: both or higher. Flop and Disaster: both or lower. If one misses, the other can make up for it.', 'Counted over the whole match, for the role they played most. No stats on Liquipedia: only the win counts.'] },
+      ].filter(Boolean) },
     { id: 'locks', q: 'Can I trade during a match?', a: ['Yes, but not the two teams playing or their players. They lock at the scheduled start and open again when the result is in.'] },
     { id: 'ipo', q: 'What is the IPO?', a: ['The IPO is the opening sale: before trading opens, everyone invests coins in players. When it ends, each player’s price is set by how many coins they got, and your coins become shares.', 'Everyone pays the same opening price, first or last, so take your time. In the last hours, you can only add coins.', `For ${season} it runs from ${utc(d.ipoStart)} to ${utc(d.ipoEnd)}, and trading opens ${utc(d.open)}.`] },
     { id: 'team', q: 'Can I buy a whole team?', a: ['Yes. Your coins are split equally over the team’s players, and if the roster changes you’re moved to the new player automatically.', 'A team’s level starts at 100 and follows its players’ prices.'] },

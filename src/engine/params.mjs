@@ -6,7 +6,7 @@ export const params = {
   leastDepth: 150,
   coinsPerDepth: 1_700,  // the depth is the coins invested in the IPO over this, and at least the one above
   earnStar: 40,          // coins a share a company earns when its player pops off in a match...
-  earnGood: 5,           // ...or plays well: half paid to holders, half spent on buying back shares
+  earnWin: 5,            // ...and what each player of a winning team earns on top: half paid to holders, half spent on buying back shares
   sellFlop: 0.20,        // new shares it sells after a flop, as a part of all...
   sellDisaster: 0.50,    // ...and after a disaster
   lowest: 0.01,          // share sales never push the floor of a price below this
@@ -46,6 +46,9 @@ export const season = { // configureSeason() replaces dates for rehearsals
     { id: 'champions', name: 'Champions', closesAt: at('2027-10-15T00:00') },
   ],
 };
+
+/** 'ipoStart', 'ipoEnd' or 'open', as the owner may have moved it (owner.mjs). */
+export const dateOf = (m, id) => m.closes[id] ?? season[id];
 
 /** Replace dates (a rehearsal runs the whole season in minutes). Dates are ms. */
 export function configureSeason(over) { Object.assign(season, over); }

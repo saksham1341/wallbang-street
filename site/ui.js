@@ -46,11 +46,12 @@ export const teamName = (s) => state.teams.get(s.team)?.name ?? s.team;
 export function openFor(target, x) {
   const phase = state.market.phase, stocks = target === 'team' ? x.players.map((id) => state.stocks.get(id)).filter(Boolean) : [x];
   if (!stocks.length || state.me?.frozen || stocks.some((s) => s.frozen)) return null;
-  if (phase === 'ipo') return 'pledge';
+  const { trading, investing } = state.market.paused ?? {};
+  if (phase === 'ipo') return investing ? null : 'pledge';
   if (phase !== 'live') return null;
   if (stocks.some((s) => matchFor(s.team)?.on)) return null;
-  if (stocks.every((s) => s.status === 'live')) return 'trade';
-  return stocks.every((s) => s.status === 'ipo') ? 'pledge' : null;
+  if (stocks.every((s) => s.status === 'live')) return trading ? null : 'trade';
+  return !investing && stocks.every((s) => s.status === 'ipo') ? 'pledge' : null;
 }
 export const actButton = (target, x, text, { side, cls = 'btn', label } = {}) => h('button', { type: 'button', class: cls, 'aria-label': label, 'data-k': `${side || 'buy'}:${target}:${x.id}`, onclick: () => openTicket({ target, id: x.id, side }) }, text);
 
