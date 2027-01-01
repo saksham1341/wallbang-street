@@ -40,3 +40,10 @@ test('the plain http address leads to the https one, except on the owner’s own
   const r = await go('http://site.example/valorant?a=1'); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), 'https://site.example/valorant?a=1');
   assert.equal((await go('http://localhost:8790/api/market')).status, 200); assert.equal((await get('/valorant')).status, 200);
 });
+test('the calendar can say that rosters changed: the market reads them at once, but not over and over', async () => {
+  const { Market } = await import('../worker/market.js'), m = Object.create(Market.prototype); let polls = 0; m.poll = async () => { polls++; };
+  const env = { MARKET: { idFromName: () => 1, get: () => m } }, go = (method) => worker.fetch(new Request('https://site.example/api/rosters/changed', { method }), env, { waitUntil() {} });
+  assert.equal((await go('POST')).status, 200); assert.equal(polls, 1);
+  const again = await go('POST'); assert.equal(again.status, 429); assert.equal(again.headers.get('retry-after'), '20'); assert.equal(polls, 1);
+  m.poked -= 20_000; assert.equal((await go('POST')).status, 200); assert.equal(polls, 2);
+});

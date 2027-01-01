@@ -155,7 +155,7 @@ export class Service {
     const a = this.m.accounts.get(id);
     if (!a) this.#emit('joined', { name, avatar }, id); else if (a.name !== name || a.avatar !== avatar) this.#emit('profile-changed', { name, avatar }, id);
   }
-  /** The source's current rosters (every 15 minutes). First time: the launch list. During the IPO they apply at once, later as swaps. */
+  /** The source's current rosters (when they change, and every 15 minutes). First time: the launch list. During the IPO they apply at once, later as swaps. */
   setRosters(source, again = false) {
     if (!Array.isArray(source) || !source.length || !source.every((t) => t && typeof t.team === 'string' && Array.isArray(t.players))) return;
     const m = this.m, now = this.now(), P = m.params, given = source, page = (id) => id.charAt(0).toUpperCase() + id.slice(1), spelt = new Map([...m.stocks.keys()].map((id) => [page(id), id]));

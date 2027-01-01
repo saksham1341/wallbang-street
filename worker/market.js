@@ -31,10 +31,16 @@ export class Market extends DurableObject {
     this.#soon(); this.#keep();
   }
   async alarm() { await this.wake(); }
+  /** The calendar says rosters changed: read them now. Anyone may ask, it only makes the market look at its own source, at most every 20 seconds. */
+  async poke() {
+    if (Date.now() - (this.poked || 0) < 20_000) return false;
+    this.poked = Date.now(); await this.poll(true); return true;
+  }
   /** Every 15 minutes (cron): read the calendar's rosters. If it doesn't answer, nothing changes. */
-  async poll() {
+  async poll(fresh = false) {
     try {
-      const res = this.env.ROSTERS_URL && (await fetch(this.env.ROSTERS_URL, { signal: AbortSignal.timeout(10_000) }));
+      const res = this.env.ROSTERS_URL && (await fetch(this.env.ROSTERS_URL + (fresh ? `?at=${Date.now()}` : ''), { // the plain address may be a minute old
+        signal: AbortSignal.timeout(10_000) }));
       if (res?.ok) this.service.setRosters((await res.json()).teams);
     } catch (e) { console.error('rosters', e.message); }
     await this.wake();

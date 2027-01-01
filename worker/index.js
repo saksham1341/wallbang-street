@@ -91,6 +91,7 @@ export default {
     }
     const answer = async (name, ...args) => { const { status, body } = await market.call(take(), name, ...args); return json(body, status); };
     if (req.method === 'GET' && url.pathname in PUBLIC) return publicAnswer(url.pathname.slice(5), url.searchParams.get('id') || '', url.origin, env);
+    if (req.method === 'POST' && url.pathname === '/api/rosters/changed') return (await market.poke()) ? json({ ok: true }) : json({ error: 'busy', message: 'Just looked.' }, 429, { 'retry-after': '20' });
     const who = await sessionAccount(req, env);
     if (req.method === 'GET' && url.pathname === '/api/me') return who ? answer('me', who.id) : json({ error: 'login', message: 'Log in first.' }, 401);
     if (req.method === 'GET' && url.pathname === '/api/mine') return who ? answer('mine', who.id, url.searchParams.get('id') || '') : json({ error: 'login', message: 'Log in first.' }, 401);
