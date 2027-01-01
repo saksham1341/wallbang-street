@@ -1,9 +1,8 @@
 // The running market: event log + engine + clock. Every change is an event (src/engine/events.mjs); everything the API answers
 // is worked out from them and given in whole coins and plain shares.
-import { expm1 } from './engine/math.mjs';
-import { U, price, sellQuote, coverCost } from './engine/curve.mjs';
+import { U, lineOf, priceOf, sellQuote, coverCost } from './engine/curve.mjs';
 import { accountLegs, accountPledges, stockLegs, scalars, TABLES, OrderError } from './engine/state.mjs';
-import { quote, liquidationPrice } from './engine/trade.mjs';
+import { quote, liquidationPrice, shortCloses } from './engine/trade.mjs';
 import { pledgeId, astray } from './engine/ipo.mjs';
 import { indexLevel } from './engine/basket.mjs';
 import { apply, replay } from './engine/events.mjs';
@@ -12,16 +11,17 @@ import { season as S, params as defaults } from './engine/params.mjs';
 import { Store, dump } from './store.mjs';
 import { diffRosters, observe, pickSlices, dueSwaps } from './engine/swap.mjs';
 import { before, headlines } from './news.mjs';
+import { resultOf } from './form.mjs';
 import { validateLaunch, oddities, okId, withoutOddQualifiers, okColours, okTag } from './rosters.mjs';
 
-const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 3, TOP = 100;
+const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 4, TOP = 100;
 const coins = (x) => Math.round(x / 1e4) / 100; // millionths to coins with cents
 const bad = (msg) => { throw new OrderError('bad_request', msg); };
 /** The whole state as text, for comparing two markets. */
 const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]].sort((a, b) => (a[0] < b[0] ? -1 : 1)))]);
 /** What an event's outcome keeps in the log. */
-const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}) } : null);
-const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capValue', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers'];
+const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}), ...(r.income?.length ? { income: r.income } : {}) } : null);
+const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'earnStar', 'earnGood', 'sellFlop', 'sellDisaster', 'lockHours', 'leastDepth', 'coinsPerDepth'];
 
 /** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */
 const swapKey = (team, out, into) => (out && into ? ['swap', team, out, into] : out ? ['leave', team, out] : ['join', team, into]).join('|');
@@ -76,7 +76,7 @@ export class Service {
     if (e.type === 'trading-opened') { this.store.set(`baseline:${S.checkpoints[0].id}`, [...sampleValues(m)]); this.#mark(m, e); }
     if (e.type === 'hour-passed') {
       const { at } = e.data;
-      this.store.addHour(at, { prices: Object.fromEntries([...m.stocks.values()].filter((s) => s.status === 'live').map((s) => [s.id, price(s.R, m.k, m.params.floor)])), teams: Object.fromEntries([...m.teams.keys()].map((t) => [t, indexLevel(m, t)])) });
+      this.store.addHour(at, { prices: Object.fromEntries([...m.stocks.values()].filter((s) => s.status === 'live').map((s) => [s.id, priceOf(m, s)])), teams: Object.fromEntries([...m.teams.keys()].map((t) => [t, indexLevel(m, t)])) });
       if (!this.sampled || this.sampled(at)) this.store.addSample(at, sampleValues(m));
       this.store.dropSamples(at - KEEP_SAMPLES);
       if (!this.sampled) this.store.set('lastHour', at);
@@ -96,7 +96,7 @@ export class Service {
   #mark(m, e) {
     const held = new Map(); for (const id of m.accounts.keys()) { const h = this.#held(m, id); if (Object.keys(h).length) held.set(id, h); }
     this.store.setStarts(held);
-    this.store.set('since', { seq: e.seq, prices: Object.fromEntries([...m.stocks.values()].filter((s) => s.status === 'live').map((s) => [s.id, price(s.R, m.k, m.params.floor)])) });
+    this.store.set('since', { seq: e.seq, prices: Object.fromEntries([...m.stocks.values()].filter((s) => s.status === 'live').map((s) => [s.id, priceOf(m, s)])) });
     this.flows = new Map();
   }
   /** Coins each account got out of (or put into) each pick, and its number of orders, added up event by event. */
@@ -106,9 +106,10 @@ export class Service {
     if (e.type === 'order') add(e.by).orders++;
     if (e.out.paid) add(e.by, `${e.data.target}:${e.data.id}:long`, -e.out.paid);
     for (const f of [...(e.out.fills || []), ...(e.out.forced || [])]) {
-      const id = f.paidTo || f.accountId; if (id.startsWith('team:')) continue; // coins that stay inside the team
+      const id = f.paidTo || f.accountId; if (/^(team|company):/.test(id)) continue; // coins that stay inside the team, or are a company's own
       add(id, `${f.teamId ? `team:${f.teamId}` : `stock:${f.stockId}`}:${f.side === 'buy' || f.side === 'sell' ? 'long' : 'short'}`, { buy: -f.coins, sell: f.coins - f.fee, short: -f.coins - f.fee, cover: f.back }[f.side]);
     }
+    for (const [id, stock, team, c] of e.out.income || []) add(id, `${team ? `team:${team}` : `stock:${stock}`}:long`, c);
   }
   /** What each of an account's picks is worth: { 'stock:x:long': millionths }. Someone in a player both directly and through a team would sell or cover it all together, so that value is split by shares; the picks then add up to accountValue. */
   #held(m, id) {
@@ -130,7 +131,7 @@ export class Service {
       const picks = keys.map((k) => { const [, target, x, side] = /^(stock|team):([^]*):(long|short)$/.exec(k); return { target, id: x, side, profit: coins((is[k] || 0) - (was[k] || 0) + (f.by[k] || 0)) }; }).sort((a, b) => b.profit - a.profit);
       this.store.setRecap(id, checkpoint, { rank: r?.rank ?? null, of: ranks.length, gain: r?.gain ?? value / start - 1, start: coins(start), value: coins(value), trades: f.orders, picks });
     }
-    const live = [...m.stocks.values()].filter((s) => s.status === 'live').sort((a, b) => (a.id < b.id ? -1 : 1)).map((s) => ({ id: s.id, change: price(s.R, m.k, m.params.floor) / (since.prices[s.id] ?? s.openPrice) - 1, shorted: s.longs ? s.shorts / s.longs : 0, holders: new Set(stockLegs(m, s.id).filter((l) => l.side === 'long').map((l) => l.accountId)).size }));
+    const live = [...m.stocks.values()].filter((s) => s.status === 'live').sort((a, b) => (a.id < b.id ? -1 : 1)).map((s) => ({ id: s.id, change: priceOf(m, s) / (since.prices[s.id] ?? s.openPrice) - 1, shorted: s.longs ? s.shorts / s.longs : 0, holders: new Set(stockLegs(m, s.id).filter((l) => l.side === 'long').map((l) => l.accountId)).size }));
     const steady = live.filter((s) => s.holders >= 10), from = steady.length ? steady : live; // a price a few fans can push around is no highlight
     const top = (k, sign = 1) => { const s = from.reduce((a, b) => (sign * b[k] > sign * (a?.[k] ?? 0) ? b : a), null); return s && { id: s.id, [k]: s[k] }; };
     return { fans: ranks.length, trades, climb: top('change'), drop: top('change', -1), held: top('holders'), shorted: top('shorted') };
@@ -235,6 +236,36 @@ export class Service {
   /** Tell the owner, once until it changes. */
   #warn(text) { if (this.warned !== text) { this.warned = text; this.alert(text); } }
 
+  // ---- matches
+  /**
+   * The source's matches: [{ id, at, teams: [a, b], over, players?: [{ id, name, team, kills, deaths, acs, agents, won }] }]. What is coming up
+   * is kept for the lock; a finished one pays out once, as soon as its stats are there.
+   */
+  setMatches(source) {
+    const m = this.m, now = this.now();
+    if (!Array.isArray(source) || !['closed', 'live'].includes(m.phase)) return;
+    const good = source.filter((x) => x && typeof x.id === 'string' && /^[\w-]{1,80}$/.test(x.id) && Number.isSafeInteger(x.at) && Array.isArray(x.teams) && x.teams.length === 2 && x.teams.some((t) => m.teams.has(t)));
+    const done = new Set(this.#played().map((e) => e.data.id)), lock = m.params.lockHours * HOUR, next = {};
+    for (const x of good.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))) if (!done.has(x.id) && x.at > now - lock && x.at < now + 7 * DAY) next[x.id] = { at: x.at, teams: x.teams.filter((t) => m.teams.has(t)) };
+    if (JSON.stringify(next) !== JSON.stringify(m.matches)) this.#emit('matches-set', { matches: next });
+    if (m.phase !== 'live') return;
+    for (const x of good) {
+      if (!x.over || done.has(x.id) || x.at < S.open || x.at < now - 7 * DAY || (!x.players?.length && !x.walkover)) continue;
+      const seen = new Set(), players = (x.players || []).flatMap((p) => { const id = this.#known(p); if (!id || seen.has(id) || ![p.kills, p.deaths, p.acs].every((v) => Number.isFinite(v) && v >= 0)) return []; seen.add(id); return [{ id, result: resultOf(p), kills: p.kills, deaths: p.deaths, acs: Math.round(p.acs), won: p.won ?? null }]; });
+      this.#emit('match-played', { id: x.id, at: x.at, teams: x.teams, score: Array.isArray(x.score) ? x.score.slice(0, 2).map(Number) : null, players });
+    }
+  }
+  /** Who the source means: by id, the id they had before, or the same id with another capital. */
+  #known(p) {
+    const m = this.m, id = this.aliases[p?.id] ?? m.roster.same[p?.id] ?? p?.id; if (typeof id !== 'string') return null;
+    if (m.stocks.has(id)) return id;
+    const page = id.charAt(0).toUpperCase() + id.slice(1); for (const k of m.stocks.keys()) if (k.charAt(0).toUpperCase() + k.slice(1) === page) return k;
+    return null;
+  }
+  /** Finished matches of the last weeks, oldest first. */
+  #played() { return this.#memo('played', 36e5, () => this.store.events({ type: 'match-played', limit: 400 }).filter((e) => !this.voids.has(e.seq))); }
+  #results(id) { return this.#played().flatMap((e) => { const p = e.data.players.find((x) => x.id === id); return p ? [{ at: e.data.at, match: e.data.id, teams: e.data.teams, score: e.data.score, ...p, id: undefined }] : []; }).slice(-10).reverse(); }
+
   // ---- time
   get phase() { return this.m.phase === 'ipo' && this.now() < S.ipoStart ? 'soon' : this.m.phase; }
   #checkpoints() { return S.checkpoints.map((c) => ({ ...c, closesAt: this.m.closes[c.id] ?? c.closesAt })); }
@@ -304,11 +335,11 @@ export class Service {
   // ---- reading
   /** All coins in the market: invested during an IPO, then what the players' pools hold. */
   #money() { let t = 0; for (const s of this.m.stocks.values()) t += s.R; for (const p of this.m.pledges.values()) t += p.coins; return coins(t); }
-  #price(s) { return price(s.R, this.m.k || this.m.params.minDepth, this.m.params.floor); }
-  #who(id, m = this.m) { if (id.startsWith('team:')) return { id: null, name: `${id.slice(5)} roster change`, avatar: null }; const a = m.accounts.get(id); return { id, name: a?.name ?? 'someone', avatar: a?.avatar ?? null }; }
+  #price(s) { return priceOf(this.m, s); }
+  #who(id, m = this.m) { if (id.startsWith('company:')) return { id: null, name: 'Company', avatar: null }; if (id.startsWith('team:')) return { id: null, name: `${id.slice(5)} roster change`, avatar: null }; const a = m.accounts.get(id); return { id, name: a?.name ?? 'someone', avatar: a?.avatar ?? null }; }
   #rows(b, m = this.m) { return b.slice(0, TOP).map((r) => ({ rank: r.rank, ...this.#who(r.accountId, m), score: score(r.gain === null ? r.value : 1 + r.gain, r.gain === null ? m.params.startCash * U : 1) })); }
   /** For everyone to see, so without who it was; only roster changes are named. */
-  #trade(t) { return { at: t.at, who: t.accountId.startsWith('team:') ? this.#who(t.accountId) : null, stockId: t.stockId, teamId: t.teamId, side: t.side, shares: t.n / U, coins: coins(t.coins), price: t.priceAfter, reason: t.reason }; }
+  #trade(t) { return { at: t.at, who: /^(team|company):/.test(t.accountId) ? this.#who(t.accountId) : null, stockId: t.stockId, teamId: t.teamId, side: t.side, shares: t.n / U, coins: coins(t.coins), price: t.priceAfter, reason: t.reason }; }
 
   market() {
     return this.#memo(`market:${this.phase}`, 5000, () => {
@@ -329,7 +360,8 @@ export class Service {
       const P = m.params;
       return { season: S.id, now: this.now(), phase: this.phase, dates: { ipoStart: S.ipoStart, pledgesLock: S.ipoEnd - P.ipoLockHours * HOUR, ipoEnd: S.ipoEnd, open: S.open, end: this.#checkpoints().at(-1).closesAt },
         checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: m.accounts.size, money: this.#money(),
-        rules: { startCash: P.startCash, fee: P.fee, maxOnePlayer: P.capValue, maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
+        rules: { startCash: P.startCash, fee: P.fee, earnStar: P.earnStar, earnGood: P.earnGood, sellFlop: P.sellFlop, sellDisaster: P.sellDisaster, maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
+        matches: Object.entries(m.matches).map(([id, x]) => ({ id, ...x, until: x.at + P.lockHours * HOUR })).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)),
         swaps: [...m.swaps.values()].filter((w) => w.status === 'running').map((w) => ({ team: w.teamId, out: w.outId, in: w.inId, done: w.done / w.slices.length })) };
     });
   }
@@ -337,7 +369,7 @@ export class Service {
   #points(kind, id) { this.history ??= this.store.hours(S.open, this.now() - 14 * DAY, this.now() - 3 * DAY); return this.history.map((h) => [h.at, h[kind][id]]).filter(([, v]) => v != null); }
   stock(id) {
     const s = this.market().stocks.find((x) => x.id === id) || bad('No such player.');
-    return { stock: s, points: [...this.#points('prices', id), ...(s.price ? [[this.now(), s.price]] : [])], trades: this.log.filter((t) => t.stockId === id).slice(-20).reverse().map((t) => this.#trade(t)) };
+    return { stock: s, results: this.#results(id), points: [...this.#points('prices', id), ...(s.price ? [[this.now(), s.price]] : [])], trades: this.log.filter((t) => t.stockId === id).slice(-20).reverse().map((t) => this.#trade(t)) };
   }
   team(id) {
     const t = this.market().teams.find((x) => x.id === id) || bad('No such team.');
@@ -348,7 +380,7 @@ export class Service {
     for (const l of accountLegs(m, id).sort((a, b) => a.seq - b.seq)) {
       const key = `${l.teamId ? `team:${l.teamId}` : `stock:${l.stockId}`}:${l.side}`, s = m.stocks.get(l.stockId), short = l.side === 'short';
       if (!by.has(key)) by.set(key, { target: l.teamId ? 'team' : 'stock', id: l.teamId || l.stockId, side: l.side, value: 0, cost: 0, profit: 0, locked: 0, players: [] });
-      const p = by.get(key), value = short ? l.locked - coverCost(s.R, m.k, m.params.floor, l.n) : sellQuote(s.R, m.k, m.params.floor, l.n).coins;
+      const p = by.get(key), { k, F } = lineOf(m, s), value = short ? l.locked - coverCost(s.R, k, F, l.n) : sellQuote(s.R, k, F, l.n).coins;
       p.value += value; p.cost += l.cost; p.locked += l.locked;
       let row = p.players.find((x) => x.id === l.stockId);
       if (!row) p.players.push((row = { id: l.stockId, name: s.label || s.name, shares: 0, value: 0, closesAtPrice: null }));
@@ -359,7 +391,7 @@ export class Service {
   }
   me(id) {
     const a = this.m.accounts.get(id) || bad('No such account.'), value = accountValue(this.m, id);
-    return { ...this.#who(id), cash: coins(a.cash), value: coins(value), frozen: a.frozen, rank: this.#live().season.find((r) => r.accountId === id)?.rank ?? null, positions: this.#positions(id),
+    return { ...this.#who(id), cash: coins(a.cash), value: coins(value), earned: coins(a.earned || 0), frozen: a.frozen, rank: this.#live().season.find((r) => r.accountId === id)?.rank ?? null, positions: this.#positions(id),
       recaps: this.closed.length ? ((has) => this.closed.map((c) => c.id).filter((c) => has.has(c)))(new Set(this.store.recapsOf(id))) : [], pledges: accountPledges(this.m, id).map((p) => ({ target: p.target, id: p.targetId, coins: coins(p.coins) })), trades: this.log.filter((t) => t.accountId === id).slice(-30).reverse().map((t) => this.#trade(t)) };
   }
   /** Everyone's score and rank, as of the last full hour: live ones would drop by the fee the moment someone trades, and so tell whose trade it was. */
@@ -412,7 +444,7 @@ export class Service {
     const o = this.#parse(id, body); let closes = null;
     if (this.phase !== 'live') throw new OrderError('phase', 'Trading is not open.');
     const r = quote(this.m, { ...o, expect: undefined }, this.now()), out = this.#result(r);
-    if (o.side === 'short') closes = r.fills.map((f) => ({ stockId: f.stockId, price: (2 * f.coins) / U / (this.m.params.maintenance * this.m.k * expm1(f.n / U / this.m.k)) }));
+    if (o.side === 'short') closes = r.fills.map((f) => ({ stockId: f.stockId, price: shortCloses(this.m, f.stockId, 2 * f.coins, f.n) }));
     return { ...out, closesAt: closes };
   }
   /** clientId makes a retry safe: the same one again returns the first answer and trades nothing. */

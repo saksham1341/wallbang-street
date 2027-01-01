@@ -67,10 +67,6 @@ test('a loss past the collateral is paid by the reserve, then minted', () => {
   assert.equal(shorts(m).length, 0); assert.equal(m.reserve, 0); assert.ok(m.minted > held);
   assert.ok(minted > 0 && reserve > 0);
 });
-test('locked coins, not half of them, count toward the 25% cap', () => {
-  const m = liveMarket(); trade(m, order('u', 'short', 1200), NOW); // locks about 2,376
-  assert.throws(() => trade(m, order('u', 'short', 200), NOW), code('cap_value'));
-});
 test('orders under 1 coin a player, and an 11th open short in one player, are refused', () => {
   const m = liveMarket();
   for (const side of ['buy', 'short']) assert.throws(() => trade(m, order('u', side, 0.99), NOW), code('too_small'));
@@ -79,7 +75,7 @@ test('orders under 1 coin a player, and an 11th open short in one player, are re
 });
 test('shorts together stay under a tenth of the depth, so a chain of closings is always covered', () => {
   const users = Array.from({ length: 30 }, (_, i) => `u${i}`), m = liveMarket({ pool: 400_000, accounts: [...users, 'v'] }); // price 410
-  Object.assign(m.params, { capValue: 1, capShares: 1 }); rich(m, ...users, 'v'); const minted = m.minted;
+  Object.assign(m.params, { capShares: 1 }); rich(m, ...users, 'v'); const minted = m.minted;
   let refused = 0; for (const u of users) { try { trade(m, order(u, 'short', 5000), NOW); } catch (e) { code('short_limit')(e); refused++; } }
   assert.ok(refused > 0); assert.ok(m.stocks.get('a').shorts <= 100 * U);
   let most = 0; for (let i = 0; i < 8 && shorts(m).length; i++) most = Math.max(most, trade(m, order('v', 'buy', coinsToMove(m.stocks.get('a').R, m.k, 10, 0.145) / U), NOW).forced.length);
@@ -92,7 +88,7 @@ test('no direct long and short in the same player', () => {
 test('20,000 random orders keep the books balanced', () => {
   const r = rng(7), ids = Array.from({ length: 20 }, (_, i) => `s${i}`), users = Array.from({ length: 40 }, (_, i) => `u${i}`);
   const m = liveMarket({ stocks: ids, accounts: users, pool: 20_000 });
-  Object.assign(m.params, { capShares: 1, capValue: 1, shortLimit: 0.2, recallLimit: 0.25 }); // caps would keep it too calm
+  Object.assign(m.params, { capShares: 1, shortLimit: 0.2, recallLimit: 0.25 }); // caps would keep it too calm
   let done = 0; const why = { liquidated: 0, recalled: 0 };
   for (let i = 0; i < 20_000; i++) {
     const mood = Math.floor(i / 500) % 3, hot = ids[Math.floor(i / 1500) % 20]; // each player in turn: shorted, bought up, dumped

@@ -3,14 +3,14 @@ import { params as defaults } from './params.mjs';
 import { U } from './curve.mjs';
 
 export const TABLES = ['stocks', 'teams', 'accounts', 'legs', 'pledges', 'swaps'];
-const SCALARS = ['season', 'phase', 'k', 'reserve', 'minted', 'seq', 'params', 'closes', 'roster'];
+const SCALARS = ['season', 'phase', 'k', 'reserve', 'minted', 'seq', 'params', 'closes', 'roster', 'matches'];
 
 export class OrderError extends Error {
   constructor(code, message, extra = {}) { super(message); this.code = code; Object.assign(this, extra); }
 }
 
 export function newMarket({ season, params = {} } = {}) {
-  const m = { season, phase: 'ipo', k: 0, reserve: 0, minted: 0, seq: 0, params: { ...defaults, ...params }, closes: {}, roster: { pending: {}, started: {}, allow: [], paused: false, same: {} }, tx: null };
+  const m = { season, phase: 'ipo', k: 0, reserve: 0, minted: 0, seq: 0, params: { ...defaults, ...params }, closes: {}, matches: {}, roster: { pending: {}, started: {}, allow: [], paused: false, same: {} }, tx: null };
   for (const t of TABLES) m[t] = new Map();
   m.legsOf = new Map(); // account id -> Set of leg ids
   m.legsIn = new Map(); // stock id -> Set of leg ids

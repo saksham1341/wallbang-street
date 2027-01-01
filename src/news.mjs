@@ -20,6 +20,11 @@ export function headlines(m, e, was) {
   const player = (id) => link('player', m.stocks.get(id) ?? { id, name: id }), team = (id) => link('team', m.teams.get(id) ?? { id, name: id });
   const moves = (id, into, out) => `**${team(id)}**: ${[...into.map((p) => `${player(p)} in`), ...out.map((p) => `${player(p)} out`)].join(', ')}`;
   switch (e.type) {
+    case 'match-played': {
+      const { teams, score, players } = e.data, of = (r) => players.filter((p) => p.result === r && m.stocks.has(p.id)).map((p) => player(p.id)).join(', ');
+      if (!players.some((p) => p.result !== 'quiet')) return [];
+      return [`**${team(teams[0])} ${score ? score.join(':') : 'v'} ${team(teams[1])}**`, ...[['star', 'Popped off'], ['good', 'Good'], ['flop', 'Flop'], ['disaster', 'Disaster']].filter(([r]) => of(r)).map(([r, label]) => `${label}: ${of(r)}`)];
+    }
     case 'roster-followed': return cut(e.data.teams.flatMap((t) => {
       const old = was.get(t.team), now = t.players.map((p) => p.id);
       if (!old) return [`New team: **${team(t.team)}**`];

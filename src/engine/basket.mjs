@@ -1,8 +1,8 @@
 // A team's index: its players' average percentage change. Team orders themselves are in trade.mjs (tradeTeam).
-import { price } from './curve.mjs';
+import { priceOf as worth } from './curve.mjs';
 import { edit } from './state.mjs';
 
-const priceOf = (m, id) => price(m.stocks.get(id).R, m.k, m.params.floor);
+const priceOf = (m, id) => worth(m, m.stocks.get(id));
 
 export function indexLevel(m, teamId) {
   const t = m.teams.get(teamId);

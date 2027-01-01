@@ -5,6 +5,10 @@ import { ln1p, expm1 } from './math.mjs';
 export const U = 1_000_000;
 
 export const price = (R, k, F) => F + R / U / k;
+/** A player's own curve: `scale` (1 until their first good or bad match, see company.mjs) multiplies every price on it. */
+export const lineOf = (m, s) => { const scale = s.scale ?? 1; return { k: (m.k || m.params.leastDepth) / scale, F: m.params.floor * scale }; };
+/** What a share of this player costs now. */
+export const priceOf = (m, s) => { const { k, F } = lineOf(m, s); return price(s.R, k, F); };
 
 /** Rounds down, and one further unit past any floating-point error in x. */
 const down = (x) => Math.max(0, Math.floor(x - 1 - x * 1e-14));

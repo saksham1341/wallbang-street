@@ -29,7 +29,7 @@ test('nobody can see who traded or what someone holds', () => {
 });
 test('a recap’s picks add up to what the account gained, through buys, sells, shorts and teams', () => {
   const { s, go, close, clock } = opened(), r = rng(5), ids = ['a0', 'a1', 'b0', 'b1', 'b2'];
-  for (let i = 0; i < 400; i++) { clock.t += 5 * 6e4; const team = r() < 0.2; go(Math.floor(r() * 12), ['buy', 'sell', 'short', 'cover'][Math.floor(r() * 4)], team ? 'C' : ids[Math.floor(r() * 5)], r() < 0.5 ? 60 + r() * 300 : r(), team ? 'team' : 'stock'); }
+  for (let i = 0; i < 400; i++) { clock.t += 5 * 6e4; const team = r() < 0.2, side = ['buy', 'sell', 'short', 'cover'][Math.floor(r() * 4)]; go(Math.floor(r() * 12), side, team ? 'C' : ids[Math.floor(r() * 5)], side === 'short' ? 20 + r() * 60 : side === 'buy' ? 60 + r() * 200 : r(), team ? 'team' : 'stock'); }
   // sell and cover need a share, buys need coins: about half of these are refused, which is fine
   close(K); let shorts = 0;
   for (let i = 0; i < 12; i++) { const x = s.mine(`${i}`, 'kickoff'); assert.ok(Math.abs(sum(x) - (x.value - x.start)) < 0.1, `${i}: ${sum(x)} against ${x.value - x.start}`); shorts += x.picks.filter((p) => p.side === 'short').length; assert.equal(x.of, 12); assert.ok(x.rank >= 1); }

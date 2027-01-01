@@ -6,6 +6,7 @@ import { trade } from './trade.mjs';
 import { setPledge, followTeams, closeIpo, openTrading, closeListings } from './ipo.mjs';
 import { startSwap, runSlice, cancelSwap } from './swap.mjs';
 import { rebase } from './basket.mjs';
+import { playMatch } from './company.mjs';
 
 const HOUR = 36e5;
 const need = (m, t, id) => m[t].get(id) || (() => { throw new OrderError('gone', `No such ${t.slice(0, -1)}.`); })();
@@ -49,6 +50,10 @@ export const HANDLERS = {
     return r;
   },
   'listings-opened': (m, e) => { closeListings(m, e.at); },
+  /** What is scheduled: { id: { at, teams } }. Trading in these teams stops when their match starts. */
+  'matches-set': (m, e) => { m.matches = e.data.matches; },
+  /** A match is over: its players' companies earn or sell, and trading goes on. */
+  'match-played': (m, e) => { const { [e.data.id]: _, ...rest } = m.matches; m.matches = rest; return playMatch(m, Object.fromEntries(e.data.players.map((p) => [p.id, p.result]))); },
   'season-ended': (m) => { m.phase = 'ended'; },
   // these only move the charts and boards on (src/service.mjs)
   'hour-passed': () => {}, 'checkpoint-closed': () => {}, corrected: () => {}, 'player-relabelled': () => {},
@@ -85,7 +90,7 @@ export function apply(m, e, live) {
   const handler = HANDLERS[e.type];
   if (!handler) throw new Error(`unknown event ${e.type}`);
   const { result, changes } = transact(m, () => handler(m, e, live));
-  return { fills: result?.fills || [], forced: result?.forced || [], fee: result?.fee || 0, paid: result?.paid || 0, expect: result?.expect || null, changes };
+  return { fills: result?.fills || [], forced: result?.forced || [], fee: result?.fee || 0, paid: result?.paid || 0, income: result?.income || [], expect: result?.expect || null, changes };
 }
 
 /**

@@ -1,11 +1,12 @@
 // Orders on one player: buy, sell, short, cover, their limits, and the forced closing of shorts.
 import { expm1 } from './math.mjs';
-import { U, price, buyQuote, sellQuote, coverCost, coinsToMove, sharesFor } from './curve.mjs';
+import { U, lineOf, priceOf, buyQuote, sellQuote, coverCost, coinsToMove, sharesFor } from './curve.mjs';
 import { transact, edit, put, drop, accountLegs, stockLegs, OrderError } from './state.mjs';
-import { positions, accountValue } from './value.mjs';
+import { positions } from './value.mjs';
+import { matchOf } from './company.mjs';
 
 const fail = (code, msg, extra) => { throw new OrderError(code, msg, extra); };
-const at = (m, s) => price(s.R, m.k, m.params.floor);
+const at = priceOf;
 
 /** Carry out an order: { fills, forced, fee, expect }. Throws OrderError, changing nothing, if any part can't happen. */
 export function trade(m, order, now) {
@@ -55,6 +56,7 @@ export function tradeStock(m, o, now) {
   if (!s) fail('gone', 'No such player.');
   if (s.status === 'ipo') fail('phase', 'This player is still in their IPO.');
   if (s.frozen) fail('frozen', 'Trading in this player is paused.');
+  if (!o.system && matchOf(m, o.stockId, now)) fail('locked', 'This player is in a match. Trading opens again when the result is in.');
   if (o.system) return { ...{ short: openShort }[o.side](m, o, now), forced: settle(m, o.stockId) };
   const r = { buy: openLong, sell: closeLong, short: openShort, cover: closeShort }[o.side]?.(m, o, now) ?? fail('too_small', 'Unknown order.');
   if (o.expect && r.out < o.expect[0] * (1 - m.params.slippage)) fail('slippage', 'The price moved. Check the new one and try again.');
@@ -82,16 +84,15 @@ function checkCaps(m, o, side) {
   const P = m.params, p = positions(m, o.accountId)[o.stockId], s = m.stocks.get(o.stockId);
   const size = side === 'long' ? p.longValue : p.locked;
   if (size <= P.alwaysAllowed * U) return;
-  if (size > P.capValue * accountValue(m, o.accountId)) fail('cap_value', `One player can be at most ${P.capValue * 100}% of your account.`);
   if (side === 'long' && p.long > P.capShares * s.longs) fail('cap_shares', `One account can hold at most ${P.capShares * 100}% of a player's shares.`);
 }
 
 function openLong(m, o, now) {
   checkCoins(m, o);
-  const P = m.params, s0 = m.stocks.get(o.stockId), before = at(m, s0);
-  const fee = Math.ceil(o.coins * P.fee), net = o.coins - fee, room = coinsToMove(s0.R, m.k, P.floor, P.maxMove);
+  const P = m.params, s0 = m.stocks.get(o.stockId), before = at(m, s0), { k, F } = lineOf(m, s0);
+  const fee = Math.ceil(o.coins * P.fee), net = o.coins - fee, room = coinsToMove(s0.R, k, F, P.maxMove);
   if (net > room) fail('move_limit', 'Too big for one order. Split it up.', { max: Math.floor(room / (1 - P.fee)) });
-  const q = buyQuote(s0.R, m.k, P.floor, net);
+  const q = buyQuote(s0.R, k, F, net);
   if (net <= 0 || q.n <= 0) fail('too_small', 'That buys nothing.');
   const a = edit(m, 'accounts', o.accountId), s = edit(m, 'stocks', o.stockId);
   a.cash -= o.coins; m.reserve += fee; s.R = q.R; s.longs += q.n;
@@ -102,11 +103,11 @@ function openLong(m, o, now) {
 
 function closeLong(m, o) {
   const [leg] = checkFraction(m, o, 'long');
-  const P = m.params, s0 = m.stocks.get(o.stockId), before = at(m, s0), n = o.fraction === 1 ? leg.n : Math.floor(leg.n * o.fraction);
-  const q = sellQuote(s0.R, m.k, P.floor, n), room = coinsToMove(s0.R, m.k, P.floor, P.maxMove);
+  const P = m.params, s0 = m.stocks.get(o.stockId), { k, F } = lineOf(m, s0), before = at(m, s0), n = o.fraction === 1 ? leg.n : Math.floor(leg.n * o.fraction);
+  const q = sellQuote(s0.R, k, F, n), room = coinsToMove(s0.R, k, F, P.maxMove);
   if (n <= 0 || (q.coins <= 0 && o.fraction < 1)) fail('too_small', 'That sells nothing.');
   if (o.fraction < 1 && q.coins < P.minOrder * U) fail('too_small', `The smallest sale is ${P.minOrder} coin per player, or all of it.`);
-  if (q.coins > room) fail('move_limit', 'Too big for one order. Split it up.', { max: Math.floor((1e4 * sharesFor(s0.R, m.k, P.floor, room)) / leg.n) / 1e4 });
+  if (q.coins > room) fail('move_limit', 'Too big for one order. Split it up.', { max: Math.floor((1e4 * sharesFor(s0.R, k, F, room)) / leg.n) / 1e4 });
   const fee = Math.ceil(q.coins * P.fee), a = edit(m, 'accounts', o.accountId), s = edit(m, 'stocks', o.stockId);
   a.cash += q.coins - fee; m.reserve += fee; s.R = q.R;
   reduceLong(m, leg.id, n);
@@ -122,14 +123,14 @@ export function reduceLong(m, legId, n) {
 /** o.coins of the user's cash cover the fee and match the sale's proceeds; both stay locked in the leg. */
 function openShort(m, o, now) {
   checkCoins(m, o);
-  const P = m.params, F = P.floor, s0 = m.stocks.get(o.stockId), before = at(m, s0);
-  const want = Math.floor(o.coins / (1 + P.fee)), room = coinsToMove(s0.R, m.k, F, P.maxMove);
+  const P = m.params, s0 = m.stocks.get(o.stockId), { k, F } = lineOf(m, s0), before = at(m, s0);
+  const want = Math.floor(o.coins / (1 + P.fee)), room = coinsToMove(s0.R, k, F, P.maxMove);
   if (want > room) fail('move_limit', 'Too big for one order. Split it up.', { max: Math.floor(room * (1 + P.fee)) });
-  const n = want < s0.R ? sharesFor(s0.R, m.k, F, want) : Infinity;
+  const n = want < s0.R ? sharesFor(s0.R, k, F, want) : Infinity;
   if (n <= 0) fail('too_small', 'That shorts nothing.');
   if (mine(m, o, 'short').length >= P.maxShortLegs) fail('short_limit', `You already have ${P.maxShortLegs} open shorts here. Close some first.`);
-  if (s0.shorts + n > Math.min(P.shortLimit * s0.longs, P.shortDepth * m.k * U)) fail('short_limit', 'Too many people are already shorting this player.');
-  const q = sellQuote(s0.R, m.k, F, n), fee = o.system ? 0 : Math.ceil(q.coins * P.fee);
+  if (s0.shorts + n > Math.min(P.shortLimit * s0.longs, P.shortDepth * k * U)) fail('short_limit', 'Too many people are already shorting this player.');
+  const q = sellQuote(s0.R, k, F, n), fee = o.system ? 0 : Math.ceil(q.coins * P.fee);
   if (q.coins <= 0) fail('too_small', 'That shorts nothing.');
   const a = edit(m, 'accounts', o.accountId), s = edit(m, 'stocks', o.stockId);
   a.cash -= q.coins + fee; m.reserve += fee; s.R = q.R; s.shorts += n;
@@ -140,12 +141,12 @@ function openShort(m, o, now) {
 }
 
 function closeShort(m, o) {
-  const legs = checkFraction(m, o, 'short'), P = m.params, before = at(m, m.stocks.get(o.stockId));
+  const legs = checkFraction(m, o, 'short'), P = m.params, { k, F } = lineOf(m, m.stocks.get(o.stockId)), before = at(m, m.stocks.get(o.stockId));
   let n = 0, coins = 0, fee = 0, back = 0;
   for (const { id } of legs) {
     const l = edit(m, 'legs', id), s = edit(m, 'stocks', o.stockId), part = o.fraction === 1 ? l.n : Math.floor(l.n * o.fraction);
     if (part <= 0) continue;
-    const cost = coverCost(s.R, m.k, P.floor, part), f = Math.ceil(cost * P.fee), locked = part === l.n ? l.locked : Math.floor((l.locked * part) / l.n);
+    const cost = coverCost(s.R, k, F, part), f = Math.ceil(cost * P.fee), locked = part === l.n ? l.locked : Math.floor((l.locked * part) / l.n);
     s.R += cost; s.shorts -= part; m.reserve += f;
     edit(m, 'accounts', o.accountId).cash += locked - cost - f;
     if (part === l.n) drop(m, 'legs', id); else { l.cost -= Math.floor((l.cost * part) / l.n); l.n -= part; l.locked -= locked; }
@@ -161,8 +162,8 @@ function closeShort(m, o) {
 
 /** Close one short at the system's hand: no fee; a loss past its locked coins falls on the reserve, then on new coins. */
 export function forceCover(m, legId, reason) {
-  const l = m.legs.get(legId), before = at(m, m.stocks.get(l.stockId)), s = edit(m, 'stocks', l.stockId);
-  const cost = coverCost(s.R, m.k, m.params.floor, l.n), left = l.locked - cost;
+  const l = m.legs.get(legId), { k, F } = lineOf(m, m.stocks.get(l.stockId)), before = at(m, m.stocks.get(l.stockId)), s = edit(m, 'stocks', l.stockId);
+  const cost = coverCost(s.R, k, F, l.n), left = l.locked - cost;
   s.R += cost; s.shorts -= l.n;
   if (left >= 0) edit(m, 'accounts', l.accountId).cash += left;
   else { const paid = Math.min(-left, m.reserve); m.reserve -= paid; m.minted += -left - paid; }
@@ -174,10 +175,10 @@ export function forceCover(m, legId, reason) {
 export function settle(m, stockId) {
   const P = m.params, forced = [];
   for (;;) {
-    const s = m.stocks.get(stockId);
+    const s = m.stocks.get(stockId), { k, F } = lineOf(m, s);
     if (!s.shorts) return forced;
     const legs = stockLegs(m, stockId).filter((l) => l.side === 'short');
-    const cover = (l) => l.locked / coverCost(s.R, m.k, P.floor, l.n);
+    const cover = (l) => l.locked / coverCost(s.R, k, F, l.n);
     const worst = legs.reduce((a, b) => (cover(b) < cover(a) ? b : a));
     if (cover(worst) < P.maintenance) { forced.push(forceCover(m, worst.id, 'liquidated')); continue; }
     if (s.shorts > P.recallLimit * s.longs) { forced.push(forceCover(m, legs.reduce((a, b) => (b.seq > a.seq ? b : a)).id, 'recalled')); continue; }
@@ -186,4 +187,5 @@ export function settle(m, stockId) {
 }
 
 /** The price at which a short is closed. */
-export const liquidationPrice = (m, l) => l.locked / U / (m.params.maintenance * m.k * expm1(l.n / U / m.k));
+export const liquidationPrice = (m, l) => shortCloses(m, l.stockId, l.locked, l.n);
+export const shortCloses = (m, stockId, locked, n) => { const { k } = lineOf(m, m.stocks.get(stockId)); return locked / U / (m.params.maintenance * k * expm1(n / U / k)); };

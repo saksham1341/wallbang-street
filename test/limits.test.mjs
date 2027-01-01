@@ -22,7 +22,7 @@ test('closing the IPO and starting up cost about two rows a person, however much
 });
 test('a position closed or an investment taken back is gone after a restart too', () => {
   const b = boot(3); b.s.pledge('0', { target: 'stock', id: 'a0', coins: 0 }); assert.equal(b.make().me('0').pledges.length, 3);
-  b.open(); for (const p of ['b0', 'c0']) b.s.order('0', { target: 'stock', id: p, side: 'sell', fraction: 1, clientId: p }); b.s.order('0', { target: 'team', id: 'D', side: 'sell', fraction: 1, clientId: 'd' });
+  b.open(); for (const p of ['b0', 'c0']) for (const fraction of [0.5, 1]) b.s.order('0', { target: 'stock', id: p, side: 'sell', fraction, clientId: p + fraction }); b.s.order('0', { target: 'team', id: 'D', side: 'sell', fraction: 1, clientId: 'd' });
   assert.deepEqual(b.make().me('0').positions, []); assert.equal(b.make().admin('verify').same, true);
 });
 test('a chart reads each hour once, not again for every player or trade', () => {

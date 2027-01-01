@@ -33,10 +33,6 @@ test('one order moves a stock by at most 15%, and the error says how much would 
   const m = liveMarket({ pool: 1000 }); // price 11
   assert.throws(() => trade(m, buy(2000), NOW), (e) => { code('move_limit')(e); near(e.max / U, 1650 / 0.99, 1); return true; });
 });
-test('one player is at most 25% of the account', () => {
-  const m = liveMarket(); trade(m, buy(2400), NOW);
-  assert.throws(() => trade(m, buy(300), NOW), code('cap_value'));
-});
 test('one account holds at most 10% of a player, but 1,000 coins is always fine', () => {
   const m = liveMarket({ pool: 9_000 }); // price 19, 473 shares
   trade(m, buy(990), NOW);

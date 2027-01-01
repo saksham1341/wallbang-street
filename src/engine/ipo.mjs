@@ -1,7 +1,6 @@
 // The IPO: people pledge coins, and at the end everyone who picked a player pays the same price. Later listings too.
-import { U, price } from './curve.mjs';
+import { U, priceOf } from './curve.mjs';
 import { transact, edit, put, drop, addStock, OrderError, accountPledges } from './state.mjs';
-import { accountValue } from './value.mjs';
 import { rebase } from './basket.mjs';
 import { season as S } from './params.mjs';
 import { deliver, membersFor } from './swap.mjs';
@@ -32,15 +31,12 @@ export function setPledge(m, { accountId, target, id, coins }, now) {
     if (now >= ends || (main && now < S.ipoStart)) fail('phase', now >= ends ? 'The IPO is over.' : 'The IPO has not started.');
     const key = pledgeId({ accountId, target, targetId: id }), old = m.pledges.get(key), was = old?.coins || 0;
     // judged player by player: the team's five may have changed since the pledge was made
-    const next = split(ids, coins), had = new Map(old?.split), rise = next.map(([s, c]) => [s, c - (had.get(s) || 0)]).filter(([, d]) => d > 0);
+    const next = split(ids, coins), had = new Map(old?.split);
     const falls = [...had].some(([s, c]) => c > (new Map(next).get(s) || 0));
     if (falls && now > ends - (main ? P.ipoLockHours : P.listingLockHours) * HOUR) fail('phase', 'You can only add coins this close to the end.');
     if (coins - was > a.cash) fail('cash', 'Not enough coins.', { max: was + a.cash });
     edit(m, 'accounts', accountId).cash -= coins - was;
     if (coins) put(m, 'pledges', { id: key, accountId, target, targetId: id, teamId: team ? id : null, coins, split: next }); else drop(m, 'pledges', key);
-    const cap = P.capValue * (main ? P.startCash * U : accountValue(m, accountId)), on = new Map();
-    for (const p of accountPledges(m, accountId)) for (const [s, c] of p.split) on.set(s, (on.get(s) || 0) + c);
-    for (const [s] of rise) if (on.get(s) > cap) fail('cap_value', `You can put at most ${P.capValue * 100}% of your coins on one player.`, { stockId: s });
   });
 }
 
@@ -64,10 +60,9 @@ function openStocks(m, ids) {
   for (const x of parts) edit(m, 'stocks', x.stockId).R += x.coins;
   if (m.phase === 'ipo') {
     const total = parts.reduce((t, x) => t + x.coins, 0) / U;
-    const main = ids.filter((id) => m.teams.get(m.stocks.get(id).teamId)?.tier !== 'qualifier').length || ids.length; // most coins go to them; counting the qualifiers' hundreds would leave everyone's price jumpy
-    m.k = Math.max(total / ((m.params.targetOpen - m.params.floor) * main), m.params.minDepth);
+    m.k = Math.max(total / m.params.coinsPerDepth, m.params.leastDepth);
   }
-  for (const id of ids) { const s = edit(m, 'stocks', id); s.status = 'live'; s.closesAt = null; s.openPrice = price(s.R, m.k, m.params.floor); }
+  for (const id of ids) { const s = edit(m, 'stocks', id); s.status = 'live'; s.closesAt = null; s.openPrice = priceOf(m, s); }
   parts.sort((a, b) => (a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0));
   for (const x of parts) {
     const s = edit(m, 'stocks', x.stockId), n = Math.floor(x.coins / s.openPrice), id = `${x.accountId}|${x.stockId}|${x.teamId || ''}`;

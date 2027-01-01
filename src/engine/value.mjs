@@ -1,18 +1,18 @@
 // What an account is worth: what it would hold if everything were closed now, its own price impact included, fees not.
-import { sellQuote, coverCost } from './curve.mjs';
+import { lineOf, sellQuote, coverCost } from './curve.mjs';
 import { accountLegs, accountPledges } from './state.mjs';
 
 /** Per stock: { stockId: { long, short, longValue, cover, locked } }, direct and team legs together. */
 export function positions(m, accountId) {
-  const by = {}, F = m.params.floor;
+  const by = {};
   for (const l of accountLegs(m, accountId)) {
     const p = (by[l.stockId] ??= { long: 0, short: 0, locked: 0 });
     p[l.side] += l.n; p.locked += l.locked;
   }
   for (const [id, p] of Object.entries(by)) {
-    const { R } = m.stocks.get(id);
-    p.longValue = p.long ? sellQuote(R, m.k, F, p.long).coins : 0;
-    p.cover = coverCost(R, m.k, F, p.short);
+    const s = m.stocks.get(id), { R } = s, { k, F } = lineOf(m, s);
+    p.longValue = p.long ? sellQuote(R, k, F, p.long).coins : 0;
+    p.cover = coverCost(R, k, F, p.short);
   }
   return by;
 }

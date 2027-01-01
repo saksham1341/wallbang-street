@@ -1,6 +1,6 @@
 // Roster changes: what differs from the source, and moving a team index to its new players, a slice at a time.
 // Three kinds: a swap (outId and inId), a join (inId only) and a leave (outId only).
-import { U, price, buyQuote, sellQuote, coverCost } from './curve.mjs';
+import { U, lineOf, priceOf, buyQuote, sellQuote, coverCost } from './curve.mjs';
 import { transact, edit, put, drop, addStock, stockLegs, OrderError } from './state.mjs';
 import { reduceLong, settle, tradeStock } from './trade.mjs';
 import { rebase } from './basket.mjs';
@@ -62,16 +62,17 @@ export const dueSwaps = (m, now) => [...m.swaps.values()].filter((w) => w.status
 export function runSlice(m, id, now) {
   return transact(m, () => {
     if (m.swaps.get(id)?.status !== 'running') throw new OrderError('gone', 'No such swap.');
-    const w = edit(m, 'swaps', id), F = m.params.floor, all = w.slices.length, left = Math.max(1, all - w.done), fills = [], forced = [], got = new Map(), touched = new Set();
+    const w = edit(m, 'swaps', id), all = w.slices.length, left = Math.max(1, all - w.done), fills = [], forced = [], got = new Map(), touched = new Set();
     // with `of`, n / of is to be gone after the last slice; n is what the slices before have left
     const part = (n) => (w.of ? Math.floor(n / (w.of * all - w.done)) : left === 1 ? n : Math.floor(n / left));
-    const at = (s) => price(m.stocks.get(s).R, m.k, F), note = (stockId, side, n, coins, before, more) => n && fills.push({ accountId: `team:${w.teamId}`, stockId, teamId: w.teamId, side, n, coins, fee: 0, priceBefore: before, priceAfter: at(stockId), reason: 'swap', ...more });
+    const at = (s) => priceOf(m, m.stocks.get(s)), note = (stockId, side, n, coins, before, more) => n && fills.push({ accountId: `team:${w.teamId}`, stockId, teamId: w.teamId, side, n, coins, fee: 0, priceBefore: before, priceAfter: at(stockId), reason: 'swap', ...more });
+    const on = (s) => { const { k, F } = lineOf(m, m.stocks.get(s)); return [k, F]; };
     const live = (s) => m.stocks.get(s).status === 'live';
 
     for (const outId of w.outId ? [w.outId] : m.teams.get(w.teamId).members.filter((s) => s !== w.inId)) {
       const legs = stockLegs(m, outId).filter((l) => l.teamId === w.teamId), longs = legs.filter((l) => l.side === 'long').map((l) => [l, part(l.n)]).filter(([, n]) => n > 0), total = longs.reduce((t, [, n]) => t + n, 0);
       if (total) {
-        const before = at(outId), q = sellQuote(m.stocks.get(outId).R, m.k, F, total);
+        const before = at(outId), q = sellQuote(m.stocks.get(outId).R, ...on(outId), total);
         edit(m, 'stocks', outId).R = q.R;
         for (const [a, c] of share(q.coins, longs.map(([l, n]) => [l.accountId, n]), total)) got.set(a, (got.get(a) || 0) + c);
         for (const [l, n] of longs) reduceLong(m, l.id, n);
@@ -79,7 +80,7 @@ export function runSlice(m, id, now) {
       }
       for (const { id: legId } of legs.filter((l) => l.side === 'short')) {
         const l = edit(m, 'legs', legId), n = part(l.n); if (!n) continue;
-        const s = edit(m, 'stocks', outId), before = at(outId), cost = coverCost(s.R, m.k, F, n), locked = n === l.n ? l.locked : Math.floor((l.locked * n) / l.n), back = locked - cost;
+        const s = edit(m, 'stocks', outId), before = at(outId), cost = coverCost(s.R, ...on(outId), n), locked = n === l.n ? l.locked : Math.floor((l.locked * n) / l.n), back = locked - cost;
         if (back < 0) continue; // left for the ordinary forced close
         s.R += cost; s.shorts -= n; edit(m, 'accounts', l.accountId).cash += back; w.reopen[l.accountId] = (w.reopen[l.accountId] || 0) + back;
         if (n === l.n) drop(m, 'legs', legId); else { l.cost -= Math.floor((l.cost * n) / l.n); l.n -= n; l.locked -= locked; }
@@ -115,7 +116,7 @@ function share(amount, weights, total) {
 function buyFor(m, w, stockId, got, note) {
   const coins = got.reduce((t, [, c]) => t + c, 0);
   if (!coins) return;
-  const s = edit(m, 'stocks', stockId), before = price(s.R, m.k, m.params.floor), q = buyQuote(s.R, m.k, m.params.floor, coins);
+  const s = edit(m, 'stocks', stockId), { k, F } = lineOf(m, s), before = priceOf(m, s), q = buyQuote(s.R, k, F, coins);
   s.R = q.R; s.longs += q.n;
   const shares = share(q.n, got, coins);
   got.forEach(([accountId, c], i) => {

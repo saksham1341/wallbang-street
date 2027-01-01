@@ -8,7 +8,7 @@ import { U, near, code, liveMarket, NOW } from './helpers.mjs';
 
 const T0 = season.ipoStart + 36e5, HOUR = 36e5;
 function ipoMarket(stocks, users, teams = {}) {
-  const m = newMarket({ season: 2027, params: { minDepth: 300, targetOpen: 100 } });
+  const m = newMarket({ season: 2027, params: { leastDepth: 300, coinsPerDepth: 180 } });
   transact(m, () => {
     stocks.forEach((id) => addStock(m, { id, name: id }));
     Object.entries(teams).forEach(([id, members]) => addTeam(m, { id, name: id, members }));
@@ -20,7 +20,7 @@ const pledge = (m, u, id, coins, now = T0, target = 'stock') => setPledge(m, { a
 const open = (m, id) => price(m.stocks.get(id).R, m.k, 10);
 const leg = (m, id) => m.legs.get(id);
 
-test('depth aims for an average of 100; everyone pays the closing price', () => {
+test('depth follows the coins invested; everyone pays the closing price', () => {
   const m = ipoMarket(['a', 'b'], 72);
   for (let i = 0; i < 36; i++) { pledge(m, i, 'a', 2500); pledge(m, i + 36, 'b', 2500); }
   closeIpo(m, season.ipoEnd);
@@ -56,11 +56,9 @@ test('a pledge sets the total: raise, lower, remove', () => {
   assert.throws(() => pledge(m, 0, 'a', -5), code('too_small'));
   assert.throws(() => pledge(m, 0, 'zz', 5), code('gone'));
 });
-test('at most 25% of starting cash on one player, team pledges counted', () => {
-  const five = ['a', 'b', 'c', 'd', 'e'], m = ipoMarket(five, 1, { T: five });
-  assert.throws(() => pledge(m, 0, 'a', 2501), code('cap_value'));
-  pledge(m, 0, 'T', 5000, T0, 'team'); pledge(m, 0, 'a', 1500);
-  assert.throws(() => pledge(m, 0, 'a', 1501), code('cap_value'));
+test('someone can put everything on one player', () => {
+  const m = ipoMarket(['a'], 1); pledge(m, 0, 'a', 10_000); assert.equal(m.accounts.get('u0').cash, 0);
+  assert.throws(() => pledge(m, 0, 'a', 10_001), code('cash')); closeIpo(m, season.ipoEnd); checkInvariants(m);
 });
 test('in the last 12 hours pledges only go up; after the end, nothing', () => {
   const m = ipoMarket(['a'], 1); pledge(m, 0, 'a', 1000);
@@ -75,7 +73,6 @@ test('a later listing runs its own 24 hours with the season depth', () => {
   listStocks(m, [{ id: 'new', name: 'new', teamId: 'T' }], NOW + 24 * HOUR);
   const p = (coins, now) => setPledge(m, { accountId: 'u', target: 'stock', id: 'new', coins: coins * U }, now);
   p(2000, NOW); assert.throws(() => p(1000, NOW + 22 * HOUR + 1), code('phase'));
-  assert.throws(() => p(2600, NOW), code('cap_value'));
   assert.deepEqual(closeListings(m, NOW + 23 * HOUR), []);
   assert.deepEqual(closeListings(m, NOW + 24 * HOUR), ['new']);
   assert.equal(m.stocks.get('new').status, 'live'); near(open(m, 'new'), 12); near(leg(m, 'u|new|').n / U, 2000 / 12);
@@ -103,7 +100,6 @@ test('after a roster change, a team pledge is judged player by player', () => {
   const five = ['a', 'b', 'c', 'd', 'e'], m = ipoMarket([...five, 'f'], 1, { T: five });
   pledge(m, 0, 'T', 5000, T0, 'team'); pledge(m, 0, 'f', 2000);
   transact(m, () => { edit(m, 'teams', 'T').members = ['a', 'b', 'c', 'd', 'f']; });
-  assert.throws(() => pledge(m, 0, 'T', 5000, T0, 'team'), code('cap_value')); // same total, but f would hold 3,000
   assert.throws(() => pledge(m, 0, 'T', 5100, season.ipoEnd - HOUR, 'team'), code('phase')); // e would lose its coins in the locked hours
 });
 test('a paused player takes no pledges, directly or through the team', () => {
