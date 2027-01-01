@@ -58,3 +58,11 @@ test('pages and pictures draw a team in the colours it came with', async () => {
   assert.notEqual(before, teamLook('Late Five').colour); assert.equal(teamLook('Late Five').second, '#ECE8E1');
   learnColours([]); assert.equal(teamLook('Late Five').colour, before);
 });
+test('official short names come with the rosters, also for teams already here, and stay when the source loses one', () => {
+  const tag = (l, id, t) => { l.find((x) => x.team === id).tag = t; return l; }, b = live(boot()); assert.equal(team(b.s, 'Chiiwa Gang').tag, null);
+  b.s.setRosters(tag(copy(), 'Chiiwa Gang', 'CG')); assert.equal(team(b.s, 'Chiiwa Gang').tag, 'CG'); const was = b.s.lastSeq;
+  b.s.setRosters(copy()); b.s.setRosters(tag(copy(), 'Chiiwa Gang', '<b>')); assert.equal(team(b.s, 'Chiiwa Gang').tag, 'CG'); assert.equal(b.s.lastSeq, was);
+  const fresh = new Service({ sql: nodeSql(new DatabaseSync(':memory:')), now: () => S.ipoStart - HOUR }); fresh.setRosters(tag(copy(), 'FNATIC', 'FNC')); assert.equal(team(fresh, 'FNATIC').tag, 'FNC');
+  twice(b, [...tag(copy(), 'Chiiwa Gang', 'CG'), { team: 'Late Five', region: 'EMEA', tier: 'qualifier', players: five('late'), tag: 'L5' }]); assert.equal(team(b.s, 'Late Five').tag, 'L5');
+  assert.equal(b.s.admin('verify').same, true); assert.equal(team(b.make(), 'Late Five').tag, 'L5');
+});

@@ -18,10 +18,10 @@ const settled = (m, key, at) => {
 
 export const HANDLERS = {
   'season-started': (m, e) => { m.season = e.data.season; m.params = { ...m.params, ...e.data.params }; },
-  'players-listed': (m, e) => { for (const t of e.data.teams) { for (const p of t.players) addStock(m, { id: p.id, name: p.name, teamId: t.team }); addTeam(m, { id: t.team, name: t.team, region: t.region, tier: t.tier || 'vct', colours: t.colours ?? null, members: t.players.map((p) => p.id) }); } },
+  'players-listed': (m, e) => { for (const t of e.data.teams) { for (const p of t.players) addStock(m, { id: p.id, name: p.name, teamId: t.team }); addTeam(m, { id: t.team, name: t.team, region: t.region, tier: t.tier || 'vct', colours: t.colours ?? null, ...(t.tag && { tag: t.tag }), members: t.players.map((p) => p.id) }); } },
   /** A player's page has another address now: the source's `now` is our `id`. */
   'player-moved': (m, e) => { need(m, 'stocks', e.data.id); m.roster = { ...m.roster, same: { ...m.roster.same, [e.data.now]: e.data.id } }; },
-  /** Something about a team itself is different now: { id, tier?, region?, colours? }. */
+  /** Something about a team itself is different now: { id, tier?, region?, colours?, tag? }. */
   'team-changed': (m, e) => { const { id, ...now } = e.data; need(m, 'teams', id); Object.assign(edit(m, 'teams', id), now); },
   /** During the IPO the teams simply become what the source says. */
   'roster-followed': (m, e) => {
@@ -30,7 +30,7 @@ export const HANDLERS = {
     for (const t of e.data.teams) {
       for (const p of t.players) if (m.stocks.has(p.id)) edit(m, 'stocks', p.id).teamId = t.team; else addStock(m, { id: p.id, name: p.name, teamId: t.team });
       const members = t.players.map((p) => p.id);
-      if (m.teams.has(t.team)) edit(m, 'teams', t.team).members = members; else addTeam(m, { id: t.team, name: t.team, region: t.region, tier: t.tier || 'vct', colours: t.colours ?? null, members });
+      if (m.teams.has(t.team)) edit(m, 'teams', t.team).members = members; else addTeam(m, { id: t.team, name: t.team, region: t.region, tier: t.tier || 'vct', colours: t.colours ?? null, ...(t.tag && { tag: t.tag }), members });
     }
   },
   /** During the IPO: what people put in these teams moves to the teams' players of now. */
@@ -68,7 +68,7 @@ export const HANDLERS = {
   'team-listed': (m, e) => {
     const { team: t, key } = e.data;
     for (const p of t.players) if (!m.stocks.has(p.id)) addStock(m, listing(m, e, p, t.team)); else edit(m, 'stocks', p.id).teamId = t.team;
-    addTeam(m, { id: t.team, name: t.team, region: t.region, tier: t.tier || 'vct', colours: t.colours ?? null, members: t.players.map((p) => p.id) });
+    addTeam(m, { id: t.team, name: t.team, region: t.region, tier: t.tier || 'vct', colours: t.colours ?? null, ...(t.tag && { tag: t.tag }), members: t.players.map((p) => p.id) });
     if (t.players.every((p) => m.stocks.get(p.id).status === 'live')) rebase(m, t.team, m.teams.get(t.team).members);
     settled(m, key, e.at);
   },

@@ -102,3 +102,7 @@ test('team colours come with the teams, and every card stays readable', async ()
   for (const n of [...teams.map((t) => t.team), 'Somebody New', '', '__proto__', 'constructor']) { const l = teamLook(n); assert.match(l.colour, /^#[0-9A-F]{6}$/); assert.ok(contrast(l.colour, l.on) >= 4.5, `${n} ${l.colour} ${contrast(l.colour, l.on)}`); }
   assert.equal(teamLook('LOUD').colour, '#13FD00'); assert.equal(teamLook('LOUD').on, '#0F1923'); assert.equal(teamLook('YFP').on, '#FFFFFF');
 });
+test('a team shows its official short name, else letters from its name', async () => {
+  const { teamLook, learnColours } = await import('../site/lib.js'); learnColours([{ name: 'FNATIC', colours: null, tag: 'FNC' }, { name: 'Paper Rex', colours: ['#ECE8E1', '#0B0B0D'], tag: 'PRX' }, { name: 'Gen.G Esports', colours: ['#D2B984', '#0B0B0D'], tag: null }]);
+  assert.deepEqual(['FNATIC', 'Paper Rex', 'Gen.G Esports', 'Sentinels'].map((n) => teamLook(n).mono), ['FNC', 'PRX', 'GG', 'SEN']); assert.equal(teamLook('Paper Rex').colour, '#ECE8E1'); learnColours([]);
+});

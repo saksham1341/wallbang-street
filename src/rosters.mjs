@@ -4,6 +4,8 @@ export const MIN_TEAMS = 40;
 export const okId = (s) => typeof s === 'string' && s.length > 0 && s.length <= 60 && !/[|:]/.test(s);
 /** A team's two logo colours as #RRGGBB, or null: they end up in pages and pictures, so nothing else gets through. */
 export const okColours = (c) => (Array.isArray(c) && c.length === 2 && c.every((x) => typeof x === 'string' && /^#[0-9A-F]{6}$/i.test(x)) ? c.map((x) => x.toUpperCase()) : null);
+/** A team's official short name, like FNC, or null. */
+export const okTag = (t) => (typeof t === 'string' && /^[\p{L}\p{N}.]{1,5}$/u.test(t) ? t : null);
 /** What makes a list of teams unusable, whenever it arrives. */
 export function oddities(teams) {
   const out = [], players = new Map(), names = new Set();
