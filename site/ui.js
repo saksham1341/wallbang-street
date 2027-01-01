@@ -74,7 +74,7 @@ export const actButton = (target, x, text, { side, cls = 'btn', label } = {}) =>
 /** Buy, invest, or what you already invested. */
 function goButton(target, x, can) {
   const mine = can === 'pledge' && state.me?.pledges.find((p) => p.target === target && p.id === x.id), team = target === 'team' ? ' team' : '';
-  if (mine) return actButton(target, x, `You: ${coins(mine.coins)}`, { cls: 'btn on', label: `Change your investment in ${x.name}, now ${coins(mine.coins)} coins` });
+  if (mine) return actButton(target, x, `You: ${coins(mine.coins)}${team && ' in team'}`, { cls: 'btn on', label: `Change your investment in ${x.name}, now ${coins(mine.coins)} coins` });
   return actButton(target, x, can === 'trade' ? `Buy${team}` : team ? 'Invest in team' : 'Invest', { label: `${can === 'trade' ? 'Buy' : 'Invest in'} ${x.name}` });
 }
 export function playerCard(s) {

@@ -149,6 +149,6 @@ function ipoBoard(phase, repaintAll) {
         return h('li', h('a.name', { href: link('player', s.id), 'data-k': `p:${s.id}` }, s.name), phase === 'ipo' && h('span.sum', { 'aria-label': `${coins(s.pledged)} coins invested` }, coin(), coins(s.pledged)), phase === 'ipo' && (gainChip(gainOf('stock', s)) || h('span.proj')),
           openFor('stock', s) && actButton('stock', s, p ? `You: ${coins(p.coins)}` : 'Invest', { cls: p ? 'mini on' : 'mini', label: p ? `Change your investment in ${s.name}, now ${coins(p.coins)} coins` : `Invest in ${s.name}` }));
       })),
-      t.id && openFor('team', t) && actButton('team', t, mine ? `Whole team: ${coins(mine.coins)} coins` : 'Invest in team', { cls: mine ? 'btn teamgo on' : 'btn teamgo', label: mine ? `Change your investment in ${t.name}, now ${coins(mine.coins)} coins` : `Invest in all of ${t.name}` }));
+      t.id && openFor('team', t) && actButton('team', t, mine ? `You: ${coins(mine.coins)} in team` : 'Invest in team', { cls: mine ? 'btn teamgo on' : 'btn teamgo', label: mine ? `Change your investment in ${t.name}, now ${coins(mine.coins)} coins` : `Invest in all of ${t.name}` }));
   })), more(list.length, f.shown * 2, repaintAll)];
 }
