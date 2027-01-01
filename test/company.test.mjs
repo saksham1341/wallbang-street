@@ -111,3 +111,12 @@ test('recaps still add up when companies pay', () => {
   const { s, clock } = market(); clock.t = S.open + 4 * 36e5; s.setMatches([ended()]); const K = S.checkpoints[0]; for (let t = K.closesAt - 73 * 36e5; t <= K.closesAt; t += 36e5) { clock.t = t; s.tick(); }
   for (let i = 0; i < 12; i++) { const x = s.mine(`${i}`, 'kickoff'); near(x.picks.reduce((t, p) => t + p.profit, 0), x.value - x.start, 0.1); }
 });
+
+test('the K/D and ACS shown for each result are enough for it, and just short of both is not', async () => {
+  const { marks, resultOf } = await import('../src/form.mjs'), who = { duelist: 'jett', initiator: 'sova', controller: 'omen', sentinel: 'cypher' };
+  for (const [role, m] of Object.entries(marks())) for (const [result, [kd, acs]] of Object.entries(m)) {
+    const won = result === 'star' || result === 'good', back = won ? -1 : 1, at = (k, a) => resultOf({ kills: Math.round(k * 1e4), deaths: 1e4, acs: a, agents: [who[role]], won });
+    assert.equal(at(kd, acs), result, `${role} ${result}`); assert.notEqual(at(kd + back * 0.02, acs + back * 2), result, `${role} just short of ${result}`);
+    assert.equal(resultOf({ kills: Math.round(kd * 1e4), deaths: 1e4, acs, agents: [who[role]], won: !won }), 'quiet', `${role} ${result} the other way round`);
+  }
+});
