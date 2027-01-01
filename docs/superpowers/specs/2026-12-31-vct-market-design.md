@@ -112,7 +112,7 @@ A team index is an equal-cash basket of the team's current five.
 **Roster change.** Swaps are automatic, with no admin confirmation (owner's decision). These checks guard against bad wiki edits **(call)**:
 
 - A change must stay the same for 6 hours before a swap starts **(tune)**.
-- If the source reverts during a swap, the remaining slices are cancelled. Completed slices stand.
+- If the source reverts during a swap, the remaining slices are cancelled. Completed slices stand. What they moved goes back as a change of its own in the other direction, with the same 6 hours and slices (owner's decision, 2027-01-01).
 - A missing team, an empty roster, or a failed or malformed response is ignored, and the last good roster stays.
 - If more than 6 teams change within one day, swaps pause and the owner is alerted **(tune)**.
 - Admins can cancel a swap or enter one by hand.

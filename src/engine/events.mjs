@@ -59,7 +59,7 @@ export const HANDLERS = {
   'swaps-resumed': (m, e) => { m.roster = { ...m.roster, paused: false, allow: e.data.allow }; },
   'swap-started': (m, e) => {
     const { key, slices, ...s } = e.data, t = need(m, 'teams', s.teamId);
-    if ((s.outId && !t.members.includes(s.outId)) || (s.inPlayer && t.members.includes(s.inPlayer.id))) throw new OrderError('gone', 'This team has changed since.');
+    if ((s.outId && t.members.includes(s.outId) === Boolean(s.back)) || (s.inPlayer && t.members.includes(s.inPlayer.id) !== Boolean(s.back))) throw new OrderError('gone', 'This team has changed since.');
     startSwap(m, s, e.at, { id: `w${e.seq}`, slices, byHand: s.byHand });
     if (key) settled(m, key, e.at);
   },

@@ -23,6 +23,15 @@ export function diffRosters(m, source) {
     while (left.length && came.length) pair(left.shift(), came.shift());
     for (const inPlayer of came) out.joins.push({ teamId: t.team, inPlayer, of: team.members.length + came.length });
     if (!t.waiting) for (const outId of left) out.leaves.push({ teamId: t.team, outId });
+    // changes that were taken back halfway: what they moved goes back as a change of its own (back: true)
+    const way = (m.roster.back || []).filter((b) => b.teamId === t.team), here = (id) => id && ids.has(id) && team.members.includes(id), player = (id) => ({ id, name: m.stocks.get(id).name });
+    const stray = new Set([...m.legs.values()].filter((l) => l.teamId === t.team && !team.members.includes(l.stockId) && !ids.has(l.stockId) && !going.some((w) => w.inId === l.stockId)).map((l) => l.stockId));
+    for (const w of going) if (w.outId && !team.members.includes(w.outId) && !ids.has(w.outId)) stray.add(w.outId);
+    for (const outId of stray) {
+      const inId = (going.find((w) => w.outId === outId) || way.find((b) => b.outId === outId))?.inId;
+      if (here(inId)) out.swaps.push({ teamId: t.team, outId, inPlayer: player(inId), back: true }); else out.leaves.push({ teamId: t.team, outId, back: true });
+    }
+    for (const w of [...going, ...way]) if (!w.outId && here(w.inId)) out.joins.push({ teamId: t.team, inPlayer: player(w.inId), of: w.of, back: true });
   }
   return out;
 }
@@ -38,6 +47,8 @@ export const pickSlices = (m, now, random = Math.random) => Array.from({ length:
 /** of: a newcomer without a leaver gets 1 / of what the index holds. how: a random function, or { id, slices } already decided (from the event log). */
 export function startSwap(m, { teamId, outId = null, inPlayer = null, of = 1 }, now, how = Math.random) {
   return transact(m, () => {
+    const mine = [outId, inPlayer?.id], old = m.roster.back || [], back = old.filter((b) => b.teamId !== teamId || !mine.some((x) => x && (x === b.outId || x === b.inId)));
+    if (back.length < old.length) m.roster = { ...m.roster, back };
     const P = m.params, id = how.id || `w${++m.seq}`, span = P.listingHours * HOUR;
     if (inPlayer && !m.stocks.has(inPlayer.id)) addStock(m, { id: inPlayer.id, name: inPlayer.name, teamId, closesAt: now + span });
     const slices = how.slices || pickSlices(m, now, how);
@@ -129,9 +140,15 @@ function finish(m, w, now, fills = []) {
   });
   drop(m, 'swaps', w.id);
 }
-/** Stop: slices already done stand. Coins waiting for the newcomer's IPO still go into it. */
+/** Stop: slices already done stand, and the way back is noted for diffRosters. Coins waiting for the newcomer's IPO still go into it. */
 export function cancelSwap(m, id) {
-  transact(m, () => { if (!m.swaps.has(id)) throw new OrderError('gone', 'No such swap.'); if (Object.keys(m.swaps.get(id).proceeds).length) edit(m, 'swaps', id).status = 'cancelled'; else drop(m, 'swaps', id); });
+  transact(m, () => {
+    const w = m.swaps.get(id); if (!w) throw new OrderError('gone', 'No such swap.');
+    // a swap goes back as the opposite swap; a leaver takes back from each of the others what they got of theirs; a newcomer alone simply leaves
+    const others = m.teams.get(w.teamId).members.length - 1;
+    if (w.done && w.outId && (w.inId || others)) m.roster = { ...m.roster, back: [...(m.roster.back || []), { teamId: w.teamId, outId: w.inId, inId: w.outId, ...(w.inId ? {} : { of: (others * w.slices.length) / w.done + 1 }) }] };
+    if (Object.keys(m.swaps.get(id).proceeds).length) edit(m, 'swaps', id).status = 'cancelled'; else drop(m, 'swaps', id);
+  });
 }
 
 /** Just before these players open: finish their swaps' selling and pledge the coins. Returns the swaps to complete. */

@@ -138,3 +138,21 @@ test('coins put into the team after the last slice, while the newcomer’s IPO s
   const m = mk(), id = swapIn(m, 'new'); trade(m, T('u', 'buy', 1000), NOW); run(m, id); trade(m, T('v', 'buy', 500), NOW + 13 * HOUR); assert.equal(outShares(m), 1);
   closeListings(m, NOW + 24 * HOUR); checkInvariants(m); assert.equal(outShares(m), 0); assert.ok(m.legs.has('v|new|T'));
 });
+/** Start what the source asks for, with slices at `rnd`; only changes that are not under way. */
+const go = (m, source, rnd = () => 0.5) => { const d = diffRosters(m, source), on = (x) => [...m.swaps.values()].some((w) => w.status === 'running' && w.teamId === x.teamId && w.outId === (x.outId ?? null) && w.inId === (x.inPlayer?.id ?? null)); return [...d.swaps, ...d.joins, ...d.leaves].filter((x) => !on(x)).map((x) => startSwap(m, x, NOW, rnd)); };
+test('a change taken back halfway is another change, the other way round: a swap, a join and a leave', () => {
+  for (const [to, moved] of [[['a', 'b', 'c', 'd', 'f'], ['e', 'f']], [[...five, 'f'], ['f']], [['a', 'b', 'c', 'd'], ['e']]]) {
+    const m = mk(); trade(m, T('u', 'buy', 2000), NOW); trade(m, T('v', 'buy', 700), NOW); const was = held(m, 'u'), all = worth(m, 'u'), [id] = go(m, src({ T: to })); run(m, id, 3);
+    const e3 = held(m, 'u'); assert.ok(moved.some((s) => Math.abs((e3[s] || 0) - (was[s] || 0)) > 20)); cancelSwap(m, id); assert.deepEqual(held(m, 'u'), e3, 'what was done stands');
+    const ids = go(m, src()); assert.equal(ids.length, 1, 'one change back'); assert.equal(go(m, src()).length, 0, 'the same change while it runs'); run(m, ids[0]);
+    const now = held(m, 'u'); assert.deepEqual(Object.keys(now).sort(), five); for (const s of five) near(now[s] / was[s], 1, 0.03); near(worth(m, 'u') / all, 1, 0.03); assert.deepEqual(m.teams.get('T').members, five); assert.equal(go(m, src()).length, 0, 'and then nothing is left to do');
+  }
+});
+test('a change taken back during the newcomer’s IPO goes back once they trade', () => {
+  const m = mk(); trade(m, T('u', 'buy', 2000), NOW); const [id] = go(m, src({ T: ['a', 'b', 'c', 'd', 'new'] })); run(m, id, 3); cancelSwap(m, id); assert.equal(go(m, src()).length, 0);
+  closeListings(m, NOW + 24 * HOUR); const [back] = go(m, src()); run(m, back); assert.deepEqual(Object.keys(held(m, 'u')).sort(), five); assert.equal(m.stocks.get('new').teamId, null); checkInvariants(m);
+});
+test('taken back, then true after all: the lineup ends right and an old way back is forgotten', () => {
+  const m = mk(); trade(m, T('u', 'buy', 2000), NOW); let [id] = go(m, src({ T: ['a', 'b', 'c', 'd'] })); run(m, id, 3); cancelSwap(m, id); [id] = go(m, src({ T: ['a', 'b', 'c', 'd'] })); run(m, id);
+  assert.deepEqual(Object.keys(held(m, 'u')).sort(), ['a', 'b', 'c', 'd']); [id] = go(m, src()); run(m, id); assert.deepEqual(m.teams.get('T').members, five); assert.equal(go(m, src()).length, 0);
+});
