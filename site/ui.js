@@ -1,5 +1,5 @@
 // The pieces every page shares: cards, chips, countdowns, faces, trade lines.
-import { h, fill, link, coins, price, change, count, countdown, teamLook, nameColour, avatarUrl, isThin, groupTrades, tradeWords, ago } from './lib.js';
+import { h, fill, link, coins, price, change, count, countdown, teamLook, nameColour, avatarUrl, isThin, groupTrades, tradeWords, ago, ipoPrices, teamGain, percent, signed } from './lib.js';
 import { state, now, nameOf, thing, matchFor } from './store.js';
 import { openTicket } from './ticket.js';
 
@@ -37,7 +37,23 @@ export function block(spec, teamName, ...kids) {
 }
 export const badge = (teamName) => { const l = teamLook(teamName); return h('span.badge', { vars: { '--team': l.colour, '--on': l.on }, 'aria-hidden': 'true' }, l.mono); };
 export const thin = (x) => (isThin(x) ? h('span.thin', 'Thinly held') : null);
-export const backers = (x) => h('span.quiet', count(x.holders, x.status === 'ipo' ? 'investor' : 'holder'));
+const PERSON = 'M8 1.200a3.400 3.400 0 1 1 0 6.800 3.400 3.400 0 0 1 0-6.800ZM1.500 15c0-3.600 2.800-5.600 6.500-5.600s6.500 2 6.500 5.600Z';
+/** How many people are in: a small figure and the number. */
+export const investors = (n) => h('span.people', { title: count(n, 'investor') }, h('svg:svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, h('svg:path', { d: PERSON })), coins(n), h('span.sr', n === 1 ? ' investor' : ' investors'));
+/** The projected listing gain while an IPO runs; nothing for those nobody is in. */
+export const gainOf = (target, x) => (!state.market.depth ? 0 : target === 'team' ? teamGain(x.players.map((id) => state.stocks.get(id)?.pledged || 0), state.market) : ((p) => p.lists / p.pay - 1)(ipoPrices(x.pledged, state.market)));
+export const gainChip = (gain) => gain >= 0.005 && h('span.proj', { title: 'Projected listing gain' }, h('span.sr', 'projected listing gain '), `▲ ${percent(gain)}`);
+/** Your own gain or loss in this player (on their own and through teams) or team; null without a stake. */
+function stake(target, id) {
+  const mine = (state.me?.positions || []).flatMap((p) => (target === 'team' ? (p.target === 'team' && p.id === id ? [p] : []) : p.players.filter((q) => q.id === id)));
+  return mine.length ? mine.reduce((t, p) => t + p.profit, 0) : null;
+}
+function stakeLine(target, id) {
+  const gain = stake(target, id), dir = gain > 0.005 ? 'up' : gain < -0.005 ? 'down' : 'flat';
+  return gain != null && h('p.stake', h('span', 'You'), h('b', { class: dir }, `${{ up: '▲ ', down: '▼ ', flat: '' }[dir]}${signed(gain)}`, h('span.sr', ' coins')));
+}
+const listing = (x) => { const at = state.market.depth ? ipoPrices(x.pledged, state.market) : null; return at && [h('span.quiet', 'Projected listing'), h('div.pair', h('span.price', coin(), price(at.lists)), gainChip(at.lists / at.pay - 1)), h('div.pair.quiet', h('span', 'IPO price'), h('b', price(at.pay)))]; };
+const invested = (x) => h('div.pair.sums', h('span.money', { title: 'Coins invested' }, coin(), coins(x.pledged), h('span.sr', ' coins invested')), investors(x.holders));
 
 const long = (name) => (name.length > 12 ? 'xlong' : name.length > 9 ? 'long' : '');
 export const teamName = (s) => state.teams.get(s.team)?.name ?? s.team;
@@ -55,26 +71,32 @@ export function openFor(target, x) {
 }
 export const actButton = (target, x, text, { side, cls = 'btn', label } = {}) => h('button', { type: 'button', class: cls, 'aria-label': label, 'data-k': `${side || 'buy'}:${target}:${x.id}`, onclick: () => openTicket({ target, id: x.id, side }) }, text);
 
+/** Buy, invest, or what you already invested. */
+function goButton(target, x, can) {
+  const mine = can === 'pledge' && state.me?.pledges.find((p) => p.target === target && p.id === x.id), team = target === 'team' ? ' team' : '';
+  if (mine) return actButton(target, x, `You: ${coins(mine.coins)}`, { cls: 'btn on', label: `Change your investment in ${x.name}, now ${coins(mine.coins)} coins` });
+  return actButton(target, x, can === 'trade' ? `Buy${team}` : team ? 'Invest in team' : 'Invest', { label: `${can === 'trade' ? 'Buy' : 'Invest in'} ${x.name}` });
+}
 export function playerCard(s) {
   const can = openFor('stock', s);
   return h('article.card',
     h('a.cover', { href: link('player', s.id), 'data-k': `p:${s.id}` }, block('div.top', teamName(s), h('span.team', teamName(s) || 'No team'), h('h3', { class: long(s.name) }, s.name))),
     h('div.body',
       s.status === 'ipo'
-        ? [h('div.price', coin(), coins(s.pledged)), h('span.quiet', 'invested so far')]
-        : [livePrice('stock', s.id, 'div.price'), liveMove('stock', s.id, 'today')],
-      h('p.foot', matchFor(s.team)?.on ? h('span.playing', 'In a match') : s.frozen ? h('span.thin', 'Trading paused') : isThin(s) && s.status !== 'ipo' ? thin(s) : backers(s)),
-      can && actButton('stock', s, can === 'trade' ? 'Buy' : 'Invest', { label: `${can === 'trade' ? 'Buy' : 'Invest in'} ${s.name}` })));
+        ? [listing(s), invested(s)]
+        : [h('div.pair', livePrice('stock', s.id), liveMove('stock', s.id, 'today')), stakeLine('stock', s.id)],
+      matchFor(s.team)?.on ? h('p.foot', h('span.playing', 'In a match')) : s.frozen ? h('p.foot', h('span.thin', 'Trading paused')) : s.status !== 'ipo' && isThin(s) ? h('p.foot', thin(s)) : null,
+      can && goButton('stock', s, can)));
 }
 export function teamCard(t) {
   const can = openFor('team', t);
   return h('article.card.wide',
     h('a.cover', { href: link('team', t.id), 'data-k': `t:${t.id}` }, block('div.top', t.name, h('span.team', t.region), h('h3', { class: long(t.name) }, t.name))),
     h('div.body',
-      t.level == null ? [h('div.price', coin(), coins(t.pledged)), h('span.quiet', 'invested so far')] : [livePrice('team', t.id, 'div.price'), liveMove('team', t.id, 'today')],
+      t.level == null ? [h('div.pair', h('span.quiet', 'Projected listing gain'), gainChip(gainOf('team', t))), invested(t)] : [h('div.pair', livePrice('team', t.id), liveMove('team', t.id, 'today')), stakeLine('team', t.id)],
       h('p.names', t.players.map((id) => nameOf('stock', id)).join(' · ')),
-      h('p.foot', matchFor(t.id)?.on ? h('span.playing', 'In a match') : isThin(t) ? thin(t) : backers(t)),
-      can && actButton('team', t, can === 'trade' ? 'Buy team' : 'Invest in team', { label: `${can === 'trade' ? 'Buy' : 'Invest in'} ${t.name}` })));
+      matchFor(t.id)?.on ? h('p.foot', h('span.playing', 'In a match')) : t.level != null && isThin(t) ? h('p.foot', thin(t)) : null,
+      can && goButton('team', t, can)));
 }
 
 export function face(who, spec = 'span.face') {

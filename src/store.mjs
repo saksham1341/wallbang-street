@@ -12,6 +12,8 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS samples (at INTEGER, part INTEGER, json TEXT NOT NULL, PRIMARY KEY (at, part)) WITHOUT ROWID', // [[account, value]]
   // one account's recap of a finished checkpoint; checkpoint '' holds what its positions were worth when the current one began
   'CREATE TABLE IF NOT EXISTS recaps (account TEXT, checkpoint TEXT, json TEXT NOT NULL, PRIMARY KEY (account, checkpoint)) WITHOUT ROWID',
+  // wallet histories, a hundred lines to a row: one more line is one row written, and so are a hundred when everything is worked out again
+  'CREATE TABLE IF NOT EXISTS wallets (account TEXT, part INTEGER, json TEXT NOT NULL, PRIMARY KEY (account, part)) WITHOUT ROWID',
 ];
 const one = (rows) => (rows[0] ? JSON.parse(rows[0].json) : undefined);
 const CHUNK = 500, HOUR = 36e5, DAY = 24 * HOUR;
@@ -46,7 +48,7 @@ export class Store {
   /** Forget everything worked out from the events, write it again with `replay`, then store the market it gives. */
   rework(replay) {
     this.sql.transaction(() => {
-      for (const q of ['recs', 'samples', 'recaps']) this.sql.exec(`DELETE FROM ${q}`); // hours can't be voided, so each is simply written over
+      for (const q of ['recs', 'samples', 'recaps', 'wallets']) this.sql.exec(`DELETE FROM ${q}`); // hours can't be voided, so each is simply written over
       for (const { k } of this.sql.exec('SELECT k FROM meta')) if (!KEPT.includes(k)) this.sql.exec('DELETE FROM meta WHERE k = ?', k);
       const { m, seq } = replay();
       for (const t of ROWS) for (const [id, rec] of m[t]) this.#rec(t, id, rec);
@@ -111,6 +113,9 @@ export class Store {
   recap(account, checkpoint) { return one(this.sql.exec('SELECT json FROM recaps WHERE account = ? AND checkpoint = ?', account, checkpoint)); }
   recapsOf(account) { return this.sql.exec("SELECT checkpoint FROM recaps WHERE account = ? AND checkpoint <> ''", account).map((r) => r.checkpoint); }
   setRecap(account, checkpoint, v) { this.sql.exec('INSERT OR REPLACE INTO recaps (account, checkpoint, json) VALUES (?, ?, ?)', account, checkpoint, JSON.stringify(v)); }
+  /** One part of a wallet's history, the newest without a number: { part, lines }. */
+  wallet(account, part = null) { const r = this.sql.exec(`SELECT part, json FROM wallets WHERE account = ? ${part == null ? '' : 'AND part = ?'} ORDER BY part DESC LIMIT 1`, account, ...(part == null ? [] : [part]))[0]; return r ? { part: r.part, lines: JSON.parse(r.json) } : null; }
+  setWallet(account, { part, lines }) { this.sql.exec('INSERT OR REPLACE INTO wallets (account, part, json) VALUES (?, ?, ?)', account, part, JSON.stringify(lines)); }
   starts() { return new Map(this.sql.exec("SELECT account, json FROM recaps WHERE checkpoint = ''").map((r) => [r.account, JSON.parse(r.json)])); }
   setStarts(held) { this.sql.exec("DELETE FROM recaps WHERE checkpoint = ''"); for (const [account, v] of held) this.setRecap(account, '', v); }
   dropSamples(before) { this.sql.exec('DELETE FROM samples WHERE at < ?', before); }
@@ -146,7 +151,7 @@ export function restorePage(sql, { events, meta, next }, first) {
     if (first) { sql.exec('DROP TABLE IF EXISTS incoming'); sql.exec(`CREATE TABLE incoming ${EVENTS}`); }
     for (const e of events) sql.exec('INSERT INTO incoming (seq, at, type, by, data, out) VALUES (?, ?, ?, ?, ?, ?)', ...e);
     if (next != null) return;
-    for (const t of ['recs', 'meta', 'hours', 'samples', 'recaps']) sql.exec(`DELETE FROM ${t}`);
+    for (const t of ['recs', 'meta', 'hours', 'samples', 'recaps', 'wallets']) sql.exec(`DELETE FROM ${t}`);
     sql.exec('DROP TABLE events'); sql.exec('ALTER TABLE incoming RENAME TO events');
     for (const x of meta) sql.exec('INSERT INTO meta (k, json) VALUES (?, ?)', ...x);
   });

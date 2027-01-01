@@ -1,7 +1,7 @@
 // Home: the IPO board while pledging, a countdown before and after it, the market once trading opens, the podium at the end.
 import { h, fill, link, api, coins, count, cash, price, change, search, lettersOf, lettersFirst, day, dayTime, percent, isThin } from '../lib.js';
-import { state, now, nameOf, playersOf, thing } from '../store.js';
-import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState, pot } from '../ui.js';
+import { state, now, nameOf, playersOf, thing, mineMoved } from '../store.js';
+import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState, pot, investors, gainOf, gainChip } from '../ui.js';
 import { get } from '../api.js';
 import { openTicket } from '../ticket.js';
 import { sortsFor, sorter, emptyOnes } from '../sorts.js';
@@ -37,7 +37,7 @@ export default function home(root) {
   function paintMoney() { if (phase !== 'soon') fill(money, pot()); }
   function paintTop() { paintMoney(); fill(top, { soon, ipo: ipoTop, closed, live: liveTop, ended }[phase]()); if (phase === 'live') repaint(spots, h('div', spotlights(), fixtures())); else if (phase === 'ipo') repaint(spots, ipoSpots()); }
   paintTop(); paintTools(); paintList();
-  return { update(what) { if (what === 'market' || what === 'me') { paintTop(); if (what === 'me') paintTools(); paintList(); } else if (what === 'prices') paintMoney(); } };
+  return { update(what, detail) { if (what === 'market' || what === 'me') { paintTop(); if (what === 'me') paintTools(); paintList(); } else if (what === 'prices') { paintMoney(); if (detail) mineMoved(detail); } } };
 }
 
 /* ---------- the top of the page, one per phase ---------- */
@@ -57,7 +57,7 @@ function ipoTop() {
   if (!me) return [hero('Buy phase', 'Invest before trading opens. More hype, bigger listing gain.', [pitch(), howLink()], side)];
   const spent = me.pledges.reduce((t, p) => t + p.coins, 0);
   return [hero('Buy phase', spent ? null : 'More hype, bigger listing gain.', null, side),
-    h('section.wallet', h('div', h('span.quiet', 'Coins left'), h('b.big', coin(), cash(me.cash))), h('div.bar', { role: 'img', 'aria-label': `${coins(spent)} of ${coins(spent + me.cash)} coins invested` }, h('i', { vars: { '--w': `${(100 * spent) / (spent + me.cash || 1)}%` } })),
+    h('section.wallet', h('div', h('span.quiet', 'Wallet'), h('b.big', coin(), cash(me.cash))), h('div.bar', { role: 'img', 'aria-label': `${coins(spent)} of ${coins(spent + me.cash)} coins invested` }, h('i', { vars: { '--w': `${(100 * spent) / (spent + me.cash || 1)}%` } })),
       h('div.pledges', me.pledges.length ? me.pledges.map((p) => h('button', { type: 'button', 'data-k': `my:${p.target}:${p.id}`, onclick: () => openTicket(p), 'aria-label': `Change investment in ${nameOf(p.target, p.id)}, ${coins(p.coins)} coins` }, badge(p.target === 'team' ? nameOf('team', p.id) : teamName(state.stocks.get(p.id) || {})), nameOf(p.target, p.id), h('b', coins(p.coins)))) : h('span.quiet', 'Who’s your first pick?')))];
 }
 function closed() {
@@ -87,7 +87,7 @@ export const spot = (title, s, fact, none) => (s
 function ipoSpots() {
   const { stocks, teams } = state.market, top = (all, key) => all.reduce((a, b) => (b[key] > (a?.[key] || 0) ? b : a), null);
   const most = top(stocks, 'pledged'), team = top(teams, 'pledged'), crowd = top(stocks, 'holders'), under = top(stocks.filter((s) => state.teams.get(s.team)?.tier === 'qualifier'), 'pledged');
-  const put = (x) => x && [coin(), h('b', coins(x.pledged)), h('small', 'invested')];
+  const put = (x) => x && [coin(), h('b', coins(x.pledged)), h('small', 'invested'), gainChip(gainOf(x.players ? 'team' : 'stock', x))];
   return h('div.spots',
     spot('Top player', most, put(most), 'Nobody yet'),
     team ? h('a.spot', { href: link('team', team.id), 'data-k': `spot:team:${team.id}` }, block('div.top', team.name, h('span.team', 'Top team'), h('h3', { class: team.name.length > 9 ? 'long' : '' }, team.name)), h('div.fact', put(team))) : h('div.spot.none', h('span.team', 'Top team'), h('p', 'Nobody yet')),
@@ -143,10 +143,10 @@ function ipoBoard(phase, repaintAll) {
   return [line, h('div.rosters', list.slice(0, f.shown * 2).map(({ t, players }) => {
     const mine = t.id && onTeam(t.id);
     return h('article.roster',
-      block('header.top', t.name, h('h3', { class: t.name.length > 14 ? 'long' : '' }, t.id ? h('a', { href: link('team', t.id), 'data-k': `t:${t.id}` }, t.name) : t.name), phase === 'ipo' && h('p', `${coins(t.pledged)} coins invested${t.holders ? ` · ${count(t.holders, 'investor')}` : ''}`)),
+      block('header.top', t.name, h('div.pair', h('h3', { class: t.name.length > 14 ? 'long' : '' }, t.id ? h('a', { href: link('team', t.id), 'data-k': `t:${t.id}` }, t.name) : t.name), phase === 'ipo' && t.id && gainChip(gainOf('team', t))), phase === 'ipo' && h('p', h('span', `${coins(t.pledged)} invested`), t.holders > 0 && investors(t.holders))),
       h('ul', players.map((s) => {
         const p = onStock(s.id);
-        return h('li', h('a.name', { href: link('player', s.id), 'data-k': `p:${s.id}` }, s.name), phase === 'ipo' && h('span.sum', { 'aria-label': `${coins(s.pledged)} coins invested` }, coin(), coins(s.pledged)),
+        return h('li', h('a.name', { href: link('player', s.id), 'data-k': `p:${s.id}` }, s.name), phase === 'ipo' && h('span.sum', { 'aria-label': `${coins(s.pledged)} coins invested` }, coin(), coins(s.pledged)), phase === 'ipo' && (gainChip(gainOf('stock', s)) || h('span.proj')),
           openFor('stock', s) && actButton('stock', s, p ? `You: ${coins(p.coins)}` : 'Invest', { cls: p ? 'mini on' : 'mini', label: p ? `Change your investment in ${s.name}, now ${coins(p.coins)} coins` : `Invest in ${s.name}` }));
       })),
       t.id && openFor('team', t) && actButton('team', t, mine ? `Whole team: ${coins(mine.coins)} coins` : 'Invest in team', { cls: mine ? 'btn teamgo on' : 'btn teamgo', label: mine ? `Change your investment in ${t.name}, now ${coins(mine.coins)} coins` : `Invest in all of ${t.name}` }));

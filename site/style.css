@@ -202,7 +202,13 @@ a.spot:hover,.card:hover{transform:translateY(-4px)}
 .card .foot{margin:6px 0 12px;font-size:14px;color:var(--bone-2)}
 .card .foot .quiet{font-size:14px}
 .card .names{font-size:14px;color:var(--bone-2);margin-top:6px}
-.card .btn{width:100%;margin-top:auto}
+.card .btn{width:100%;margin-top:auto} .card .btn.on{background:var(--gold);color:var(--ink)}
+.pair{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;width:100%} .card .pair{flex-wrap:wrap} .card .pair.quiet b{color:var(--bone);font-weight:600}
+.card .sums,.card .stake{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)} .card .sums{font:600 15px var(--mono);color:var(--bone-2)}
+.card .stake{display:flex;align-items:baseline;justify-content:space-between;width:100%} .card .stake b{font:700 17px var(--mono)}
+.card .body>:nth-last-child(2):not(.foot):has(+.btn){margin-bottom:12px}
+.proj{font:700 16px var(--mono);color:var(--up);white-space:nowrap}
+.people{display:inline-flex;align-items:center;gap:5px;white-space:nowrap} .people svg{width:13px;height:13px;fill:currentColor}
 .card.short .top{box-shadow:inset 0 -8px 0 var(--hate)}
 
 /* ---------- IPO board ---------- */
@@ -210,7 +216,7 @@ a.spot:hover,.card:hover{transform:translateY(-4px)}
 .roster{background:var(--panel);clip-path:var(--cut)}
 .roster .top{padding:14px 16px;min-height:86px;display:flex;flex-direction:column;justify-content:center;gap:4px}
 .roster h3{font-size:28px} .roster h3.long{font-size:22px} .roster h3 a{text-decoration:none}
-.roster .top p{font:600 15px var(--mono)}
+.roster .top p{display:flex;gap:14px;font:600 15px var(--mono)} .roster .top .proj{font:400 24px/1 var(--disp);color:inherit} .roster{container-type:inline-size} .roster li .proj{min-width:56px;text-align:right} @container (max-width:350px){.roster li .sum{display:none}}
 .roster li{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 10px 0 16px;border-bottom:1px solid var(--line)}
 .roster .name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:700;font-size:17px;text-decoration:none;line-height:54px}
 .roster .name:hover{text-decoration:underline}
@@ -332,7 +338,7 @@ main>div>.panel{margin-top:44px}
   nav a{flex:1;flex-direction:column;justify-content:center;gap:4px;height:58px;padding:0;font-size:14px;border:0;border-top:3px solid transparent} nav svg{display:block}
   main{padding:14px 14px 40px} footer{padding-bottom:88px}
   .hero{grid-template-columns:1fr} .hero .say{padding:26px 22px} .until{padding:22px} .hero p{font-size:17px} .clock span{font-size:46px}
-  .spots{grid-template-columns:1fr 1fr;gap:10px} .spot .top{padding:12px;min-height:92px} .spot h3{font-size:26px} .spot h3.long{font-size:20px} .spot .fact{padding:10px 12px}
+  .spots{grid-template-columns:1fr 1fr;gap:10px} .spot .fact small:has(+.proj){display:none} .spot .top{padding:12px;min-height:92px} .spot h3{font-size:26px} .spot h3.long{font-size:20px} .spot .fact{padding:10px 12px}
   .front nav{display:none} .front footer{padding-bottom:24px} .doors{grid-template-columns:1fr;gap:12px} .door{padding:22px 18px 24px} .door .spots{grid-template-columns:1fr 1fr} .door .spots>:nth-child(3){grid-column:1/-1} .door.later{padding:22px 18px} .door.later h2{font-size:44px} .door .clock span{font-size:48px}
   h2.section{margin-top:34px}
   .grid{grid-template-columns:1fr 1fr;gap:10px} .grid.teams{grid-template-columns:1fr} .card .top{height:96px;padding:10px 12px} .card h3{font-size:27px} .card h3.long{font-size:21px} .card h3.xlong{font-size:18px} .card .body{padding:10px 12px 12px}
@@ -352,3 +358,8 @@ main>div>.panel{margin-top:44px}
 .fixtures{margin-top:20px} .fixtures ul,.results{list-style:none;margin:0;padding:0} .fixtures li,.results li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--bone-2) 22%,transparent)} .fixtures li:first-child,.results li:first-child{border-top:0}
 .fixtures a{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none} .fixtures a:hover b{text-decoration:underline} .fixtures .when,.results small{margin-left:auto;color:var(--bone-2)}
 .results b{min-width:96px} .results b+span{min-width:112px} .results .star b,.results .won b{color:var(--up)} .results .flop b,.results .disaster b{color:var(--down)}
+
+/* ---------- wallet history ---------- */
+.ledger{margin-top:28px} .ledger li{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 0;border-bottom:1px solid var(--line)} .ledger li:last-child{border:0}
+.ledger p{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600} .ledger small{display:block;color:var(--muted);font-weight:500} .ledger a{text-decoration:none} .ledger a:hover{text-decoration:underline}
+.ledger .sum{text-align:right;white-space:nowrap;font-family:var(--mono)} .ledger .sum b{font-size:17px} .ledger .own{background:var(--panel-hi)} .ledger .btn{margin-top:14px}

@@ -10,7 +10,7 @@ import { daily } from '../src/news.mjs';
 import { server, ask, post } from './discord.js';
 import { fillWithCrowd } from './dev.js';
 
-const CALLS = new Set(['market', 'stock', 'team', 'boards', 'profile', 'recap', 'mine', 'share', 'me', 'quote', 'order', 'pledge', 'admin', 'events', 'backup', 'restore', 'desk']);
+const CALLS = new Set(['market', 'stock', 'team', 'boards', 'profile', 'recap', 'mine', 'wallet', 'share', 'me', 'quote', 'order', 'pledge', 'admin', 'events', 'backup', 'restore', 'desk']);
 // Cloudflare's free plan stops these at a daily limit (shared with the owner's other sites) and the market with them
 const LIMITS = { calls: [100_000, 'requests'], rows: [100_000, 'rows written'], reads: [5_000_000, 'rows read'] }, WARN = 0.7;
 const WRITES = new Set(['order', 'pledge', 'share']), TIGHT = 0.85;

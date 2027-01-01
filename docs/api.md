@@ -35,6 +35,8 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 
 **Recap**: `{ id, name, avatar, checkpoint: { id, name, closedAt }, rank, of, gain, start, value, trades, picks: [{ target, id, side, profit }] }`, best pick first. The profits add up to `value - start`. `rank` is null for someone who joined midway. A shared recap comes without `start` and `value`.
 
+`GET /api/wallet?part=`: your own wallet history, newest first: `{ lines: [{ at, kind, target, id, coins, left, fee?, teams? }], older }`. `coins` is what went in (or out, below 0), `left` what was in the wallet then. `kind`: `start`, `invest`, `back`, `buy`, `sell`, `short`, `cover`, `match`, `closed`, `roster`, `correction`. Pass `older` as `part` for the piece before it.
+
 **What stays private**: `trades` in public answers have `who: null` (roster changes keep their name), and nobody's positions are public.
 
 ## Acting (logged in)

@@ -101,6 +101,7 @@ export default {
     const who = await sessionAccount(req, env);
     if (req.method === 'GET' && url.pathname === '/api/me') return who ? (isAdmin(who, env) ? ((r) => json(r.status === 200 ? { ...r.body, admin: true } : r.body, r.status))(await market.call(take(), 'me', who.id)) : answer('me', who.id)) : json({ error: 'login', message: 'Log in first.' }, 401);
     if (req.method === 'GET' && url.pathname === '/api/mine') return who ? answer('mine', who.id, url.searchParams.get('id') || '') : json({ error: 'login', message: 'Log in first.' }, 401);
+    if (req.method === 'GET' && url.pathname === '/api/wallet') { const part = url.searchParams.get('part'); return who ? answer('wallet', who.id, /^\d{1,6}$/.test(part ?? '') ? Number(part) : null) : json({ error: 'login', message: 'Log in first.' }, 401); }
     if (req.method === 'POST' && ['/api/order', '/api/quote', '/api/pledge', '/api/share'].includes(url.pathname)) {
       if (!sameOrigin(req)) return json({ error: 'forbidden', message: 'Not from here.' }, 403);
       if (!who) return json({ error: 'login', message: 'Log in first.' }, 401);

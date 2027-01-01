@@ -70,3 +70,10 @@ function watchClock() {
   if (next && next - now() < 20 * 864e5) alarm = setTimeout(again, next - now() + 1500 + Math.random() * 4000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIfOld(60_000); });
+
+let fresh = 0, asking = null;
+/** Your own prices moved: ask for fresh totals, at most every 20 seconds. */
+export function mineMoved(changed) {
+  if (asking || !state.me?.positions.some((p) => p.players.some((q) => changed.stock.has(q.id)))) return;
+  asking = setTimeout(() => { asking = null; fresh = Date.now(); if (!document.hidden) loadMe().catch(() => {}); }, Math.max(1500, 20_000 - (Date.now() - fresh)));
+}

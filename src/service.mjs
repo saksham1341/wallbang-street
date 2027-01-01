@@ -1,5 +1,6 @@
 // The running market: event log + engine + clock. Every change is an event (src/engine/events.mjs); everything the API answers
 // is worked out from them and given in whole coins and plain shares.
+import { walletLines } from './wallet.mjs';
 import { U, lineOf, priceOf, sellQuote, coverCost } from './engine/curve.mjs';
 import { accountLegs, accountPledges, stockLegs, scalars, TABLES, OrderError } from './engine/state.mjs';
 import { quote, liquidationPrice, shortCloses } from './engine/trade.mjs';
@@ -18,12 +19,13 @@ import { locks } from './engine/company.mjs';
 import { desk } from './overview.mjs';
 import { validateLaunch, oddities, okId, withoutOddQualifiers, okColours, okTag } from './rosters.mjs';
 
-const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 5, TOP = 100;
+const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 6, TOP = 100;
 const coins = (x) => Math.round(x / 1e4) / 100; // millionths to coins with cents
 const bad = (msg) => { throw new OrderError('bad_request', msg); };
 /** The whole state as text, for comparing two markets. */
 const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]].sort((a, b) => (a[0] < b[0] ? -1 : 1)))]);
 /** What an event's outcome keeps in the log. */
+const PART = 100; // lines in one stored piece of a wallet's history
 const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}), ...(r.income?.length ? { income: r.income } : {}) } : null);
 export const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'earnStar', 'earnWin', 'sellFlop', 'sellDisaster', 'lockHours', 'leastDepth', 'coinsPerDepth'];
 
@@ -45,6 +47,7 @@ export class Service {
   reload() {
     this.m = this.store.load(); this.lastSeq = this.store.seq;
     this.flows = null; // read from the log when needed
+    this.wallets = null; this.cash = new Map([...this.m.accounts].map(([id, a]) => [id, a.cash]));
     this.voids = new Set(this.store.get('voids') || []); this.aliases = this.store.get('aliases') || {};
     this.#derived();
     if (this.lastSeq ? this.store.get('format') !== FORMAT : this.store.events({ limit: 1 }).length) this.#rebuild(); // written by older code, or a restored log
@@ -66,7 +69,7 @@ export class Service {
     if (!this.lastSeq && type !== 'season-started') this.#emit('season-started', { season: S.id, params: defaults });
     const e = { seq: this.lastSeq + 1, at: this.now(), type, by, data }, was = before(this.m, e), r = apply(this.m, e, live);
     e.out = outOf(r);
-    try { this.store.save(this.m, r.changes, e, () => this.#project(this.m, e)); } catch (err) { this.reload(); throw err; }
+    try { this.store.save(this.m, r.changes, e, () => { this.#project(this.m, e); this.#wallets(this.m, e, r.changes); }); } catch (err) { this.reload(); throw err; }
     this.lastSeq = e.seq;
     if (this.phase !== 'soon') { const lines = headlines(this.m, e, was); if (lines.length) this.news(lines); }
     if (this.trades) { this.trades.push(...this.#tradesOf(e)); if (this.trades.length > KEEP_TRADES * 1.5) this.trades = this.trades.slice(-KEEP_TRADES); }
@@ -95,6 +98,19 @@ export class Service {
       this.closed = [...this.closed, done]; this.store.set('closed', this.closed);
       if (next) this.store.set(`baseline:${next.id}`, [...sampleValues(m)]);
       this.#mark(m, e);
+    }
+  }
+  /** Write down what an event did to people's coins. While everything is worked out again, only whole pieces are written. */
+  #wallets(m, e, changes) {
+    for (const id of changes.accounts.keys()) {
+      const left = m.accounts.get(id)?.cash ?? 0, c = left - (this.cash.get(id) ?? 0); if (!c) continue;
+      this.cash.set(id, left);
+      let w = this.wallets ? this.wallets.get(id) : this.store.wallet(id);
+      for (const line of walletLines(e, id, c, left)) {
+        if (!w || w.lines.length >= PART) { if (w) this.store.setWallet(id, w); w = { part: w ? w.part + 1 : 0, lines: [] }; }
+        w.lines.push(line);
+      }
+      if (this.wallets) this.wallets.set(id, w); else this.store.setWallet(id, w);
     }
   }
   /** A checkpoint begins: remember what everyone's positions are worth, and every price. */
@@ -147,12 +163,13 @@ export class Service {
     // valuing everyone is most of the work: only for the hours a board is still made from
     const ends = [...this.store.events({ type: 'checkpoint-closed' }), ...this.store.events({ type: 'hour-passed', limit: 1 })].map((e) => e.data.closesAt ?? e.data.at);
     this.sampled = (at) => ends.some((end) => at <= end && at >= end - KEEP_SAMPLES);
-    this.closed = []; this.lastHour = 0; this.flows = new Map();
+    this.closed = []; this.lastHour = 0; this.flows = new Map(); this.wallets = new Map(); this.cash = new Map();
     try { this.store.rework(() => {
-      const r = replay(events, { voids: this.voids, each: (m, e, x) => { const out = outOf(x); if (JSON.stringify(out) !== JSON.stringify(e.out)) this.store.setOut(e.seq, out); this.#project(m, { ...e, out }); } });
+      const r = replay(events, { voids: this.voids, each: (m, e, x) => { const out = outOf(x); if (JSON.stringify(out) !== JSON.stringify(e.out)) this.store.setOut(e.seq, out); this.#project(m, { ...e, out }); this.#wallets(m, { ...e, out }, x.changes); } });
+      for (const [id, w] of this.wallets) this.store.setWallet(id, w);
       dropped = r.dropped; for (const seq of dropped) this.store.setOut(seq, null); this.m = r.m; this.lastSeq = r.seq; this.store.set('format', FORMAT); if (this.lastHour) this.store.set('lastHour', this.lastHour);
       return { m: r.m, seq: this.lastSeq };
-    }); } catch (e) { if (this.store.get('format') === FORMAT) this.reload(); throw e; } finally { this.sampled = null; } // if it failed nothing was stored: go on with the market as it was
+    }); } catch (e) { if (this.store.get('format') === FORMAT) this.reload(); throw e; } finally { this.sampled = null; this.wallets = null; } // if it failed nothing was stored: go on with the market as it was
     this.#derived(); for (const id of this.m.stocks.keys()) this.dirty.add(id);
     return dropped;
   }
@@ -395,16 +412,22 @@ export class Service {
       const p = by.get(key), { k, F } = lineOf(m, s), value = short ? l.locked - coverCost(s.R, k, F, l.n) : sellQuote(s.R, k, F, l.n).coins;
       p.value += value; p.cost += l.cost; p.locked += l.locked;
       let row = p.players.find((x) => x.id === l.stockId);
-      if (!row) p.players.push((row = { id: l.stockId, name: s.label || s.name, shares: 0, value: 0, closesAtPrice: null }));
-      row.shares += l.n / U; row.value += value;
+      if (!row) p.players.push((row = { id: l.stockId, name: s.label || s.name, shares: 0, value: 0, cost: 0, closesAtPrice: null }));
+      row.shares += l.n / U; row.value += value; row.cost += l.cost;
       if (short) row.closesAtPrice = Math.min(row.closesAtPrice ?? Infinity, liquidationPrice(m, l));
     }
-    return [...by.values()].map((p) => ({ ...p, profit: coins(p.value - p.cost), value: coins(p.value), cost: coins(p.cost), locked: coins(p.locked), closesAtPrice: p.target === 'stock' ? p.players[0].closesAtPrice : null, players: p.players.map((x) => ({ ...x, value: coins(x.value) })) }));
+    return [...by.values()].map((p) => ({ ...p, profit: coins(p.value - p.cost), value: coins(p.value), cost: coins(p.cost), locked: coins(p.locked), closesAtPrice: p.target === 'stock' ? p.players[0].closesAtPrice : null, players: p.players.map(({ cost, ...x }) => ({ ...x, value: coins(x.value), profit: coins(x.value - cost) })) }));
   }
   me(id) {
     const a = this.m.accounts.get(id) || bad('No such account.'), value = accountValue(this.m, id);
     return { ...this.#who(id), cash: coins(a.cash), value: coins(value), earned: coins(a.earned || 0), frozen: a.frozen, rank: this.#live().season.find((r) => r.accountId === id)?.rank ?? null, positions: this.#positions(id),
       recaps: this.closed.length ? ((has) => this.closed.map((c) => c.id).filter((c) => has.has(c)))(new Set(this.store.recapsOf(id))) : [], pledges: accountPledges(this.m, id).map((p) => ({ target: p.target, id: p.targetId, coins: coins(p.coins) })), trades: this.log.filter((t) => t.accountId === id).slice(-30).reverse().map((t) => this.#trade(t)) };
+  }
+  /** Your own wallet history, newest first: { lines, older }. `older` goes back in as `part`. */
+  wallet(id, part = null) {
+    if (!this.m.accounts.has(id)) bad('No such account.');
+    const first = this.store.wallet(id, part), w = first && first.lines.length < 20 && first.part > 0 ? { part: first.part - 1, lines: [...this.store.wallet(id, first.part - 1).lines, ...first.lines] } : first;
+    return { lines: (w?.lines || []).map(({ c, left, fee, ...l }) => ({ ...l, coins: coins(c), left: coins(left), ...(fee && { fee: coins(fee) }) })).reverse(), older: w?.part > 0 ? w.part - 1 : null };
   }
   /** Everyone's score and rank, as of the last full hour: live ones would drop by the fee the moment someone trades, and so tell whose trade it was. */
   #live() {
