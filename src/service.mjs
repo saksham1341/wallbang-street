@@ -158,7 +158,9 @@ export class Service {
   /** The source's current rosters (every 15 minutes). First time: the launch list. During the IPO they apply at once, later as swaps. */
   setRosters(source, again = false) {
     if (!Array.isArray(source) || !source.length || !source.every((t) => t && typeof t.team === 'string' && Array.isArray(t.players))) return;
-    const m = this.m, now = this.now(), P = m.params, given = source
+    const m = this.m, now = this.now(), P = m.params, given = source, page = (id) => id.charAt(0).toUpperCase() + id.slice(1), spelt = new Map([...m.stocks.keys()].map((id) => [page(id), id]));
+    // the wiki doesn't tell 'bang' from 'Bang': whoever is listed here keeps the id they have
+    source = source.map((t) => ({ ...t, players: t.players.map((p) => (typeof p?.id === 'string' && !m.stocks.has(p.id) && spelt.has(page(p.id)) ? { ...p, id: spelt.get(page(p.id)) } : p)) }));
     const renamed = (id) => Object.hasOwn(m.roster.same, id), taken = new Set(source.flatMap((t) => t.players.filter((p) => renamed(p?.id)).map((p) => m.roster.same[p.id]))), others = [];
     // someone else now goes by the old name of a renamed player: they can't have that player's stock, so they wait for the owner
     source = source.map((t) => ({ ...t, players: t.players.filter((p) => { const other = taken.has(p?.id) && !renamed(p.id); if (other) others.push(`${p.id} of ${t.team}`); return !other; }) }));

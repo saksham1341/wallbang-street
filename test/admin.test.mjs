@@ -154,3 +154,10 @@ test('someone new with the old name of a renamed player never becomes that playe
   }
   const { b, l, was, home } = two(); settle(b, l); settle(b, copy()); assert.equal(b.s.m.stocks.get(was).teamId, home); assert.equal(b.s.m.swaps.size, 0, 'the wiki taking the brackets off again changes nothing');
 });
+test('the wiki writing a name with another first capital is the same player, also on another team: nobody’s coins are left behind', () => {
+  const b = boot(); b.s.setRosters(copy()); b.clock.t = S.ipoStart + HOUR; b.s.login({ id: '1', name: 'x' });
+  const l = copy(), from = l.find((t) => t.players.some((p) => /^[a-z]/.test(p.id))), p = from.players.find((x) => /^[a-z]/.test(x.id)), to = l.find((t) => t !== from && t.tier === from.tier), id = p.id, n = b.s.m.stocks.size;
+  b.s.pledge('1', { target: 'stock', id, coins: 500 });
+  from.players = from.players.filter((x) => x !== p); to.players.push({ id: id[0].toUpperCase() + id.slice(1), name: p.name }); b.s.setRosters(l);
+  assert.equal(b.s.m.stocks.size, n); assert.equal(b.s.m.stocks.get(id).teamId, to.team); assert.equal(b.s.me('1').pledges[0].id, id);
+});
