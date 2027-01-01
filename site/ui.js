@@ -37,7 +37,7 @@ export function block(spec, teamName, ...kids) {
 }
 export const badge = (teamName) => { const l = teamLook(teamName); return h('span.badge', { vars: { '--team': l.colour, '--on': l.on }, 'aria-hidden': 'true' }, l.mono); };
 export const thin = (x) => (isThin(x) ? h('span.thin', 'Thinly held') : null);
-export const backers = (x) => h('span.quiet', count(x.holders, 'holder'));
+export const backers = (x) => h('span.quiet', count(x.holders, x.status === 'ipo' ? 'investor' : 'holder'));
 
 const long = (name) => (name.length > 12 ? 'xlong' : name.length > 9 ? 'long' : '');
 export const teamName = (s) => state.teams.get(s.team)?.name ?? s.team;
@@ -61,7 +61,7 @@ export function playerCard(s) {
       s.status === 'ipo'
         ? [h('div.price', coin(), coins(s.pledged)), h('span.quiet', 'invested so far')]
         : [livePrice('stock', s.id, 'div.price'), liveMove('stock', s.id, 'today')],
-      h('p.foot', s.frozen ? h('span.thin', 'Trading paused') : isThin(s) ? thin(s) : backers(s)),
+      h('p.foot', s.frozen ? h('span.thin', 'Trading paused') : isThin(s) && s.status !== 'ipo' ? thin(s) : backers(s)),
       can && actButton('stock', s, can === 'trade' ? 'Buy' : 'Invest', { label: `${can === 'trade' ? 'Buy' : 'Invest in'} ${s.name}` })));
 }
 export function teamCard(t) {

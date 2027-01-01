@@ -182,7 +182,7 @@ a.spot:hover,.card:hover{transform:translateY(-4px)}
 .spot .fact .move,.spot .fact b{font:400 26px/1.1 var(--disp)}
 .spot .fact small{color:var(--bone-2)}
 .spot.none{padding:16px;gap:10px;color:var(--bone-2)}
-.tools{display:grid;gap:12px;margin-bottom:20px}
+.tools{display:grid;gap:12px;margin-bottom:20px} .tools.apart{margin:20px 0 0}
 .toolrow{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
 .toolrow input{flex:1 1 220px;max-width:420px}
 .toolrow input,.toolrow select{min-height:46px;padding:0 14px;background:var(--ink-2);border:2px solid var(--line);border-radius:0;font-size:16px}

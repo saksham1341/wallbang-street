@@ -3,18 +3,27 @@ import { h, fill, link, coins, cash, price, signed, change, count, percent } fro
 import { state, nameOf, thing, loadMe } from '../store.js';
 import { block, coin, money, moveChip, openFor, actButton, feed, loginButton, emptyState, loadingState, teamName, repaint } from '../ui.js';
 
+const SORTS = { big: ['Biggest', (a, b) => size(b) - size(a)], small: ['Smallest', (a, b) => size(a) - size(b)], up: ['Best profit', (a, b) => (b.profit || 0) - (a.profit || 0)], down: ['Worst profit', (a, b) => (a.profit || 0) - (b.profit || 0)], name: ['A to Z', (a, b) => nameOf(a.target, a.id).localeCompare(nameOf(b.target, b.id))] };
+const size = (p) => p.value ?? p.coins;
+let sorted = 'big'; // kept while you look at a player and come back
+
 export default function portfolio(root) {
   const el = h('div'); root.append(el);
-  let last = Date.now(), timer;
+  let last = Date.now(), timer, box, offered;
+  function sortBox(profits) { // the same box for as long as it offers the same, so that it isn't closed under someone's finger
+    if (offered !== profits) { offered = profits; box = h('label.sort', h('span', 'Sort'), h('select', { 'aria-label': 'Sort by', onchange: (e) => { sorted = e.target.value; paint(); } }, Object.entries(SORTS).filter(([k]) => profits || !['up', 'down'].includes(k)).map(([k, [t]]) => h('option', { value: k, selected: k === sorted }, t)))); }
+    return box;
+  }
   function paint() {
     const me = state.me, m = state.market;
     if (!state.meKnown) { fill(el, loadingState(4)); return; }
     if (!me) { fill(el, emptyState('Your portfolio lives here', `Log in for ${coins(m.rules.startCash)} free coins.`, loginButton(), h('a.btn.ghost', { href: link() }, 'Just looking'))); return; }
-    const start = m.rules.startCash, before = !['live', 'ended'].includes(m.phase), long = me.positions.filter((p) => p.side === 'long').sort((a, b) => b.value - a.value), short = me.positions.filter((p) => p.side === 'short').sort((a, b) => b.value - a.value);
+    const start = m.rules.startCash, before = !['live', 'ended'].includes(m.phase), order = SORTS[sorted][1], long = me.positions.filter((p) => p.side === 'long').sort(order), short = me.positions.filter((p) => p.side === 'short').sort(order), pledged = [...me.pledges].sort(SORTS[me.positions.length || !['up', 'down'].includes(sorted) ? sorted : 'big'][1]);
     repaint(el,
       h('section.worth', h('div', h('h1', m.phase === 'ended' ? 'You finished with' : 'You’re worth'), h('b.huge', coin(), coins(me.value)), before ? null : moveChip(me.value / start - 1, 'this season')),
         h('dl', h('div', h('dt', 'Coins to spend'), h('dd', cash(me.cash))), !before && me.rank && h('div', h('dt', 'Season rank'), h('dd', `#${me.rank}`)))),
-      me.pledges.length ? h('section', h('h2.section', 'My investments'), h('div.grid', me.pledges.map(pledgeCard))) : null,
+      me.pledges.length + me.positions.length > 1 ? h('div.tools.apart', h('div.toolrow', sortBox(me.positions.length > 0))) : null,
+      me.pledges.length ? h('section', h('h2.section', 'My investments'), h('div.grid', pledged.map(pledgeCard))) : null,
       long.length ? h('section', h('h2.section', 'Holding'), h('div.grid', long.map(card))) : null,
       short.length ? h('section', h('h2.section', 'Shorting'), h('div.grid', short.map(card))) : null,
       !me.pledges.length && !me.positions.length && emptyState(...{ soon: ['Nothing yet', null], ipo: ['Nothing invested yet', null], closed: ['You sat this one out', null], live: ['Full save', 'Time for a buy round.'], ended: ['Nothing left', null] }[m.phase], h('a.btn', { href: link() }, m.phase === 'live' ? 'Go to the market' : 'See the players')),
