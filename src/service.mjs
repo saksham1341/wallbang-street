@@ -19,13 +19,13 @@ import { locks } from './engine/company.mjs';
 import { desk } from './overview.mjs';
 import { validateLaunch, oddities, okId, withoutOddQualifiers, okColours, okTag } from './rosters.mjs';
 
-const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 6, TOP = 100;
+const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 7, TOP = 100;
 const coins = (x) => Math.round(x / 1e4) / 100; // millionths to coins with cents
 const bad = (msg) => { throw new OrderError('bad_request', msg); };
 /** The whole state as text, for comparing two markets. */
 const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]].sort((a, b) => (a[0] < b[0] ? -1 : 1)))]);
 /** What an event's outcome keeps in the log. */
-const PART = 100; // lines in one stored piece of a wallet's history
+const PART = 25; // lines in one stored piece of a wallet's history
 const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}), ...(r.income?.length ? { income: r.income } : {}) } : null);
 export const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'earnStar', 'earnWin', 'sellFlop', 'sellDisaster', 'lockHours', 'leastDepth', 'coinsPerDepth'];
 
@@ -47,14 +47,15 @@ export class Service {
   reload() {
     this.m = this.store.load(); this.lastSeq = this.store.seq;
     this.flows = null; // read from the log when needed
-    this.wallets = null; this.cash = new Map([...this.m.accounts].map(([id, a]) => [id, a.cash]));
+    this.cash = new Map([...this.m.accounts].map(([id, a]) => [id, a.cash]));
     this.voids = new Set(this.store.get('voids') || []); this.aliases = this.store.get('aliases') || {};
     this.#derived();
     if (this.lastSeq ? this.store.get('format') !== FORMAT : this.store.events({ limit: 1 }).length) this.#rebuild(); // written by older code, or a restored log
+    else if (this.lastSeq) for (const e of this.store.allEvents(this.lastSeq)) { const r = apply(this.m, e); this.store.touch(r.changes); this.#wallets(this.m, e, r.changes); this.#traded(e); this.lastSeq = e.seq; } // what happened since the last batch
     if (!this.lastSeq) this.store.set('format', FORMAT);
   }
   #derived() {
-    this.trades = null; this.history = null; // read when first needed
+    this.trades = this.store.get('trades') ?? null; this.history = null; // read when first needed
     this.closed = this.store.get('closed') || []; // finished checkpoints: [{ id, name, rows }]
     this.lastHour = this.store.get('lastHour') || 0;
     this.memo = new Map();
@@ -69,15 +70,15 @@ export class Service {
     if (!this.lastSeq && type !== 'season-started') this.#emit('season-started', { season: S.id, params: defaults });
     const e = { seq: this.lastSeq + 1, at: this.now(), type, by, data }, was = before(this.m, e), r = apply(this.m, e, live);
     e.out = outOf(r);
-    try { this.store.save(this.m, r.changes, e, () => { this.#project(this.m, e); this.#wallets(this.m, e, r.changes); }); } catch (err) { this.reload(); throw err; }
+    try { this.store.save(this.m, r.changes, e, () => { this.#project(this.m, e); this.#wallets(this.m, e, r.changes); this.#traded(e); }, () => this.store.set('trades', this.log)); } catch (err) { this.reload(); throw err; }
     this.lastSeq = e.seq;
     if (this.phase !== 'soon') { const lines = headlines(this.m, e, was); if (lines.length) this.news(lines); }
-    if (this.trades) { this.trades.push(...this.#tradesOf(e)); if (this.trades.length > KEEP_TRADES * 1.5) this.trades = this.trades.slice(-KEEP_TRADES); }
     for (const id of r.changes.stocks.keys()) this.dirty.add(id);
     if (type.startsWith('match')) this.moved = true;
     const ranks = !NEW_RANKS.has(type) && this.memo.get('live'); this.memo.clear(); if (ranks) this.memo.set('live', ranks);
     return e;
   }
+  #traded(e) { if (!this.trades) return; this.trades.push(...this.#tradesOf(e)); if (this.trades.length > KEEP_TRADES * 1.5) this.trades = this.trades.slice(-KEEP_TRADES); }
   /** The charts and boards that follow from an event. */
   #project(m, e) {
     if (this.flows) this.#flow(this.flows, e);
@@ -100,17 +101,17 @@ export class Service {
       this.#mark(m, e);
     }
   }
-  /** Write down what an event did to people's coins. While everything is worked out again, only whole pieces are written. */
+  /** Write down what an event did to people's coins. */
   #wallets(m, e, changes) {
     for (const id of changes.accounts.keys()) {
       const left = m.accounts.get(id)?.cash ?? 0, c = left - (this.cash.get(id) ?? 0); if (!c) continue;
       this.cash.set(id, left);
-      let w = this.wallets ? this.wallets.get(id) : this.store.wallet(id);
+      let w = this.store.wallet(id);
       for (const line of walletLines(e, id, c, left)) {
-        if (!w || w.lines.length >= PART) { if (w) this.store.setWallet(id, w); w = { part: w ? w.part + 1 : 0, lines: [] }; }
+        if (!w || w.lines.length >= PART) { if (w) this.store.sealWallet(id, w); w = { part: w ? w.part + 1 : 0, lines: [] }; }
         w.lines.push(line);
       }
-      if (this.wallets) this.wallets.set(id, w); else this.store.setWallet(id, w);
+      if (w) this.store.setWallet(id, w);
     }
   }
   /** A checkpoint begins: remember what everyone's positions are worth, and every price. */
@@ -163,14 +164,13 @@ export class Service {
     // valuing everyone is most of the work: only for the hours a board is still made from
     const ends = [...this.store.events({ type: 'checkpoint-closed' }), ...this.store.events({ type: 'hour-passed', limit: 1 })].map((e) => e.data.closesAt ?? e.data.at);
     this.sampled = (at) => ends.some((end) => at <= end && at >= end - KEEP_SAMPLES);
-    this.closed = []; this.lastHour = 0; this.flows = new Map(); this.wallets = new Map(); this.cash = new Map();
+    this.closed = []; this.lastHour = 0; this.flows = new Map(); this.cash = new Map();
     try { this.store.rework(() => {
       const r = replay(events, { voids: this.voids, each: (m, e, x) => { const out = outOf(x); if (JSON.stringify(out) !== JSON.stringify(e.out)) this.store.setOut(e.seq, out); this.#project(m, { ...e, out }); this.#wallets(m, { ...e, out }, x.changes); } });
-      for (const [id, w] of this.wallets) this.store.setWallet(id, w);
       dropped = r.dropped; for (const seq of dropped) this.store.setOut(seq, null); this.m = r.m; this.lastSeq = r.seq; this.store.set('format', FORMAT); if (this.lastHour) this.store.set('lastHour', this.lastHour);
       return { m: r.m, seq: this.lastSeq };
-    }); } catch (e) { if (this.store.get('format') === FORMAT) this.reload(); throw e; } finally { this.sampled = null; this.wallets = null; } // if it failed nothing was stored: go on with the market as it was
-    this.#derived(); for (const id of this.m.stocks.keys()) this.dirty.add(id);
+    }); } catch (e) { if (this.store.get('format') === FORMAT) this.reload(); throw e; } finally { this.sampled = null; } // if it failed nothing was stored: go on with the market as it was
+    this.#derived(); this.store.set('trades', this.log); for (const id of this.m.stocks.keys()) this.dirty.add(id);
     return dropped;
   }
 

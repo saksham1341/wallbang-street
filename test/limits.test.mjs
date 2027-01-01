@@ -65,5 +65,5 @@ test('one account cannot use up the writes: 120 at once, then one a minute, also
   l = new Limiter(null, () => {}); assert.equal(go(50, true), 15); t += 864e5; assert.equal(go(500), 120);
 });
 test('data kept in an older shape is worked out again from the log', () => {
-  const b = boot(3); b.sql.exec("DELETE FROM recs WHERE tbl = 'held'"); b.sql.exec("DELETE FROM meta WHERE k = 'format'"); const s = b.make(); assert.equal(s.me('1').pledges.length, 4); assert.equal(s.admin('verify').same, true);
+  const b = boot(3); b.sql.exec("DELETE FROM packs"); b.sql.exec("DELETE FROM meta WHERE k = 'format'"); const s = b.make(); assert.equal(s.me('1').pledges.length, 4); assert.equal(s.admin('verify').same, true);
 });

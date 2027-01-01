@@ -1,64 +1,86 @@
 // SQLite storage. `events` is the truth: everything that ever happened, append-only. All other tables are worked out from it
-// and only save a restart from replaying it all. `sql` is { exec, transaction }.
-import { newMarket, reindex, accountLegs, accountPledges, TABLES, scalars, OrderError } from './engine/state.mjs';
+// and only save a restart from replaying it all. What people do all day (COMMON) is stored as its event alone, one row; what it
+// changed waits in memory and is written together with BATCH others, packed many records to a row. A restart reads the packs and
+// applies the events since. `sql` is { exec, transaction }.
+import { newMarket, reindex, accountLegs, accountPledges, scalars, OrderError } from './engine/state.mjs';
 
+export const COMMON = new Set(['joined', 'profile-changed', 'pledged', 'order']), BATCH = 400;
+const RARE = `type NOT IN (${[...COMMON].map((t) => `'${t}'`).join(', ')})`; // word for word as in the index, else it isn't used
+const PACKS = { accounts: 128, stocks: 8, teams: 4, swaps: 1 };
+const packOf = (t, id) => { let h = 2166136261; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return `${t}:${(h >>> 0) % PACKS[t]}`; };
 const EVENTS = '(seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, type TEXT NOT NULL, by TEXT, data TEXT NOT NULL, out TEXT)';
 const SCHEMA = [
-  'CREATE TABLE IF NOT EXISTS recs (tbl TEXT, id TEXT, json TEXT NOT NULL, PRIMARY KEY (tbl, id)) WITHOUT ROWID',
+  'DROP TABLE IF EXISTS recs', 'DROP INDEX IF EXISTS events_type', // as older code kept them
+  'CREATE TABLE IF NOT EXISTS packs (id TEXT PRIMARY KEY, json TEXT NOT NULL) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, json TEXT NOT NULL) WITHOUT ROWID',
   `CREATE TABLE IF NOT EXISTS events ${EVENTS}`,
-  'CREATE INDEX IF NOT EXISTS events_type ON events (type, seq)', // matches, rule changes and the like are few among many orders
+  `CREATE INDEX IF NOT EXISTS events_rare ON events (type, seq) WHERE ${RARE}`, // matches, rule changes and the like are few among many orders
   'CREATE TABLE IF NOT EXISTS hours (at INTEGER PRIMARY KEY, json TEXT NOT NULL)', // { prices: { stock: price }, teams: { team: index } }
   'CREATE TABLE IF NOT EXISTS samples (at INTEGER, part INTEGER, json TEXT NOT NULL, PRIMARY KEY (at, part)) WITHOUT ROWID', // [[account, value]]
   // one account's recap of a finished checkpoint; checkpoint '' holds what its positions were worth when the current one began
   'CREATE TABLE IF NOT EXISTS recaps (account TEXT, checkpoint TEXT, json TEXT NOT NULL, PRIMARY KEY (account, checkpoint)) WITHOUT ROWID',
-  // wallet histories, a hundred lines to a row: one more line is one row written, and so are a hundred when everything is worked out again
+  // the full pieces of wallet histories; the piece still being written is in its account's pack
   'CREATE TABLE IF NOT EXISTS wallets (account TEXT, part INTEGER, json TEXT NOT NULL, PRIMARY KEY (account, part)) WITHOUT ROWID',
 ];
 const one = (rows) => (rows[0] ? JSON.parse(rows[0].json) : undefined);
 const CHUNK = 500, HOUR = 36e5, DAY = 24 * HOUR;
-const ROWS = TABLES.filter((t) => t !== 'legs' && t !== 'pledges'); // those two are kept together, one row per account ('held')
 const KEPT = ['voids', 'aliases']; // not worked out from the events
 const row = (r) => ({ seq: r.seq, at: r.at, type: r.type, by: r.by, data: JSON.parse(r.data), out: r.out ? JSON.parse(r.out) : null });
 
 export class Store {
   constructor(sql) { this.sql = sql; for (const q of SCHEMA) sql.exec(q); }
+  /** The market as of the last batch (`this.seq`); the events since then are for the caller to apply. */
   load(params) {
     const top = this.get('market'), m = newMarket({ params });
+    this.open = new Map(); this.packs = new Map(); this.stale = new Set(); this.waiting = 0; // open: the unfinished piece of each wallet history
     if (top) { const { events, ...rest } = top; Object.assign(m, rest, { params: { ...m.params, ...rest.params } }); this.seq = events; } else this.seq = 0;
-    for (const { tbl, id, json } of this.sql.exec('SELECT tbl, id, json FROM recs')) {
-      if (tbl === 'held') { const h = JSON.parse(json); for (const t of ['legs', 'pledges']) for (const x of h[t]) m[t].set(x.id, x); } else if (ROWS.includes(tbl)) m[tbl].set(id, JSON.parse(json));
+    const all = Object.fromEntries(Object.keys(PACKS).map((t) => [t, []]));
+    for (const { id, json } of this.sql.exec('SELECT id, json FROM packs')) {
+      const [t] = id.split(':'), x = JSON.parse(json);
+      for (const rec of x.recs) all[t].push(rec);
+      for (const k of ['legs', 'pledges']) for (const rec of x[k] || []) m[k].set(rec.id, rec);
+      for (const [a, w] of x.wallets || []) this.open.set(a, w);
     }
+    for (const [t, recs] of Object.entries(all)) for (const rec of recs.sort((a, b) => (a.id < b.id ? -1 : 1))) { m[t].set(rec.id, rec); this.#in(t, rec.id); } // the same order every time
     return reindex(m);
   }
-  /** One event and what it changed, all or nothing. `also` writes what else follows from it (charts, boards). */
-  save(m, changes, e, also = () => {}) {
+  #in(t, id) { const p = packOf(t, id); if (!this.packs.has(p)) this.packs.set(p, new Set()); this.packs.get(p).add(id); return p; }
+  /** An event changed these: they are written with the next batch. */
+  touch(changes) {
+    for (const id of changes.held) this.stale.add(this.#in('accounts', id));
+    for (const t of Object.keys(PACKS)) for (const id of changes[t].keys()) this.stale.add(this.#in(t, id));
+    this.waiting++;
+  }
+  /** One event, all or nothing. `also` writes what else follows from it (charts, boards), `batch` what is kept with a batch. */
+  save(m, changes, e, also = () => {}, batch = () => {}) {
     this.sql.transaction(() => {
       this.sql.exec('INSERT INTO events (seq, at, type, by, data, out) VALUES (?, ?, ?, ?, ?, ?)', e.seq, e.at, e.type, e.by, JSON.stringify(e.data), e.out ? JSON.stringify(e.out) : null);
-      for (const id of changes.held) this.#held(m, id);
-      for (const t of ROWS) for (const [id, rec] of changes[t]) {
-        if (rec) this.#rec(t, id, rec); else this.sql.exec('DELETE FROM recs WHERE tbl = ? AND id = ?', t, id);
-      }
-      this.set('market', { ...scalars(m), events: e.seq });
-      also();
+      this.touch(changes); also();
+      if (!COMMON.has(e.type) || this.waiting >= BATCH) { this.#flush(m, e.seq); batch(); }
     });
   }
-  #held(m, id) { const legs = accountLegs(m, id), pledges = accountPledges(m, id); if (legs.length || pledges.length) this.#rec('held', id, { legs, pledges }); else this.sql.exec("DELETE FROM recs WHERE tbl = 'held' AND id = ?", id); }
-  #rec(t, id, rec) { this.sql.exec('INSERT OR REPLACE INTO recs (tbl, id, json) VALUES (?, ?, ?)', t, id, JSON.stringify(rec)); }
+  #flush(m, seq) {
+    for (const p of this.stale) {
+      const [t] = p.split(':'), ids = [...this.packs.get(p)], x = { recs: ids.map((id) => m[t].get(id)).filter(Boolean) };
+      if (t === 'accounts') Object.assign(x, { legs: ids.flatMap((id) => accountLegs(m, id)), pledges: ids.flatMap((id) => accountPledges(m, id)), wallets: ids.filter((id) => this.open.has(id)).map((id) => [id, this.open.get(id)]) });
+      this.sql.exec('INSERT OR REPLACE INTO packs (id, json) VALUES (?, ?)', p, JSON.stringify(x));
+    }
+    this.set('market', { ...scalars(m), events: seq }); this.stale.clear(); this.waiting = 0; this.seq = seq;
+  }
   /** Forget everything worked out from the events, write it again with `replay`, then store the market it gives. */
   rework(replay) {
     this.sql.transaction(() => {
-      for (const q of ['recs', 'samples', 'recaps', 'wallets']) this.sql.exec(`DELETE FROM ${q}`); // hours can't be voided, so each is simply written over
+      for (const q of ['packs', 'samples', 'recaps', 'wallets']) this.sql.exec(`DELETE FROM ${q}`); // hours can't be voided, so each is simply written over
       for (const { k } of this.sql.exec('SELECT k FROM meta')) if (!KEPT.includes(k)) this.sql.exec('DELETE FROM meta WHERE k = ?', k);
+      this.open = new Map(); this.packs = new Map(); this.stale = new Set();
       const { m, seq } = replay();
-      for (const t of ROWS) for (const [id, rec] of m[t]) this.#rec(t, id, rec);
-      for (const id of new Set([...m.legsOf.keys(), ...m.pledgesOf.keys()])) this.#held(m, id);
-      this.set('market', { ...scalars(m), events: seq });
+      for (const t of Object.keys(PACKS)) for (const id of m[t].keys()) this.stale.add(this.#in(t, id));
+      this.#flush(m, seq);
     });
   }
   events({ type = null, by = null, about = null, before = null, limit = 5000 } = {}) {
     const where = [], p = [];
-    if (type) { where.push('type = ?'); p.push(type); }
+    if (type) { where.push('type = ?'); p.push(type); if (!COMMON.has(type)) where.push(RARE); }
     if (by) { where.push('by = ?'); p.push(by); }
     if (about) { where.push('(instr(data, ?) > 0 OR instr(out, ?) > 0)'); p.push(about, about); }
     if (before) { where.push('seq < ?'); p.push(before); }
@@ -113,9 +135,14 @@ export class Store {
   recap(account, checkpoint) { return one(this.sql.exec('SELECT json FROM recaps WHERE account = ? AND checkpoint = ?', account, checkpoint)); }
   recapsOf(account) { return this.sql.exec("SELECT checkpoint FROM recaps WHERE account = ? AND checkpoint <> ''", account).map((r) => r.checkpoint); }
   setRecap(account, checkpoint, v) { this.sql.exec('INSERT OR REPLACE INTO recaps (account, checkpoint, json) VALUES (?, ?, ?)', account, checkpoint, JSON.stringify(v)); }
-  /** One part of a wallet's history, the newest without a number: { part, lines }. */
-  wallet(account, part = null) { const r = this.sql.exec(`SELECT part, json FROM wallets WHERE account = ? ${part == null ? '' : 'AND part = ?'} ORDER BY part DESC LIMIT 1`, account, ...(part == null ? [] : [part]))[0]; return r ? { part: r.part, lines: JSON.parse(r.json) } : null; }
-  setWallet(account, { part, lines }) { this.sql.exec('INSERT OR REPLACE INTO wallets (account, part, json) VALUES (?, ?, ?)', account, part, JSON.stringify(lines)); }
+  /** One piece of a wallet's history, the newest without a number: { part, lines }. */
+  wallet(account, part = null) {
+    const now = this.open.get(account); if (part == null || part === now?.part) return now;
+    const r = this.sql.exec('SELECT json FROM wallets WHERE account = ? AND part = ?', account, part)[0]; return r && { part, lines: JSON.parse(r.json) };
+  }
+  /** The piece being written. It is stored with its account; once full, for good, by sealWallet. */
+  setWallet(account, w) { this.open.set(account, w); }
+  sealWallet(account, { part, lines }) { this.sql.exec('INSERT OR REPLACE INTO wallets (account, part, json) VALUES (?, ?, ?)', account, part, JSON.stringify(lines)); }
   starts() { return new Map(this.sql.exec("SELECT account, json FROM recaps WHERE checkpoint = ''").map((r) => [r.account, JSON.parse(r.json)])); }
   setStarts(held) { this.sql.exec("DELETE FROM recaps WHERE checkpoint = ''"); for (const [account, v] of held) this.setRecap(account, '', v); }
   dropSamples(before) { this.sql.exec('DELETE FROM samples WHERE at < ?', before); }
@@ -151,7 +178,7 @@ export function restorePage(sql, { events, meta, next }, first) {
     if (first) { sql.exec('DROP TABLE IF EXISTS incoming'); sql.exec(`CREATE TABLE incoming ${EVENTS}`); }
     for (const e of events) sql.exec('INSERT INTO incoming (seq, at, type, by, data, out) VALUES (?, ?, ?, ?, ?, ?)', ...e);
     if (next != null) return;
-    for (const t of ['recs', 'meta', 'hours', 'samples', 'recaps', 'wallets']) sql.exec(`DELETE FROM ${t}`);
+    for (const t of ['packs', 'meta', 'hours', 'samples', 'recaps', 'wallets']) sql.exec(`DELETE FROM ${t}`);
     sql.exec('DROP TABLE events'); sql.exec('ALTER TABLE incoming RENAME TO events');
     for (const x of meta) sql.exec('INSERT INTO meta (k, json) VALUES (?, ?)', ...x);
   });

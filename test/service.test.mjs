@@ -40,10 +40,10 @@ test('phase changes missed while asleep happen once', () => {
   b.clock.t = S.open + 5 * HOUR; const late = b.make(); late.tick(); assert.equal(late.market().phase, 'live');
   const before = state(late); late.tick(); assert.deepEqual(state(late), before); checkInvariants(late.m);
 });
-test('a player order writes at most 8 rows, a team order at most 30', () => {
+test('an order writes one row', () => {
   const { s, sql } = opened(); const count = (fn) => { const w = sql.written; fn(); return sql.written - w; };
   const a = count(() => s.order('0', buy())), b = count(() => s.order('0', buy({ target: 'team', id: 'A', clientId: 'x' })));
-  assert.ok(a > 0 && a <= 8, `${a}`); assert.ok(b > 5 && b <= 30, `${b}`);
+  assert.deepEqual([a, b], [1, 1]);
 });
 test('if saving fails, the order did not happen', () => {
   const { s, sql } = opened(), before = state(s); sql.failNext = true;
