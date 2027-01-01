@@ -300,7 +300,7 @@ main>div>.panel{margin-top:44px}
 .sides{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .sides button{min-height:52px;border:0;background:var(--paper-2);font:700 18px/1.1 var(--mono)} .sides small{display:block;font-weight:600;color:var(--paper-ink)}
 .sides [aria-pressed=true]{background:var(--ink);color:var(--bone)} .sides .short[aria-pressed=true],.sides .cover[aria-pressed=true]{background:var(--hate-dk);color:#fff} .sides [aria-pressed=true] small{color:inherit}
-.why{display:grid;gap:8px} .slip .risk{padding:10px 14px;background:#DCD4FA;border-left:6px solid var(--hate-dk)}
+.why{display:grid;gap:8px} .why .facts{color:inherit} .slip .risk{padding:10px 14px;background:#DCD4FA;border-left:6px solid var(--hate-dk)}
 .form label,.form .label{font:700 17px var(--mono)}
 .amount{display:flex;align-items:center;gap:6px;padding:0 14px;background:#fff;border:2px solid var(--ink);font:400 40px/1 var(--disp)} .amount:focus-within{outline:3px solid var(--red-dk);outline-offset:2px} .amount input{width:100%;min-width:0;height:64px;border:0;background:none;outline:none;font:inherit}
 .slip .coin{fill:#B97800} .slip .coin .cut{fill:var(--paper)} .slip .head .coin{fill:var(--ink)}

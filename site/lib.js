@@ -157,3 +157,4 @@ export function ipoPrices(pledged, { depth, rules: { floor } }) {
   const x = pledged / depth / floor;
   return { pay: x > 1e-6 ? pledged / depth / Math.log1p(x) : floor, lists: floor * (1 + Math.max(0, x)) };
 }
+export const projected = ({ pay, lists }) => [h('span', 'Projected'), h('span', 'IPO ', h('b', price(pay))), h('span', 'Listing ', h('b', price(lists))), h('span.up', `▲ ${percent(lists / pay - 1)}`)];
