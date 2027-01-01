@@ -1,14 +1,15 @@
 // The orders the player and team lists can be in, by phase.
 const LABELS = { invested: 'Most invested', least: 'Least invested', backed: 'Most held', fewest: 'Fewest holders', up: 'Up today', down: 'Down today', rise: 'Up since opening', drop: 'Down since opening', high: 'Highest price', low: 'Lowest price', hated: 'Most shorted', name: 'A to Z' };
+const IPO = { backed: 'Most investors', fewest: 'Least investors' };
 const LISTS = {
   soon: { players: ['name'], teams: ['name'] },
-  ipo: { players: ['invested', 'least', 'backed', 'name'], teams: ['name', 'invested', 'least', 'backed'] },
+  ipo: { players: ['invested', 'least', 'backed', 'fewest', 'name'], teams: ['name', 'invested', 'least', 'backed', 'fewest'] },
   closed: { players: ['high', 'low', 'backed', 'name'], teams: ['invested', 'backed', 'name'] },
   live: { players: ['backed', 'fewest', 'up', 'down', 'rise', 'drop', 'high', 'low', 'hated', 'name'], teams: ['backed', 'fewest', 'invested', 'up', 'down', 'high', 'low', 'hated', 'name'] },
   ended: { players: ['high', 'low', 'rise', 'drop', 'backed', 'hated', 'name'], teams: ['high', 'low', 'invested', 'backed', 'hated', 'name'] },
 };
 /** [[key, label]] to choose from; the first is the one to begin with. */
-export const sortsFor = (phase, kind) => LISTS[phase][kind].map((k) => [k, phase === 'ipo' && k === 'backed' ? 'Most investors' : LABELS[k]]);
+export const sortsFor = (phase, kind) => LISTS[phase][kind].map((k) => [k, (phase === 'ipo' && IPO[k]) || LABELS[k]]);
 /** Compares two players or two teams. stock(id): a team's player. */
 export function sorter(phase, kind, sort, stock = () => null) {
   const team = kind === 'teams', list = LISTS[phase][kind], sum = (t, f) => t.players.reduce((n, id) => n + (f(stock(id) || {}) || 0), 0);

@@ -4,9 +4,9 @@ import { sortsFor, sorter } from '../site/sorts.js';
 const P = (id, o) => ({ id, name: id, status: 'live', holders: 0, pledged: 0, price: 10, openPrice: 10, change24h: 0, shorted: 0, ...o });
 const names = (list, phase, kind, sort, stock) => [...list].sort(sorter(phase, kind, sort, stock)).map((x) => x.id).join('');
 test('the IPO sorts players and teams by coins, investors and name', () => {
-  assert.deepEqual(sortsFor('ipo', 'players').map(([k]) => k), ['invested', 'least', 'backed', 'name']); assert.equal(sortsFor('ipo', 'teams')[0][0], 'name');
+  assert.deepEqual(sortsFor('ipo', 'players').map(([k]) => k), ['invested', 'least', 'backed', 'fewest', 'name']); assert.deepEqual(sortsFor('ipo', 'teams').slice(3).map(([, t]) => t), ['Most investors', 'Least investors']); assert.equal(sortsFor('ipo', 'teams')[0][0], 'name');
   const l = [P('b', { pledged: 5, holders: 1 }), P('a', { pledged: 5, holders: 3 }), P('c', { pledged: 9, holders: 2 })];
-  assert.equal(names(l, 'ipo', 'players', 'invested'), 'cab'); assert.equal(names(l, 'ipo', 'players', 'least'), 'abc'); assert.equal(names(l, 'ipo', 'teams', 'backed'), 'acb'); assert.equal(names(l, 'ipo', 'teams', 'name'), 'abc');
+  assert.equal(names(l, 'ipo', 'players', 'invested'), 'cab'); assert.equal(names(l, 'ipo', 'players', 'least'), 'abc'); assert.equal(names(l, 'ipo', 'teams', 'backed'), 'acb'); assert.equal(names(l, 'ipo', 'players', 'fewest'), 'bca'); assert.equal(names(l, 'ipo', 'teams', 'name'), 'abc');
   assert.equal(names(l, 'ipo', 'players', 'nonsense'), 'cab', 'an unknown one is the first');
 });
 test('the live market sorts by today, since opening, price, holders and shorts; what has no number comes last', () => {
