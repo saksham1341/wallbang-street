@@ -121,7 +121,7 @@ test('the IPO’s end, the start of trading and checkpoints move, to a time to c
 });
 test('every rule can change, within what the market can bear', () => {
   const { s } = boot(), r = s.desk('season').rules; assert.deepEqual(r.map((x) => x.key), RULES); for (const x of r) { assert.ok(Number.isFinite(x.value) && x.usual === params[x.key], x.key); assert.ok(x.usual >= x.least && x.usual <= x.most, x.key); assert.notDeepEqual(limitsOf(x.key), [0, 1e9], `${x.key} has limits`); }
-  for (const [key, value] of [['fee', 2], ['swapSlices', 0], ['swapSlices', 2.5], ['maintenance', 0.5], ['sellDisaster', 1], ['nope', 1], ['fee', -1]]) assert.throws(() => s.admin('set-rule', { key, value }), code('bad_request'), key);
+  for (const [key, value] of [['fee', 2], ['swapMaxTeams', -1], ['swapMaxTeams', 2.5], ['maintenance', 0.5], ['sellDisaster', 1], ['nope', 1], ['fee', -1]]) assert.throws(() => s.admin('set-rule', { key, value }), code('bad_request'), key);
   s.admin('set-rule', { key: 'fee', value: 0.02, ...why }); assert.equal(s.desk('season').rules.find((x) => x.key === 'fee').value, 0.02); sound(s, 1); assert.equal(s.m.params.fee, 0.01);
 });
 

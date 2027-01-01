@@ -112,16 +112,16 @@ A team index is an equal-cash basket of the team's current five.
 **Roster change.** Swaps are automatic, with no admin confirmation (owner's decision). These checks guard against bad wiki edits **(call)**:
 
 - A change must stay the same for 6 hours before a swap starts **(tune)**.
-- If the source reverts during a swap, the remaining slices are cancelled. Completed slices stand. What they moved goes back as a change of its own in the other direction, with the same 6 hours and slices (owner's decision, 2027-01-01).
+- If the source reverts during a swap, what moved goes back as a change of its own in the other direction, with the same 6 hours (owner's decision, 2027-01-01).
 - A missing team, an empty roster, or a failed or malformed response is ignored, and the last good roster stays.
 - If more than 6 teams change within one day, swaps pause and the owner is alerted **(tune)**.
 - Admins can cancel a swap or enter one by hand.
 
-The index follows every change (owner's decision, 2027-01-01; before, only one-for-one swaps). Squads can have more or fewer than five players. Someone who joins without anyone leaving gets an equal part of what the index holds in each player. What the index holds in someone who leaves without a replacement is spread evenly over the players who stay. Both run in random slices over a day, like a swap:
+The index follows every change (owner's decision, 2027-01-01; before, only one-for-one swaps). Squads can have more or fewer than five players. Someone who joins without anyone leaving gets an equal part of what the index holds in each player. What the index holds in someone who leaves without a replacement is spread evenly over the players who stay. All of it moves at once when the 6 hours are over (owner's decision, 2027-01-01; before, in 8 steps over a day, which ended at the same prices):
 
 - A departing player stays in the index until the change is done, so an index never holds idle cash.
-- The system sells the departing player's shares held through the index in 8 slices at random times over 24 hours (more would use up the free plan's daily writes).
-- If the replacement has no stock yet, the proceeds go into their IPO as a pledge, at the same opening price as everyone else. If they already have a stock, the proceeds buy it in matching slices.
+- The system sells the departing player's shares held through the index in one go.
+- If the replacement has no stock yet, the proceeds go into their IPO as a pledge, at the same opening price as everyone else. If they already have a stock, the proceeds buy it right away.
 - Shares are credited to holders in proportion to what each had sold.
 - Index shorts in the departing player are covered. They are re-opened in the replacement where the short limit allows; otherwise the coins return to cash.
 - Rebalancing is fee-free and ignores ownership caps.

@@ -90,7 +90,7 @@ export function frontRun({ users, seed, params = {}, backers = 0.3 }) {
     const holders = [...new Set([...m.legs.values()].filter((l) => l.teamId === 't0').map((l) => l.accountId))], worth = () => holders.reduce((t, a) => t + accountValue(m, a), 0) / U, [out, inn] = [ids[4], ids[9]], was = worth();
     const one = (o) => [1000, 700, 400, 200].some((c) => attempt(() => trade(m, { accountId: 'runner', target: 'stock', ...o, coins: c * U }, S.open + 2)));
     if (attack) { for (let i = 0; i < 3; i++) { one({ id: out, side: 'short' }); one({ id: inn, side: 'buy' }); } }
-    const w = startSwap(m, { teamId: 't0', outId: out, inPlayer: { id: inn, name: inn } }, S.open + 3, r); for (const t of [...m.swaps.get(w).slices]) runSlice(m, w, t);
+    const w = startSwap(m, { teamId: 't0', outId: out, inPlayer: { id: inn, name: inn } }, S.open + 3); for (const t of [...m.swaps.get(w).slices]) runSlice(m, w, t);
     for (const [id, side] of [[out, 'cover'], [inn, 'sell']]) attempt(() => trade(m, { accountId: 'runner', target: 'stock', id, side, fraction: 1 }, S.open + 2 * DAY));
     checkInvariants(m); return { runner: accountValue(m, 'runner') / U, change: worth() - was, n: holders.length };
   };

@@ -28,7 +28,7 @@ const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]
 /** What an event's outcome keeps in the log. */
 const PART = 25; // lines in one stored piece of a wallet's history
 const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}), ...(r.income?.length ? { income: r.income } : {}) } : null);
-export const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'earnStar', 'earnWin', 'sellFlop', 'sellDisaster', 'lockHours', 'leastDepth', 'coinsPerDepth'];
+export const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'earnStar', 'earnWin', 'sellFlop', 'sellDisaster', 'lockHours', 'leastDepth', 'coinsPerDepth'];
 
 /** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */
 const swapKey = (team, out, into) => (out && into ? ['swap', team, out, into] : out ? ['leave', team, out] : ['join', team, into]).join('|');

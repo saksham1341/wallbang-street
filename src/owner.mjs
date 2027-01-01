@@ -18,7 +18,7 @@ export const FIXED = new Set(['season-started', 'players-listed', 'joined', 'ipo
 /** What each rule may be: [least, most, whole numbers only]. Outside of it the market would break, not just change. */
 const LIMITS = {
   fee: [0, 0.5], maxMove: [0.001, 10], slippage: [0, 1], maintenance: [1, 2], shortLimit: [0, 1], shortDepth: [0, 1], recallLimit: [0, 1], capShares: [0, 1], sellFlop: [0, 0.95], sellDisaster: [0, 0.95],
-  maxShortLegs: [0, 100, true], minOrder: [0.01, 1e4], alwaysAllowed: [0, 1e7], listingHours: [1, 240], listingLockHours: [0, 240], swapSlices: [1, 48, true], swapHoldHours: [0, 240], swapMaxTeams: [0, 1000, true], swapMaxQualifiers: [0, 1000, true],
+  maxShortLegs: [0, 100, true], minOrder: [0.01, 1e4], alwaysAllowed: [0, 1e7], listingHours: [1, 240], listingLockHours: [0, 240], swapHoldHours: [0, 240], swapMaxTeams: [0, 1000, true], swapMaxQualifiers: [0, 1000, true],
   earnStar: [0, 1000], earnWin: [0, 1000], lockHours: [0.25, 168], leastDepth: [1, 1e6], coinsPerDepth: [1, 1e7],
 };
 export const limitsOf = (key) => LIMITS[key] ?? [0, 1e9];

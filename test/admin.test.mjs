@@ -47,6 +47,12 @@ test('a live change waits 6 hours, then runs by itself to the end', () => {
   for (let i = 0; i < 25; i++) { b.clock.t += HOUR; b.s.setRosters(l); b.s.tick(); checkInvariants(b.s.m); }
   assert.equal(b.s.m.swaps.size, 0); assert.ok(b.s.market().teams.find((t) => t.id === 'T1').players.includes('Newbie')); assert.ok(b.s.me('0').positions[0].players.some((p) => p.id === 'Newbie'));
 });
+test('once it starts, a change to a listed player moves all the money at once; a team’s holders own the new player right away', () => {
+  const b = live(), l = copy(), [x, y] = [team(l, 'T1').players[4], team(l, '100 Thieves').players[4]]; team(l, 'T1').players[4] = y; team(l, '100 Thieves').players[4] = x;
+  const held = () => b.s.me('0').positions[0].players.map((p) => p.id); assert.ok(held().includes(x.id));
+  b.s.setRosters(l); b.clock.t += 6 * HOUR; b.s.setRosters(l); const was = b.s.me('0').value; assert.equal(b.s.m.swaps.size, 2); b.s.tick();
+  assert.equal(b.s.m.swaps.size, 0); assert.ok(held().includes(y.id) && !held().includes(x.id)); assert.equal(b.s.m.stocks.get(y.id).teamId, 'T1'); assert.ok(Math.abs(b.s.me('0').value / was - 1) < 0.01); checkInvariants(b.s.m); assert.equal(b.s.admin('verify').same, true);
+});
 test('going back to the old roster stops a running swap', () => {
   const b = live(), l = copy(); team(l, 'T1').players[4] = { id: 'Newbie', name: 'Newbie' };
   b.s.setRosters(l); b.clock.t += 6 * HOUR; b.s.setRosters(l); b.clock.t += 10 * HOUR; b.s.tick(); b.s.setRosters(copy());

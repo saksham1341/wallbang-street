@@ -41,17 +41,17 @@ export function observe(pending, keys, now, hold) {
   return { pending: next, ready: keys.filter((k) => now - next[k] >= hold) };
 }
 
-/** When a swap's slices run: random moments in the day after `now`. */
-export const pickSlices = (m, now, random = Math.random) => Array.from({ length: m.params.swapSlices }, () => now + 1 + Math.floor(random() * (m.params.listingHours * HOUR - 1))).sort((a, b) => a - b);
+/** When the coins move: all at once, right away. Spreading it out ends at the same prices and only gives others time to trade ahead of it. */
+export const pickSlices = (m, now) => [now];
 
-/** of: a newcomer without a leaver gets 1 / of what the index holds. how: a random function, or { id, slices } already decided (from the event log). */
-export function startSwap(m, { teamId, outId = null, inPlayer = null, of = 1 }, now, how = Math.random) {
+/** of: a newcomer without a leaver gets 1 / of what the index holds. how: { id, slices } already decided (from the event log). */
+export function startSwap(m, { teamId, outId = null, inPlayer = null, of = 1 }, now, how = {}) {
   return transact(m, () => {
     const mine = [outId, inPlayer?.id], old = m.roster.back || [], back = old.filter((b) => b.teamId !== teamId || !mine.some((x) => x && (x === b.outId || x === b.inId)));
     if (back.length < old.length) m.roster = { ...m.roster, back };
     const P = m.params, id = how.id || `w${++m.seq}`, span = P.listingHours * HOUR;
     if (inPlayer && !m.stocks.has(inPlayer.id)) addStock(m, { id: inPlayer.id, name: inPlayer.name, teamId, closesAt: now + span });
-    const slices = how.slices || pickSlices(m, now, how);
+    const slices = how.slices || pickSlices(m, now);
     put(m, 'swaps', { id, teamId, outId, inId: inPlayer?.id ?? null, ...(of > 1 ? { of } : {}), slices, done: 0, status: 'running', proceeds: {}, reopen: {}, ...(how.byHand ? { byHand: true } : {}) });
     return id;
   }).result;

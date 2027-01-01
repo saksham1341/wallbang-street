@@ -19,7 +19,9 @@ const T = (accountId, side, x) => ({ accountId, target: 'team', id: 'T', side, .
 const src = (o = {}) => Object.entries({ T: five, V: ['x'], ...o }).map(([team, ids]) => ({ team, region: 'EMEA', players: P(...ids) }));
 const run = (m, id, upto = Infinity) => { let n = 0; for (const t of [...m.swaps.get(id).slices]) { if (n++ >= upto) break; runSlice(m, id, t); checkInvariants(m); } };
 const outShares = (m, side = 'long') => [...m.legs.values()].filter((l) => l.stockId === 'e' && l.teamId === 'T' && l.side === side).length;
-const swapIn = (m, inId, now = NOW) => startSwap(m, { teamId: 'T', outId: 'e', inPlayer: { id: inId, name: inId } }, now, () => 0.5);
+// the engine can still spread a change over several steps; these tests use eight, so that what happens halfway is covered too
+const steps = (now = NOW) => ({ slices: Array.from({ length: 8 }, (_, i) => now + 1 + i * 3 * HOUR) });
+const swapIn = (m, inId, now = NOW) => startSwap(m, { teamId: 'T', outId: 'e', inPlayer: { id: inId, name: inId } }, now, steps(now));
 
 test('differences: whoever can be paired is a swap; the rest join or leave', () => {
   const m = mk(), none = { swaps: [], joins: [], leaves: [], teams: [] }, n = (id) => ({ id, name: id });
@@ -33,7 +35,7 @@ test('differences: whoever can be paired is a swap; the rest join or leave', () 
 });
 test('a change under way stays the same change when the source lists the others in another order', () => {
   const m = mk(), names = (d) => [d.swaps.map((x) => x.outId + x.inPlayer.id), d.joins.map((x) => x.inPlayer.id)];
-  for (const x of diffRosters(m, src({ T: ['a', 'b', 'c', 'd', 'f', 'q'] })).swaps) startSwap(m, x, NOW, () => 0.5);
+  for (const x of diffRosters(m, src({ T: ['a', 'b', 'c', 'd', 'f', 'q'] })).swaps) startSwap(m, x, NOW, steps());
   assert.deepEqual(names(diffRosters(m, src({ T: ['q', 'f', 'a', 'b', 'c', 'd'] }))), [['ef'], ['q']]);
 });
 test('a change must hold for 6 hours; a revert forgets it', () => {
@@ -45,7 +47,6 @@ test('a change must hold for 6 hours; a revert forgets it', () => {
 test('swap for a listed player: matching slices, holders keep their proportions, the index does not jump', () => {
   const m = mk(); trade(m, T('u', 'buy', 2000), NOW); trade(m, T('v', 'buy', 1000), NOW);
   const id = swapIn(m, 'f'); const w = m.swaps.get(id);
-  assert.equal(w.slices.length, m.params.swapSlices); assert.ok(w.slices.every((t) => t > NOW && t <= NOW + 24 * HOUR));
   run(m, id, 3); assert.deepEqual(m.teams.get('T').members, five); assert.equal(outShares(m), 2);
   trade(m, T('v', 'buy', 500), NOW + HOUR); // buys the leaver too, sold by the remaining slices
   const before = indexLevel(m, 'T'); for (const t of w.slices.slice(3)) runSlice(m, id, t);
@@ -83,7 +84,7 @@ test('team shorts move over too, or come back as cash when there is no room', ()
 });
 test('a move between two listed teams is one stock and a swap on each side', () => {
   const m = mk(), d = diffRosters(m, src({ T: ['a', 'b', 'c', 'd', 'x'], V: ['e'] })); assert.equal(d.swaps.length, 2);
-  const ids = d.swaps.map((s) => startSwap(m, s, NOW, Math.random)); assert.equal(m.stocks.size, 7);
+  const ids = d.swaps.map((s) => startSwap(m, s, NOW, steps())); assert.equal(m.stocks.size, 7);
   for (const id of ids) run(m, id); assert.ok(m.teams.get('T').members.includes('x')); assert.deepEqual(m.teams.get('V').members, ['e']);
   assert.equal(m.stocks.get('x').teamId, 'T'); assert.equal(m.stocks.get('e').teamId, 'V'); checkInvariants(m);
 });
@@ -97,7 +98,7 @@ test('stopping and restarting a swap into the same IPO loses nobody\'s coins', (
   assert.ok(m.legs.has('u|new|T')); assert.equal(outShares(m), 0); assert.equal(m.pledges.size, 0); assert.ok(m.teams.get('T').members.includes('new'));
 });
 const held = (m, a, side = 'long') => Object.fromEntries([...m.legs.values()].filter((l) => l.accountId === a && l.teamId === 'T' && l.side === side).map((l) => [l.stockId, side === 'long' ? l.n * price(m.stocks.get(l.stockId).R, m.k, m.params.floor) / U : l.locked / 2 / U]));
-const worth = (m, a) => accountValue(m, a) / U, join = (m, id, of = 6, now = NOW) => startSwap(m, { teamId: 'T', inPlayer: { id, name: id }, of }, now, () => 0.5), leave = (m, outId) => startSwap(m, { teamId: 'T', outId }, NOW, () => 0.5);
+const worth = (m, a) => accountValue(m, a) / U, join = (m, id, of = 6, now = NOW) => startSwap(m, { teamId: 'T', inPlayer: { id, name: id }, of }, now, steps(now)), leave = (m, outId) => startSwap(m, { teamId: 'T', outId }, NOW, steps());
 test('a sixth player joins: an equal part of each of the five is sold for them, and nobody loses coins over it', () => {
   const m = mk(); trade(m, T('u', 'buy', 2000), NOW); trade(m, T('v', 'buy', 1000), NOW); const was = [worth(m, 'u'), worth(m, 'v')], shares = m.legs.get('u|a|T').n, other = JSON.stringify(m.stocks.get('x')), level = indexLevel(m, 'T'); run(m, join(m, 'f'));
   assert.deepEqual(m.teams.get('T').members, [...five, 'f']); assert.equal(m.stocks.get('f').teamId, 'T'); near(m.legs.get('u|a|T').n / shares, 5 / 6, 0.001); assert.equal(JSON.stringify(m.stocks.get('x')), other);
@@ -126,7 +127,7 @@ test('shorts of a team follow too: part of each into a newcomer, a leaver’s ov
 test('several changes of one team at once end at the source’s lineup, whatever order their slices run in', () => {
   for (const to of [['a', 'n'], ['a', 'b', 'c', 'f', 'n', 'q', 'r'], ['n'], ['x', 'a', 'b', 'c', 'd', 'e']]) for (const seed of [1, 2, 3]) {
     let r = seed; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, m = mk(), d = diffRosters(m, src({ T: to, V: ['x'] })); trade(m, T('u', 'buy', 1500), NOW); trade(m, T('v', 'short', 300), NOW);
-    for (const x of [...d.swaps, ...d.joins, ...d.leaves]) startSwap(m, x, NOW, rnd);
+    for (const x of [...d.swaps, ...d.joins, ...d.leaves]) startSwap(m, x, NOW, { slices: Array.from({ length: 8 }, () => NOW + 1 + Math.floor(rnd() * 24 * HOUR)).sort((a, b) => a - b) });
     for (let i = 0; i < 200; i++) { const t = NOW + (i * 24.2 * HOUR) / 199; closeListings(m, t); for (const id of dueSwaps(m, t)) { runSlice(m, id, t); checkInvariants(m); } }
     assert.deepEqual([...m.teams.get('T').members].sort(), [...to].sort()); assert.equal(m.swaps.size, 0); assert.deepEqual(Object.keys(held(m, 'u')).sort(), [...to].sort());
   }
@@ -139,7 +140,7 @@ test('coins put into the team after the last slice, while the newcomer’s IPO s
   closeListings(m, NOW + 24 * HOUR); checkInvariants(m); assert.equal(outShares(m), 0); assert.ok(m.legs.has('v|new|T'));
 });
 /** Start what the source asks for, with slices at `rnd`; only changes that are not under way. */
-const go = (m, source, rnd = () => 0.5) => { const d = diffRosters(m, source), on = (x) => [...m.swaps.values()].some((w) => w.status === 'running' && w.teamId === x.teamId && w.outId === (x.outId ?? null) && w.inId === (x.inPlayer?.id ?? null)); return [...d.swaps, ...d.joins, ...d.leaves].filter((x) => !on(x)).map((x) => startSwap(m, x, NOW, rnd)); };
+const go = (m, source, rnd = () => 0.5) => { const d = diffRosters(m, source), on = (x) => [...m.swaps.values()].some((w) => w.status === 'running' && w.teamId === x.teamId && w.outId === (x.outId ?? null) && w.inId === (x.inPlayer?.id ?? null)); return [...d.swaps, ...d.joins, ...d.leaves].filter((x) => !on(x)).map((x) => startSwap(m, x, NOW, { slices: Array.from({ length: 8 }, () => NOW + 1 + Math.floor(rnd() * 24 * HOUR)).sort((a, b) => a - b) })); };
 test('a change taken back halfway is another change, the other way round: a swap, a join and a leave', () => {
   for (const [to, moved] of [[['a', 'b', 'c', 'd', 'f'], ['e', 'f']], [[...five, 'f'], ['f']], [['a', 'b', 'c', 'd'], ['e']]]) {
     const m = mk(); trade(m, T('u', 'buy', 2000), NOW); trade(m, T('v', 'buy', 700), NOW); const was = held(m, 'u'), all = worth(m, 'u'), [id] = go(m, src({ T: to })); run(m, id, 3);

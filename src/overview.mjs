@@ -92,7 +92,7 @@ function rosters(s) {
   return {
     paused: R.paused, readAt: s.readAt ?? null, unusable: s.warned || null, notListed: s.others || null,
     pending: Object.entries(R.pending).map(([key, at]) => ({ ...change(key), seen: at || null, starts: m.phase === 'live' && at ? at + hold : null, approved: R.allow.includes(key) })),
-    swaps: [...m.swaps.values()].map((w) => ({ id: w.id, team: w.teamId, out: w.outId, in: w.inId, status: w.status, done: w.done, of: w.slices.length, next: w.slices[w.done] ?? null, ends: w.slices.at(-1), byHand: Boolean(w.byHand) })),
+    swaps: [...m.swaps.values()].map((w) => ({ id: w.id, team: w.teamId, out: w.outId, in: w.inId, status: w.status, done: w.done, of: w.slices.length, ends: m.stocks.get(w.inId)?.closesAt ?? w.slices.at(-1), byHand: Boolean(w.byHand) })),
     listings: [...m.stocks.values()].filter((x) => x.status === 'ipo' && x.closesAt).map((x) => ({ id: x.id, closesAt: x.closesAt })),
   };
 }

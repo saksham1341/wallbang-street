@@ -118,7 +118,7 @@ export function playSeason({ fans = 500, seed = 7, late = 0.3 } = {}) {
   for (const when of ['2027-04-02', '2027-07-08']) plan.push({ at: D(when), run: () => {
     const rich = [...rating].filter(([t]) => members(t).length === 5).sort((x, y) => y[1] - x[1]), A = rich[Math.floor(r() * 6)][0], B = rich.filter(([t]) => t !== A && teams.get(t).region === teams.get(A).region).at(-1 - Math.floor(r() * 4))[0];
     const x = [...members(A)].sort((p, q) => players.get(p).form - players.get(q).form)[0], y = [...members(B)].sort((p, q) => players.get(q).form - players.get(p).form)[0];
-    for (const [t, o, i] of [[A, x, y], [B, y, x]]) startSwap(m, { teamId: t, outId: o, inPlayer: { id: i, name: i } }, now, r);
+    for (const [t, o, i] of [[A, x, y], [B, y, x]]) startSwap(m, { teamId: t, outId: o, inPlayer: { id: i, name: i } }, now);
     players.get(x).team = B; players.get(y).team = A; note(`Transfer: ${called(y)} joins ${A}, ${called(x)} goes to ${B}`, 2); hot.push({ id: y, mood: 1, until: now + 4 * DAY }, { id: y, mood: 1, until: now + 4 * DAY }, { id: x, mood: -1, until: now + 3 * DAY });
   } });
 
