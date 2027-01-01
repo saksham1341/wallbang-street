@@ -149,7 +149,7 @@ const PAGES = {
   people(s, q) {
     const { m } = s, act = activity(s), feed = feeding(m, act), values = sampleValues(m), flat = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), want = flat(text(q, 'q'));
     const rows = [...m.accounts.values()].map((a) => { const x = act.by[a.id], f = feed.get(a.id); return { id: a.id, name: a.name, avatar: a.avatar ?? null, joined: a.createdAt, last: x?.[2] || a.createdAt, value: coins(values.get(a.id)), cash: coins(a.cash), orders: x?.[0] ?? 0, investments: x?.[1] ?? 0, frozen: a.frozen, excluded: a.excluded, feeding: f ? { ...f, striking: striking(f) } : null }; });
-    const show = { frozen: (r) => r.frozen, excluded: (r) => r.excluded, feeding: (r) => r.feeding?.striking }, found = rows.filter((r) => (!want || flat(r.name).includes(want) || r.id === want) && (show[q.show]?.(r) ?? true));
+    const show = { frozen: (r) => r.frozen, excluded: (r) => r.excluded, feeding: (r) => Boolean(r.feeding?.striking) }, found = rows.filter((r) => (!want || flat(r.name).includes(want) || r.id === want) && (show[q.show]?.(r) ?? true));
     const key = { name: (r) => flat(r.name), joined: (r) => r.joined, last: (r) => r.last, value: (r) => r.value, cash: (r) => r.cash, orders: (r) => r.orders + r.investments, feeding: (r) => (r.feeding ? r.feeding.buys / r.feeding.of : 0) }[q.sort] ?? ((r) => r.value), sign = q.dir === 'up' ? 1 : -1;
     found.sort((a, b) => { const [x, y] = [key(a), key(b)]; return (x < y ? -sign : x > y ? sign : 0) || (a.id < b.id ? -1 : 1); });
     const offset = whole(q.offset, 0, 1e9, 0), limit = whole(q.limit, 1, 100, 50);

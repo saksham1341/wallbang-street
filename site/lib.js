@@ -152,3 +152,8 @@ export function pledgeMax({ cash, pledges, target, id }) {
   const was = pledges.find((p) => p.target === target && p.id === id)?.coins || 0;
   return Math.max(0, Math.floor(cash + was));
 }
+/** What an IPO comes to with this many coins in it: everyone pays `pay`, the average on the way up, and it lists at `lists`. */
+export function ipoPrices(pledged, { depth, rules: { floor } }) {
+  const x = pledged / depth / floor;
+  return { pay: x > 1e-6 ? pledged / depth / Math.log1p(x) : floor, lists: floor * (1 + Math.max(0, x)) };
+}

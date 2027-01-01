@@ -11,7 +11,7 @@ export const params = {
   sellDisaster: 0.50,    // ...and after a disaster
   lowest: 0.01,          // share sales never push the floor of a price below this
   lockHours: 12,         // without a result, a match stops blocking trades after this long
-  maxMove: 0.15,         // one order moves a stock at most this much
+  maxMove: 0.15,         // one buy, short or cover moves a stock at most this much; selling what you own has no limit
   slippage: 0.02,        // how much worse than its quote an order may fill
   maintenance: 1.30,     // a short closes when its locked coins fall below this times the cost to buy back
   shortLimit: 0.50,      // no new shorts past this share of what holders own

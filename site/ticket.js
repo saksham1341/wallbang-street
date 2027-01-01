@@ -1,5 +1,5 @@
 // The one order form: a paper slip for buying, selling, shorting, closing a short, and investing in an IPO.
-import { h, fill, link, coins, cash, price, shares, percent, signed, count, typed, change, inWords, dayTime, pledgeMax } from './lib.js';
+import { h, fill, link, coins, cash, price, shares, percent, signed, count, typed, change, inWords, dayTime, pledgeMax, ipoPrices } from './lib.js';
 import { state, now, on, thing, nameOf, playersOf, loadMe, loadMarket, setMe } from './store.js';
 import { post } from './api.js';
 import { OrderSender, Quoter } from './order.js';
@@ -193,10 +193,11 @@ function pledgeForm(target, x) {
   let value = was ? String(was) : '', busy = false, problem = null;
   const out = h('div.result', { 'aria-live': 'polite' }), oops = h('div.oops', { role: 'alert' }), go = h('button.btn.big.go', { type: 'submit' });
   const input = h('input', { id: 'slip-amount', inputmode: 'decimal', autocomplete: 'off', enterkeyhint: 'done', value, placeholder: '0', oninput: (e) => { value = e.target.value; problem = null; show(); } });
+  const soFar = h('p', { 'aria-live': 'polite' });
   const put = (c) => { value = String(c); input.value = value; problem = null; show(); };
   const plus = (c) => put(Math.max(was, Math.min(Math.max(max, was), (typed(value) || 0) + c)));
   const form = h('form.form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); send(typed(value)); } },
-    h('div.why', h('p', 'Everyone pays the same opening price.'),
+    h('div.why', soFar,
       locked() ? h('p.risk', h('b', 'Final hours: '), 'you can only add coins now.') : null),
     h('label', { for: 'slip-amount' }, was ? 'Your total investment' : 'How many coins?'), h('div.amount', coin(), input),
     h('div.quick', [100, 500, 1000].map((c) => h('button', { type: 'button', onclick: () => plus(c) }, `+${coins(c)}`)), h('button', { type: 'button', onclick: () => put(Math.max(max, was)) }, 'Max')),
@@ -205,7 +206,8 @@ function pledgeForm(target, x) {
   shell(head(target, x, [`${coins(x.pledged)} invested so far · closes ${dayTime(ends)}`]), form);
 
   function show() {
-    const c = typed(value), diff = c - was;
+    const c = typed(value), diff = c - was, at = target === 'stock' && m.depth && ipoPrices(x.pledged + (diff > -was ? diff : 0), m);
+    fill(soFar, at ? ['If it closed now: you pay ', h('b', price(at.pay)), ', lists at ', h('b', price(at.lists)), '.'] : 'Everyone pays the same price.');
     fill(out, c > 0 && diff !== 0 ? h('p', was ? (diff > 0 ? `Adds ${coins(diff)} coins.` : `Frees up ${coins(-diff)} coins.`) : target === 'team' ? ['Each player gets ', h('b', money(coins(c / players.length)))] : [`${inWords(ends - now())} to change your mind.`]) : h('p.quiet', was ? '' : ''));
     const less = c < was && locked();
     fill(oops, less ? h('p', 'You can only add coins this close to the end.') : problem && [h('p', problem.message), problem.max >= 1 && Math.floor(problem.max) !== c ? h('button.small', { type: 'button', onclick: () => put(Math.floor(problem.max)) }, `Use ${coins(Math.floor(problem.max))} instead`) : null]);

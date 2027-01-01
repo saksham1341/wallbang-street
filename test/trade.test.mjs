@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { trade, quote } from '../src/engine/trade.mjs';
 import { checkInvariants, transact, edit, totalCoins } from '../src/engine/state.mjs';
+import { priceOf } from '../src/engine/curve.mjs';
 import { liveMarket, NOW, U, near, code } from './helpers.mjs';
 
 const buy = (coins, o = {}) => ({ accountId: 'u', target: 'stock', id: 'a', side: 'buy', coins: coins * U, ...o });
@@ -57,4 +58,9 @@ test('bad amounts, no cash, wrong phase, frozen, nothing held', () => {
   assert.throws(() => trade(m, buy(10), NOW), code('frozen'));
   m.phase = 'closed'; assert.throws(() => trade(m, buy(10), NOW), code('phase'));
   untouched();
+});
+
+test('someone holding most of a player can sell it all in one order, however far the price falls', () => {
+  const m = liveMarket({ accounts: ['u'] }); for (let i = 0; i < 3; i++) trade(m, { accountId: 'u', target: 'stock', id: 'a', side: 'buy', coins: 1000 * U, clientId: `b${i}` }, NOW); const whale = m.legs.get('whale|a|').n, before = priceOf(m, m.stocks.get('a'));
+  trade(m, { accountId: 'whale', target: 'stock', id: 'a', side: 'sell', fraction: 1, clientId: 's' }, NOW); assert.ok(!m.legs.has('whale|a|')); assert.ok(whale > 0 && priceOf(m, m.stocks.get('a')) < before * 0.85); checkInvariants(m);
 });

@@ -105,10 +105,9 @@ function openLong(m, o, now) {
 function closeLong(m, o) {
   const [leg] = checkFraction(m, o, 'long');
   const P = m.params, s0 = m.stocks.get(o.stockId), { k, F } = lineOf(m, s0), before = at(m, s0), n = o.fraction === 1 ? leg.n : Math.floor(leg.n * o.fraction);
-  const q = sellQuote(s0.R, k, F, n), room = coinsToMove(s0.R, k, F, P.maxMove);
+  const q = sellQuote(s0.R, k, F, n); // of any size: whoever holds shares can always get out
   if (n <= 0 || (q.coins <= 0 && o.fraction < 1)) fail('too_small', 'That sells nothing.');
   if (o.fraction < 1 && q.coins < P.minOrder * U) fail('too_small', `The smallest sale is ${P.minOrder} coin per player, or all of it.`);
-  if (q.coins > room) fail('move_limit', 'Too big for one order. Split it up.', { max: Math.floor((1e4 * sharesFor(s0.R, k, F, room)) / leg.n) / 1e4 });
   const fee = Math.ceil(q.coins * P.fee), a = edit(m, 'accounts', o.accountId), s = edit(m, 'stocks', o.stockId);
   a.cash += q.coins - fee; m.reserve += fee; s.R = q.R;
   reduceLong(m, leg.id, n);

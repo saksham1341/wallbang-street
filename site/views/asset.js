@@ -1,5 +1,5 @@
 // A player's page and a team's page: price, line, what you hold, what others did.
-import { h, fill, link, api, coins, price, signed, percent, count, calendarTeam, dayTime, resultWords } from '../lib.js';
+import { h, fill, link, api, coins, price, signed, percent, count, calendarTeam, dayTime, resultWords, ipoPrices } from '../lib.js';
 import { state, now, thing, nameOf, matchFor } from '../store.js';
 import { get } from '../api.js';
 import { chart } from '../chart.js';
@@ -28,7 +28,7 @@ function page(root, target, id) {
     const held = state.me?.positions.find((p) => p.target === target && p.id === id), pledge = state.me?.pledges.find((p) => p.target === target && p.id === id), who = isTeam ? 'the team' : x.name;
     const closes = isTeam ? x.players.map((p) => state.stocks.get(p)?.closesAt).find(Boolean) : x.closesAt;
     const big = m.phase === 'soon' ? h('div.now', h('h2', 'Not open yet')) : ipo
-      ? h('div.now', h('span.quiet', 'Invested so far'), h('b.huge', coin(), coins(x.pledged)), h('span.quiet', count(x.holders, 'investor')))
+      ? h('div.now', h('span.quiet', 'Invested so far'), h('b.huge', coin(), coins(x.pledged)), h('span.quiet', count(x.holders, 'investor')), !isTeam && m.depth && x.pledged > 0 && (({ pay, lists }) => h('div.facts', h('span', 'You pay ', h('b', price(pay))), h('span', 'Lists at ', h('b', price(lists))), h('span.up', `▲ ${percent(lists / pay - 1)}`)))(ipoPrices(x.pledged, m)))
       : h('div.now', h('span.quiet', isTeam ? 'Team level (started at 100)' : 'Price per share'), livePrice(target, id, 'b.huge'), liveMove(target, id, 'today'));
     const buttons = can === 'pledge' ? actButton(target, x, pledge ? `Change my investment (${coins(pledge.coins)})` : isTeam ? 'Invest in team' : 'Invest', { cls: 'btn big' })
       : can === 'trade' ? (!held ? [actButton(target, x, isTeam ? 'Buy team' : 'Buy', { side: 'buy', cls: 'btn big' }), actButton(target, x, isTeam ? 'Short team' : 'Short', { side: 'short', cls: 'btn big short' })]
@@ -40,7 +40,7 @@ function page(root, target, id) {
       held && h('div.held', { class: held.side }, h('span.tagline', held.side === 'long' ? 'You own' : 'Your short'), h('b', money(coins(held.value))), h('span', { class: `move ${held.profit < 0 ? 'down' : held.profit > 0 ? 'up' : 'flat'}` }, `${held.profit < 0 ? '▼' : held.profit > 0 ? '▲' : ''} ${signed(held.profit)} coins`),
         held.closesAtPrice && h('p.quiet', `Closes by itself if the price hits ${price(held.closesAtPrice)}.`)),
       mixed && h('p.quiet', `You’re also ${mixed.side === 'long' ? 'holding' : 'short on'} ${who} through ${nameOf('team', mixed.id)}.`),
-      m.phase === 'live' && !ipo && h('div.facts', h('span', count(x.holders, 'holder')), !isTeam && h('span', x.shorted > 0.0005 ? `${percent(x.shorted)} of shares shorted` : 'No haters yet'), thin(x))));
+      m.phase === 'live' && !ipo && h('div.facts', h('span', count(x.holders, 'holder')), !isTeam && x.issuePrice && h('span', `IPO price ${price(x.issuePrice)}`), !isTeam && h('span', x.shorted > 0.0005 ? `${percent(x.shorted)} of shares shorted` : 'No haters yet'), thin(x))));
   }
   function paintAbout() {
     const x = thing(target, id), ids = isTeam ? x.players : (state.teams.get(x.team)?.players || []).filter((p) => p !== id);
@@ -54,7 +54,7 @@ function page(root, target, id) {
       const d = await get(api(isTeam ? 'team' : 'stock', id)); if (gone) return;
       const x = thing(target, id), nothing = !['live', 'ended'].includes(state.market.phase) || (isTeam ? x.level == null : x.status === 'ipo');
       if (nothing) { graph.hidden = true; latest.hidden = true; return; }
-      line = chart({ points: d.points, base: isTeam ? 100 : x.openPrice, baseLabel: isTeam ? 'Started at' : 'Opened at', label: x.name });
+      line = chart({ points: d.points, base: isTeam ? 100 : x.openPrice, baseLabel: isTeam ? 'Started at' : 'Listed at', label: x.name });
       fill(graph, h('h2', isTeam ? 'Team level' : 'Price so far'), line.el); fill(latest, h('h2', 'Latest moves'), feed(d.trades, { hideWhat: target }));
       form.hidden = !d.results?.length; if (d.results?.length) fill(form, h('h2', 'Results'), h('ul.results', d.results.map((r) => { const [word, did] = resultWords(r, state.market.rules), i = r.score && r.won != null && r.score[0] !== r.score[1] ? (r.won === (r.score[0] > r.score[1]) ? 0 : 1) : r.teams.indexOf(x.team); return h('li', { class: r.result === 'quiet' && r.won ? 'won' : r.result }, h('b', word), h('span', did), h('span.quiet', `v ${r.teams[i === 1 ? 0 : 1]}${r.score ? ` ${i === 1 ? [...r.score].reverse().join(':') : r.score.join(':')}` : ''}`), r.kills != null && h('span.quiet', `${r.kills}/${r.deaths} · ${r.acs} ACS`), h('small', dayTime(r.at))); })));
     } catch (e) {

@@ -134,7 +134,7 @@ test('people: numbers, search, order and pages', () => {
 });
 test('buys that keep landing where one other account holds most are counted', () => {
   const { s, clock } = boot(); for (let i = 0; i < 6; i++) { buy(s, '105', 'c3', 150); clock.t += 1000; } s.login({ id: '200', name: 'helper' }); for (let i = 0; i < 6; i++) { buy(s, '200', 'c3', 50); clock.t += 1000; } clock.t += 20_000;
-  const f = s.desk('person', { id: '200' }).feeding; assert.equal(f.to.id, '105'); assert.deepEqual([f.buys, f.of, f.players, f.striking], [6, 6, ['c3'], true]); assert.equal(s.desk('person', { id: '105' }).fedBy[0].from.id, '200'); assert.equal(s.desk('people', { show: 'feeding' }).people[0].id, '200'); assert.ok(s.desk('overview').attention.some((a) => a.kind === 'feeding'));
+  const f = s.desk('person', { id: '200' }).feeding; assert.equal(f.to.id, '105'); assert.deepEqual([f.buys, f.of, f.players, f.striking], [6, 6, ['c3'], true]); assert.equal(s.desk('person', { id: '105' }).fedBy[0].from.id, '200'); assert.deepEqual(s.desk('people', { show: 'feeding' }).people.map((p) => p.id), ['200']); assert.ok(s.desk('overview').attention.some((a) => a.kind === 'feeding'));
 });
 test('the log is counted once: looking again reads only what is new, and a fix counts afresh', () => {
   const { s, clock, sql } = boot(); let read = 0; const exec = sql.exec; s.sql.exec = (q, ...p) => { const r = exec(q, ...p); if (/FROM events/.test(q)) read += r.length; return r; };

@@ -362,7 +362,7 @@ export class Service {
       for (const l of m.legs.values()) if (l.side === 'long') { add(holders, l.stockId, l.accountId); into(l.stockId, l.accountId); }
       const stocks = [...m.stocks.values()].map((s) => {
         const p = this.#price(s), was = day.prices[s.id] ?? s.openPrice;
-        return { id: s.id, name: s.label || s.name, team: s.teamId, region: m.teams.get(s.teamId)?.region ?? null, status: s.status, frozen: s.frozen, price: s.status === 'live' ? p : null, openPrice: s.openPrice || null, change24h: s.status === 'live' && was ? p / was - 1 : null,
+        return { id: s.id, name: s.label || s.name, team: s.teamId, region: m.teams.get(s.teamId)?.region ?? null, status: s.status, frozen: s.frozen, price: s.status === 'live' ? p : null, openPrice: s.openPrice || null, issuePrice: s.issuePrice || null, change24h: s.status === 'live' && was ? p / was - 1 : null,
           holders: (s.status === 'live' ? holders : fans).get(s.id)?.size || 0, shorted: s.longs ? s.shorts / s.longs : 0, pledged: coins(pledged.get(s.id) || 0), closesAt: s.closesAt };
       });
       const teams = [...m.teams.values()].map((t) => {
@@ -371,7 +371,7 @@ export class Service {
       });
       const P = m.params;
       return { season: S.id, now: this.now(), phase: this.phase, dates: { ipoStart: S.ipoStart, pledgesLock: dateOf(m, 'ipoEnd') - P.ipoLockHours * HOUR, ipoEnd: dateOf(m, 'ipoEnd'), open: dateOf(m, 'open'), end: this.#checkpoints().at(-1).closesAt },
-        checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: m.accounts.size, money: this.#money(),
+        checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: m.accounts.size, money: this.#money(), depth: m.phase === 'ipo' ? Math.max(this.#money() / m.params.coinsPerDepth, m.params.leastDepth) : m.k,
         rules: { startCash: P.startCash, fee: P.fee, maxShares: P.capShares, earnStar: P.earnStar, earnWin: P.earnWin, sellFlop: P.sellFlop, sellDisaster: P.sellDisaster, marks: marks(), maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
         ...(m.halt && { paused: m.halt }), matches: locks(m).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)),
         swaps: [...m.swaps.values()].filter((w) => w.status === 'running').map((w) => ({ team: w.teamId, out: w.outId, in: w.inId, done: w.done / w.slices.length })) };
