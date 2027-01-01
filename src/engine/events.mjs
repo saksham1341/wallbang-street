@@ -3,7 +3,7 @@
 // stored in it), so the same log always gives the same market. Nothing else may change a market.
 import { transact, edit, addStock, addTeam, addAccount, OrderError, newMarket } from './state.mjs';
 import { trade } from './trade.mjs';
-import { setPledge, closeIpo, openTrading, closeListings } from './ipo.mjs';
+import { setPledge, followTeams, closeIpo, openTrading, closeListings } from './ipo.mjs';
 import { startSwap, runSlice, cancelSwap } from './swap.mjs';
 import { rebase } from './basket.mjs';
 
@@ -33,6 +33,8 @@ export const HANDLERS = {
       if (m.teams.has(t.team)) edit(m, 'teams', t.team).members = members; else addTeam(m, { id: t.team, name: t.team, region: t.region, tier: t.tier || 'vct', colours: t.colours ?? null, members });
     }
   },
+  /** During the IPO: what people put in these teams moves to the teams' players of now. */
+  'team-pledges-followed': (m, e) => { transact(m, () => followTeams(m, e.data.teams)); },
   'player-renamed': (m, e) => { need(m, 'stocks', e.data.id); edit(m, 'stocks', e.data.id).name = e.data.name; },
   joined: (m, e) => { addAccount(m, { id: e.by, name: e.data.name, avatar: e.data.avatar, createdAt: e.at }); },
   'profile-changed': (m, e) => { need(m, 'accounts', e.by); Object.assign(edit(m, 'accounts', e.by), e.data); },

@@ -161,3 +161,13 @@ test('the wiki writing a name with another first capital is the same player, als
   from.players = from.players.filter((x) => x !== p); to.players.push({ id: id[0].toUpperCase() + id.slice(1), name: p.name }); b.s.setRosters(l);
   assert.equal(b.s.m.stocks.size, n); assert.equal(b.s.m.stocks.get(id).teamId, to.team); assert.equal(b.s.me('1').pledges[0].id, id);
 });
+test('until the IPO closes a team investment follows the lineup; money on a player stays, and so does everyone’s total', () => {
+  const b = boot(); b.s.setRosters(copy()); b.clock.t = S.ipoStart + HOUR; for (const id of ['1', '2']) b.s.login({ id, name: `x${id}` });
+  b.s.pledge('1', { target: 'team', id: 'T1', coins: 500 }); b.s.pledge('1', { target: 'stock', id: 'TenZ', coins: 100 }); b.s.pledge('2', { target: 'team', id: 'LOUD', coins: 50 });
+  const l = copy(), t1 = team(l, 'T1'); t1.players = [...t1.players.filter((p) => p.id !== 'TenZ'), { id: 'New1', name: 'New1' }, { id: 'New2', name: 'New2' }];
+  const before = b.s.me('1'), loud = JSON.stringify(b.s.me('2')), on = (id) => b.s.market().stocks.find((x) => x.id === id).pledged; b.s.setRosters(l);
+  assert.equal(on('TenZ'), 100); for (const p of t1.players) assert.ok(Math.abs(on(p.id) - 500 / 6) < 0.01, p.id);
+  const now = b.s.me('1'); assert.equal(now.cash, before.cash); assert.deepEqual(now.pledges, before.pledges); assert.equal(JSON.stringify(b.s.me('2')), loud);
+  const n = b.s.events({}).events.length; b.s.setRosters(l); assert.equal(b.s.events({}).events.length, n, 'nothing more to do'); assert.equal(b.s.admin('verify').same, true);
+  b.clock.t = S.ipoEnd; b.s.tick(); assert.equal(b.s.me('1').positions.find((p) => p.target === 'team').players.length, 6);
+});

@@ -4,7 +4,7 @@ import { expm1 } from './engine/math.mjs';
 import { U, price, sellQuote, coverCost } from './engine/curve.mjs';
 import { accountLegs, accountPledges, stockLegs, scalars, TABLES, OrderError } from './engine/state.mjs';
 import { quote, liquidationPrice } from './engine/trade.mjs';
-import { pledgeId } from './engine/ipo.mjs';
+import { pledgeId, astray } from './engine/ipo.mjs';
 import { indexLevel } from './engine/basket.mjs';
 import { apply, replay } from './engine/events.mjs';
 import { accountValue, sampleValues, board, positions as valuePositions } from './engine/value.mjs';
@@ -195,6 +195,8 @@ export class Service {
       }
       const go = changed.filter((t) => !m.roster.paused || m.roster.allow.includes(keyOf('follow', t)));
       if (go.length) this.#emit('roster-followed', { teams: go, keys: go.map((t) => keyOf('follow', t)), counts: this.phase === 'ipo' });
+      const late = [...new Set(astray(m).map((p) => p.targetId))];
+      if (this.phase === 'ipo' && late.length) this.#emit('team-pledges-followed', { teams: late });
       return;
     }
     if (m.phase !== 'live') return;

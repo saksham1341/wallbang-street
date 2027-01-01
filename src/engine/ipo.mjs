@@ -10,7 +10,7 @@ const HOUR = 36e5;
 const fail = (code, msg, extra) => { throw new OrderError(code, msg, extra); };
 export const pledgeId = (p) => `${p.accountId}|${p.target}|${p.targetId}|${p.teamId || ''}`;
 
-/** Coins split evenly over players: [[stockId, coins]]. Kept in the pledge, so later roster changes don't touch it. */
+/** Coins split evenly over players: [[stockId, coins]]. Kept in the pledge; until the IPO closes, a team's follow its lineup (followTeams). */
 const split = (ids, coins) => ids.map((id, i) => [id, Math.floor(coins / ids.length) + (i < coins % ids.length ? 1 : 0)]);
 
 /** Set (not add to) an account's pledge for a player or team. 0 removes it. */
@@ -42,6 +42,13 @@ export function setPledge(m, { accountId, target, id, coins }, now) {
     for (const p of accountPledges(m, accountId)) for (const [s, c] of p.split) on.set(s, (on.get(s) || 0) + c);
     for (const [s] of rise) if (on.get(s) > cap) fail('cap_value', `You can put at most ${P.capValue * 100}% of your coins on one player.`, { stockId: s });
   });
+}
+
+/** Team pledges that are not on exactly the team's players of now. */
+export const astray = (m) => [...m.pledges.values()].filter((p) => p.target === 'team' && m.teams.get(p.targetId)?.members.length && p.split.map(([s]) => s).join('|') !== m.teams.get(p.targetId).members.join('|'));
+/** Put them there: the same coins, over other players. */
+export function followTeams(m, teams) {
+  for (const p of astray(m)) if (teams.includes(p.targetId)) put(m, 'pledges', { ...p, split: split(m.teams.get(p.targetId).members, p.coins) });
 }
 
 /** Turn the pledges on these players into shares at each player's opening price. */
