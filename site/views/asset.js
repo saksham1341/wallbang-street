@@ -1,6 +1,6 @@
 // A player's page and a team's page: price, line, what you hold, what others did.
-import { h, fill, link, api, coins, price, signed, percent, count, calendarTeam, dayTime } from '../lib.js';
-import { state, now, thing, nameOf } from '../store.js';
+import { h, fill, link, api, coins, price, signed, percent, count, calendarTeam, dayTime, RESULT } from '../lib.js';
+import { state, now, thing, nameOf, matchFor } from '../store.js';
 import { get } from '../api.js';
 import { chart } from '../chart.js';
 import { block, live, livePrice, liveMove, moveChip, openFor, actButton, thin, feed, clock, coin, money, note, badge, teamName, emptyState, repaint, loginButton } from '../ui.js';
@@ -9,10 +9,10 @@ export const player = (root, { id }) => page(root, 'stock', id);
 export const team = (root, { id }) => page(root, 'team', id);
 
 function page(root, target, id) {
-  const isTeam = target === 'team', top = h('div'), act = h('div.act'), main = h('div.maincol'), side = h('div.sidecol'), graph = h('section.panel'), latest = h('section.panel'), about = h('div');
+  const isTeam = target === 'team', top = h('div'), act = h('div.act'), main = h('div.maincol'), side = h('div.sidecol'), graph = h('section.panel'), latest = h('section.panel'), form = h('section.panel', { hidden: true }), about = h('div');
   if (!thing(target, id)) { root.append(emptyState(isTeam ? 'No such team' : 'No such player', 'Maybe the link is old, or the name changed.', h('a.btn', { href: link() }, 'Back to the market'))); return {}; }
-  root.append(top, h('div.cols', main, side)); main.append(act, graph); side.append(about, latest);
-  let line = null, gone = false;
+  root.append(top, h('div.cols', main, side)); main.append(act, graph, form); side.append(about, latest);
+  let line = null, gone = false, listed = (state.market.matches || []).map((m) => m.id).join();
 
   function paintTop() {
     const x = thing(target, id), name = isTeam ? x.name : teamName(x), swap = (state.market.swaps || []).filter((w) => (isTeam ? w.team === id : w.in === id || w.out === id));
@@ -20,6 +20,7 @@ function page(root, target, id) {
       block('header.banner', name, isTeam ? h('span.team', x.region) : state.teams.has(x.team) ? h('a.team', { href: link('team', x.team), 'data-k': 'team' }, `${name} · ${x.region}`) : h('span.team', 'No team right now'), h('h1', { class: x.name.length > 12 ? 'long' : '' }, x.name)),
       swap.map((w) => note('info', h('b', 'Roster change: '), w.out && [h('a', { href: link('player', w.out) }, nameOf('stock', w.out)), w.in ? ' out, ' : ' out. '], w.in && [h('a', { href: link('player', w.in) }, nameOf('stock', w.in)), ' in. '], `${percent(w.done)} done. `, isTeam ? 'Your shares move over by themselves.' : null)),
       isTeam && x.players.length < 5 && note('info', x.players.length ? `Only ${count(x.players.length, 'player')} confirmed.` : 'No players confirmed yet.'),
+      (() => { const g = state.market.phase === 'live' && matchFor(isTeam ? id : x.team); return g && note(g.on ? 'warn' : 'info', h('b', g.on ? 'In a match' : 'Next match'), g.other ? ` v ${g.other}. ` : '. ', g.on ? 'Trading opens when the result is in.' : `Trading locks ${dayTime(g.at)}.`); })(),
       !isTeam && x.frozen && note('warn', 'Trading paused.'));
   }
   function paintAct() {
@@ -55,6 +56,7 @@ function page(root, target, id) {
       if (nothing) { graph.hidden = true; latest.hidden = true; return; }
       line = chart({ points: d.points, base: isTeam ? 100 : x.openPrice, baseLabel: isTeam ? 'Started at' : 'Opened at', label: x.name });
       fill(graph, h('h2', isTeam ? 'Team level' : 'Price so far'), line.el); fill(latest, h('h2', 'Latest moves'), feed(d.trades, { hideWhat: target }));
+      form.hidden = !d.results?.length; if (d.results?.length) fill(form, h('h2', 'Results'), h('ul.results', d.results.map((r) => { const [word, did] = RESULT[r.result], i = r.score && r.won != null && (r.won === (r.score[0] > r.score[1]) ? 0 : 1); return h('li', { class: r.result }, h('b', word), h('span', did(state.market.rules)), h('span.quiet', `v ${r.teams[i === 1 ? 0 : 1]}${r.score ? ` ${i === 1 ? [...r.score].reverse().join(':') : r.score.join(':')}` : ''}`), h('span.quiet', `${r.kills}/${r.deaths} · ${r.acs} ACS`), h('small', dayTime(r.at))); })));
     } catch (e) {
       if (gone) return;
       fill(graph, h('h2', isTeam ? 'Team level' : 'Price so far'), h('p', e.message), h('button.btn.ghost', { type: 'button', onclick: load }, 'Try again')); fill(latest);
@@ -65,7 +67,7 @@ function page(root, target, id) {
     update(what, d) {
       if (!thing(target, id)) return;
       if (what === 'me') paintAct();
-      if (what === 'market') { paintTop(); paintAct(); paintAbout(); }
+      if (what === 'market') { paintTop(); paintAct(); paintAbout(); const done = (state.market.matches || []).map((m) => m.id).join(); if (done !== listed) { listed = done; load(); } }
       if (what === 'prices' && d[target].has(id)) line?.push(now(), isTeam ? thing(target, id).level : thing(target, id).price);
     },
     leave() { gone = true; },

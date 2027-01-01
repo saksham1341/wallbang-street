@@ -18,7 +18,8 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 - `phase`: `soon` (before the IPO), `ipo`, `closed` (between IPO and opening), `live`, `ended`.
 - `dates`: `{ ipoStart, pledgesLock, ipoEnd, open, end }`. After `pledgesLock`, pledges only go up.
 - `checkpoints`: `[{ id, name, closesAt, closed }]`.
-- `rules`: `{ startCash, fee, maxOnePlayer, maxMove, minOrder, floor }`; fractions are 0 to 1.
+- `rules`: `{ startCash, fee, maxShares, maxMove, minOrder, floor, earnStar, earnGood, sellFlop, sellDisaster }`; fractions are 0 to 1.
+- `matches`: `[{ id, at, teams, until }]`, soonest first. From `at` on, trading in both teams and their players is locked until the match leaves this list, or `until` at the latest.
 - **stock**: `{ id, name, team, region, status, frozen, price, openPrice, change24h, holders, shorted, pledged, closesAt }`. `status` is `ipo` or `live`. `price` and `change24h` are null during an IPO; `holders` then counts pledgers. `change24h` 0.05 means up 5%. `shorted` is the borrowed share of what holders own. `closesAt` is set only for a later listing with its own IPO.
 - **team**: `{ id, name, region, tier, colours, tag, players: [stock id], level, change24h, holders, pledged }`. `tier` is `vct`, or `qualifier` for a team not in a main event yet. `colours` is `[main, second]` from its logo, or null. `tag` is its official short name (FNC), or null. `level` starts at 100. A team may have under five players.
 - **swaps**: running roster changes, `[{ team, out: stock id, in: stock id, done }]`, `done` from 0 to 1.
@@ -49,7 +50,7 @@ Same-origin JSON. Coins and shares are plain numbers, times are milliseconds. Pl
 - `expect` is in millionths of a coin or share; pass it on as it is. Send the quote's `expect` with the order: it is refused (`slippage`) if the price got over 2% worse.
 - `clientId`: a fresh random string per order. Reuse the same one when retrying after a lost connection; it never trades twice.
 - `fills`: `[{ stockId, shares, coins, averagePrice, priceBefore, priceAfter }]`. A quote for a short has `closesAt: [{ stockId, price }]`, where each player's short closes by itself.
-- Error codes: `phase, frozen, cash, too_small, move_limit, slippage, cap_value, cap_shares, opposite_side, short_limit, gone, login, forbidden, bad_request, broken`.
+- Error codes: `phase, frozen, cash, too_small, move_limit, slippage, locked, cap_shares, opposite_side, short_limit, gone, login, forbidden, bad_request, broken`.
 
 ## Live prices
 

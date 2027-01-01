@@ -132,6 +132,8 @@ export function tradeWords(t) {
   if (t.reason === 'liquidated') return { verb: 'had a short closed on', note: 'the price climbed too high' };
   if (t.reason === 'recalled') return { verb: 'had a short closed on', note: 'too few shares left to borrow' };
   if (t.reason === 'swap') return { verb: t.side === 'sell' || t.side === 'cover' ? 'moved out of' : 'moved into', note: 'roster change' };
+  if (t.reason === 'buyback') return { verb: 'bought back shares of', note: 'match result' };
+  if (t.reason === 'new-shares') return { verb: 'sold new shares of', note: 'match result' };
   return { verb: VERB[t.side] || t.side, note: '' };
 }
 const flat = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -140,10 +142,10 @@ export const search = (q) => { const want = flat(q).trim(); return (...texts) =>
 export const lettersOf = (team) => (team ? teamLook(team).mono : '');
 /** Orders teams whose letters are exactly what was typed before the rest: TH is Team Heretics, not everyone with a "th". */
 export const lettersFirst = (q) => { const want = flat(q).trim(), is = (team) => Boolean(want) && flat(lettersOf(team)) === want; return (a, b) => is(b) - is(a); };
-/** The most one pledge may be set to, given everything already pledged. */
-export function pledgeMax({ rules, cash, pledges, target, id, players, playersOf }) {
-  const was = pledges.find((p) => p.target === target && p.id === id)?.coins || 0, cap = rules.startCash * rules.maxOnePlayer;
-  const on = (s) => pledges.filter((p) => !(p.target === target && p.id === id)).reduce((t, p) => t + (p.target === 'stock' ? (p.id === s ? p.coins : 0) : playersOf(p.id).includes(s) ? p.coins / playersOf(p.id).length : 0), 0);
-  const room = Math.min(...players.map((s) => cap - on(s))) * players.length;
-  return Math.max(0, Math.floor(Math.min(cash + was, room)));
+/** How a match went for a player, and what that did. */
+export const RESULT = { star: ['Popped off', (r) => `+${coins(r.earnStar)} a share`], good: ['Good', (r) => `+${coins(r.earnGood)} a share`], quiet: ['Quiet', () => ''], flop: ['Flop', (r) => `${percent(r.sellFlop)} new shares`], disaster: ['Disaster', (r) => `${percent(r.sellDisaster)} new shares`] };
+/** The most one pledge may be set to. */
+export function pledgeMax({ cash, pledges, target, id }) {
+  const was = pledges.find((p) => p.target === target && p.id === id)?.coins || 0;
+  return Math.max(0, Math.floor(cash + was));
 }

@@ -189,7 +189,7 @@ function pledgeForm(target, x) {
   const m = state.market, me = state.me, main = m.phase === 'ipo', players = target === 'team' ? x.players : [x.id];
   const was = me.pledges.find((p) => p.target === target && p.id === x.id)?.coins || 0, ends = main ? m.dates.ipoEnd : Math.min(...players.map((id) => state.stocks.get(id).closesAt || Infinity));
   const locked = () => main && now() >= m.dates.pledgesLock;
-  const max = pledgeMax({ rules: main ? m.rules : { ...m.rules, startCash: me.value }, cash: me.cash, pledges: me.pledges, target, id: x.id, players, playersOf });
+  const max = pledgeMax({ cash: me.cash, pledges: me.pledges, target, id: x.id });
   let value = was ? String(was) : '', busy = false, problem = null;
   const out = h('div.result', { 'aria-live': 'polite' }), oops = h('div.oops', { role: 'alert' }), go = h('button.btn.big.go', { type: 'submit' });
   const input = h('input', { id: 'slip-amount', inputmode: 'decimal', autocomplete: 'off', enterkeyhint: 'done', value, placeholder: '0', oninput: (e) => { value = e.target.value; problem = null; show(); } });
@@ -200,7 +200,7 @@ function pledgeForm(target, x) {
       locked() ? h('p.risk', h('b', 'Final hours: '), 'you can only add coins now.') : null),
     h('label', { for: 'slip-amount' }, was ? 'Your total investment' : 'How many coins?'), h('div.amount', coin(), input),
     h('div.quick', [100, 500, 1000].map((c) => h('button', { type: 'button', onclick: () => plus(c) }, `+${coins(c)}`)), h('button', { type: 'button', onclick: () => put(Math.max(max, was)) }, 'Max')),
-    h('p.quiet', `${cash(me.cash)} coins left · max ${percent(m.rules.maxOnePlayer)} on one player`),
+    h('p.quiet', `${cash(me.cash)} coins left`),
     out, oops, go, was && !locked() ? h('button.plain', { type: 'button', onclick: () => send(0) }, `Take back my ${coins(was)} coins`) : null);
   shell(head(target, x, [`${coins(x.pledged)} invested so far · closes ${dayTime(ends)}`]), form);
 
@@ -208,7 +208,7 @@ function pledgeForm(target, x) {
     const c = typed(value), diff = c - was;
     fill(out, c > 0 && diff !== 0 ? h('p', was ? (diff > 0 ? `Adds ${coins(diff)} coins.` : `Frees up ${coins(-diff)} coins.`) : target === 'team' ? ['Each player gets ', h('b', money(coins(c / players.length)))] : [`${inWords(ends - now())} to change your mind.`]) : h('p.quiet', was ? '' : ''));
     const less = c < was && locked();
-    fill(oops, less ? h('p', 'You can only add coins this close to the end.') : problem && [h('p', problem.message), problem.max >= 1 && Math.floor(problem.max) !== c ? h('button.small', { type: 'button', onclick: () => put(Math.floor(problem.max)) }, `Use ${coins(Math.floor(problem.max))} instead`) : problem.code === 'cap_value' && max > 0 && max !== c ? h('button.small', { type: 'button', onclick: () => put(max) }, `Use ${coins(max)} instead`) : null]);
+    fill(oops, less ? h('p', 'You can only add coins this close to the end.') : problem && [h('p', problem.message), problem.max >= 1 && Math.floor(problem.max) !== c ? h('button.small', { type: 'button', onclick: () => put(Math.floor(problem.max)) }, `Use ${coins(Math.floor(problem.max))} instead`) : null]);
     go.disabled = busy || !(c > 0) || diff === 0 || less;
     fill(go, busy ? 'Sending…' : was ? (c > 0 && diff ? `${diff > 0 ? 'Raise' : 'Lower'} to ${coins(c)} coins` : 'Change investment') : c > 0 ? `Invest ${coins(c)} coins` : 'Invest');
   }

@@ -37,13 +37,13 @@ const at = (s) => Date.parse(`${s}:00Z`);
 export const season = { // configureSeason() replaces dates for rehearsals
   id: 2027,
   ipoStart: at('2026-12-31T12:00'), ipoEnd: at('2027-01-10T00:00'), open: at('2027-01-10T12:00'),
-  checkpoints: [
-    { id: 'kickoff', name: 'Kickoff', closesAt: at('2027-02-10T00:00') },
-    { id: 'seoul', name: 'Masters Seoul', closesAt: at('2027-03-09T00:00') },
-    { id: 'cup1', name: 'Cup 1', closesAt: at('2027-05-25T00:00') },
-    { id: 'valencia', name: 'Masters València', closesAt: at('2027-06-22T00:00') },
-    { id: 'cup2', name: 'Cup 2', closesAt: at('2027-08-31T00:00') },
-    { id: 'champions', name: 'Champions', closesAt: at('2027-10-12T00:00') },
+  checkpoints: [ // three days after the last match, so that what it paid is in the average
+    { id: 'kickoff', name: 'Kickoff', closesAt: at('2027-02-13T00:00') },
+    { id: 'seoul', name: 'Masters Seoul', closesAt: at('2027-03-12T00:00') },
+    { id: 'cup1', name: 'Cup 1', closesAt: at('2027-05-28T00:00') },
+    { id: 'valencia', name: 'Masters València', closesAt: at('2027-06-25T00:00') },
+    { id: 'cup2', name: 'Cup 2', closesAt: at('2027-09-03T00:00') },
+    { id: 'champions', name: 'Champions', closesAt: at('2027-10-15T00:00') },
   ],
 };
 

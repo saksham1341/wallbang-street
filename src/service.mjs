@@ -67,6 +67,7 @@ export class Service {
     if (this.phase !== 'soon') { const lines = headlines(this.m, e, was); if (lines.length) this.news(lines); }
     if (this.trades) { this.trades.push(...this.#tradesOf(e)); if (this.trades.length > KEEP_TRADES * 1.5) this.trades = this.trades.slice(-KEEP_TRADES); }
     for (const id of r.changes.stocks.keys()) this.dirty.add(id);
+    if (type.startsWith('match')) this.moved = true;
     const ranks = !NEW_RANKS.has(type) && this.memo.get('live'); this.memo.clear(); if (ranks) this.memo.set('live', ranks);
     return e;
   }
@@ -246,11 +247,11 @@ export class Service {
     if (!Array.isArray(source) || !['closed', 'live'].includes(m.phase)) return;
     const good = source.filter((x) => x && typeof x.id === 'string' && /^[\w-]{1,80}$/.test(x.id) && Number.isSafeInteger(x.at) && Array.isArray(x.teams) && x.teams.length === 2 && x.teams.some((t) => m.teams.has(t)));
     const done = new Set(this.#played().map((e) => e.data.id)), lock = m.params.lockHours * HOUR, next = {};
-    for (const x of good.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))) if (!done.has(x.id) && x.at > now - lock && x.at < now + 7 * DAY) next[x.id] = { at: x.at, teams: x.teams.filter((t) => m.teams.has(t)) };
+    for (const x of good.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))) if (!done.has(x.id) && x.at > now - lock && x.at < now + 7 * DAY) next[x.id] = { at: x.at, teams: x.teams };
     if (JSON.stringify(next) !== JSON.stringify(m.matches)) this.#emit('matches-set', { matches: next });
     if (m.phase !== 'live') return;
     for (const x of good) {
-      if (!x.over || done.has(x.id) || x.at < S.open || x.at < now - 7 * DAY || (!x.players?.length && !x.walkover)) continue;
+      if (!x.over || done.has(x.id) || x.at < S.open || x.at < now - 7 * DAY || (!x.players?.length && !x.none && now < x.at + lock)) continue; // without numbers it says so, or the lock has run out: nobody earns or sells
       const seen = new Set(), players = (x.players || []).flatMap((p) => { const id = this.#known(p); if (!id || seen.has(id) || ![p.kills, p.deaths, p.acs].every((v) => Number.isFinite(v) && v >= 0)) return []; seen.add(id); return [{ id, result: resultOf(p), kills: p.kills, deaths: p.deaths, acs: Math.round(p.acs), won: p.won ?? null }]; });
       this.#emit('match-played', { id: x.id, at: x.at, teams: x.teams, score: Array.isArray(x.score) ? x.score.slice(0, 2).map(Number) : null, players });
     }
@@ -360,7 +361,7 @@ export class Service {
       const P = m.params;
       return { season: S.id, now: this.now(), phase: this.phase, dates: { ipoStart: S.ipoStart, pledgesLock: S.ipoEnd - P.ipoLockHours * HOUR, ipoEnd: S.ipoEnd, open: S.open, end: this.#checkpoints().at(-1).closesAt },
         checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: m.accounts.size, money: this.#money(),
-        rules: { startCash: P.startCash, fee: P.fee, earnStar: P.earnStar, earnGood: P.earnGood, sellFlop: P.sellFlop, sellDisaster: P.sellDisaster, maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
+        rules: { startCash: P.startCash, fee: P.fee, maxShares: P.capShares, earnStar: P.earnStar, earnGood: P.earnGood, sellFlop: P.sellFlop, sellDisaster: P.sellDisaster, maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
         matches: Object.entries(m.matches).map(([id, x]) => ({ id, ...x, until: x.at + P.lockHours * HOUR })).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)),
         swaps: [...m.swaps.values()].filter((w) => w.status === 'running').map((w) => ({ team: w.teamId, out: w.outId, in: w.inId, done: w.done / w.slices.length })) };
     });
@@ -467,6 +468,7 @@ export class Service {
   }
   /** Send the prices that changed since the last flush to everyone watching. */
   flush() {
+    if (this.moved) { this.moved = false; this.send({ type: 'prices', at: this.now(), matches: this.market().matches }); }
     if (!this.dirty.size) return;
     const m = this.m, live = [...this.dirty].map((id) => m.stocks.get(id)).filter((s) => s?.status === 'live'); this.dirty.clear();
     if (!live.length || m.phase === 'ipo') return;

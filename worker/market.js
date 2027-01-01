@@ -47,6 +47,10 @@ export class Market extends DurableObject {
         signal: AbortSignal.timeout(10_000) }));
       if (res?.ok) this.service.setRosters((await res.json()).teams);
     } catch (e) { console.error('rosters', e.message); }
+    try { // the same source's matches
+      const res = this.env.ROSTERS_URL?.includes('/rosters/') && (await fetch(this.env.ROSTERS_URL.replace('/rosters/', '/matches/') + (fresh ? `?at=${Date.now()}` : ''), { signal: AbortSignal.timeout(10_000) }));
+      if (res?.ok) this.service.setMatches((await res.json()).matches);
+    } catch (e) { console.error('matches', e.message); }
     await this.wake();
     if (this.roles) { await this.roles.sweep(); await this.#daily(); }
   }
@@ -70,7 +74,7 @@ export class Market extends DurableObject {
   /** A message to the owner's Discord webhook. */
   #alert(text) { console.warn('ALERT', text); if (this.env.ALERT_WEBHOOK) this.ctx.waitUntil(fetch(this.env.ALERT_WEBHOOK, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: text.slice(0, 1900), allowed_mentions: { parse: [] } }) }).catch(() => {})); }
   /** Prices go out at most once a second. */
-  #soon() { if (!this.service.dirty.size || this.timer) return; this.timer = setTimeout(() => { this.timer = null; this.service.flush(); }, 1000); }
+  #soon() { if (!(this.service.dirty.size || this.service.moved) || this.timer) return; this.timer = setTimeout(() => { this.timer = null; this.service.flush(); }, 1000); }
 
   login(a) { this.service.login(a); }
   known(id) { return this.service.m.accounts.has(id); }

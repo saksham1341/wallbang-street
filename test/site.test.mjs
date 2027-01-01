@@ -61,11 +61,9 @@ test('typed amounts: rounded down, unclear ones refused', () => {
 test('countdowns switch from days to seconds on the last day', () => {
   assert.deepEqual(L.countdown(90061000).map((x) => x[0]), [1, 1, 1]); assert.deepEqual(L.countdown(3661000).map((x) => x[0]), [1, 1, 1]); assert.deepEqual(L.countdown(-5).map((x) => x[0]), [0, 0, 0]);
 });
-test('a pledge can go as high as coins and the per-player limit allow', () => {
-  const rules = { startCash: 10000, maxOnePlayer: 0.25 }, playersOf = () => ['a', 'b'], base = { rules, playersOf };
-  assert.equal(L.pledgeMax({ ...base, cash: 10000, pledges: [], target: 'stock', id: 'a', players: ['a'] }), 2500);
-  assert.equal(L.pledgeMax({ ...base, cash: 9000, pledges: [{ target: 'team', id: 'T', coins: 1000 }], target: 'stock', id: 'a', players: ['a'] }), 2000);
-  assert.equal(L.pledgeMax({ ...base, cash: 100, pledges: [{ target: 'stock', id: 'a', coins: 700 }], target: 'stock', id: 'a', players: ['a'] }), 800);
+test('a pledge can go as high as the coins allow, those already in it included', () => {
+  const pledges = [{ target: 'stock', id: 'a', coins: 3000 }];
+  assert.equal(L.pledgeMax({ cash: 7000, pledges, target: 'stock', id: 'a' }), 10_000); assert.equal(L.pledgeMax({ cash: 7000.9, pledges, target: 'team', id: 'T' }), 7000);
 });
 test('a team order shows as one line, separate orders do not', () => {
   const t = (x) => ({ at: 1, who: { id: '7', name: 'x' }, side: 'buy', reason: 'order', teamId: null, coins: 10, ...x });

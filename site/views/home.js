@@ -1,7 +1,7 @@
 // Home: the IPO board while pledging, a countdown before and after it, the market once trading opens, the podium at the end.
 import { h, fill, link, api, coins, count, cash, price, change, search, lettersOf, lettersFirst, day, dayTime, percent, isThin } from '../lib.js';
-import { state, now, nameOf, playersOf } from '../store.js';
-import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState, pot } from '../ui.js';
+import { state, now, nameOf, playersOf, thing } from '../store.js';
+import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState, pot, note } from '../ui.js';
 import { get } from '../api.js';
 import { openTicket } from '../ticket.js';
 import { sortsFor, sorter, emptyOnes } from '../sorts.js';
@@ -35,7 +35,7 @@ export default function home(root) {
   }
   function paintList() { repaint(list, isBoard(phase) && kindOf(phase) === 'teams' ? ipoBoard(phase, paintList) : marketList(phase, paintList)); }
   function paintMoney() { if (phase !== 'soon') fill(money, pot()); }
-  function paintTop() { paintMoney(); fill(top, { soon, ipo: ipoTop, closed, live: liveTop, ended }[phase]()); if (phase === 'live') repaint(spots, spotlights()); else if (phase === 'ipo') repaint(spots, ipoSpots()); }
+  function paintTop() { paintMoney(); fill(top, { soon, ipo: ipoTop, closed, live: liveTop, ended }[phase]()); if (phase === 'live') repaint(spots, h('div', spotlights(), fixtures())); else if (phase === 'ipo') repaint(spots, ipoSpots()); }
   paintTop(); paintTools(); paintList();
   return { update(what) { if (what === 'market' || what === 'me') { paintTop(); if (what === 'me') paintTools(); paintList(); } else if (what === 'prices') paintMoney(); } };
 }
@@ -54,9 +54,10 @@ function ipoTop() {
   const m = state.market, d = m.dates, locked = now() >= d.pledgesLock, me = state.me;
   const side = until('IPO closes in', d.ipoEnd, locked ? 'Final hours: add only' : `Changes lock ${dayTime(d.pledgesLock)}`);
   if (locked) side.classList.add('hot');
-  if (!me) return hero('Buy phase', 'Invest before trading opens. More hype, higher opening price.', [pitch(), howLink()], side);
+  const rule = note('info', h('b', 'New: '), 'match results pay or crash your players. ', h('a', { href: `${link('how')}#results` }, 'See the numbers'));
+  if (!me) return [hero('Buy phase', 'Invest before trading opens. More hype, higher opening price.', [pitch(), howLink()], side), rule];
   const spent = me.pledges.reduce((t, p) => t + p.coins, 0);
-  return [hero('Buy phase', spent ? null : 'More hype, higher opening price.', null, side),
+  return [hero('Buy phase', spent ? null : 'More hype, higher opening price.', null, side), rule,
     h('section.wallet', h('div', h('span.quiet', 'Coins left'), h('b.big', coin(), cash(me.cash))), h('div.bar', { role: 'img', 'aria-label': `${coins(spent)} of ${coins(spent + me.cash)} coins invested` }, h('i', { vars: { '--w': `${(100 * spent) / (spent + me.cash || 1)}%` } })),
       h('div.pledges', me.pledges.length ? me.pledges.map((p) => h('button', { type: 'button', 'data-k': `my:${p.target}:${p.id}`, onclick: () => openTicket(p), 'aria-label': `Change investment in ${nameOf(p.target, p.id)}, ${coins(p.coins)} coins` }, badge(p.target === 'team' ? nameOf('team', p.id) : teamName(state.stocks.get(p.id) || {})), nameOf(p.target, p.id), h('b', coins(p.coins)))) : h('span.quiet', 'Who’s your first pick?')))];
 }
@@ -67,7 +68,7 @@ function closed() {
 function liveTop() {
   const m = state.market, c = m.checkpoints.find((x) => !x.closed), me = state.me, i = m.checkpoints.indexOf(c), fresh = me && m.checkpoints.findLast((x) => x.closed && now() - x.closesAt < 7 * 864e5 && me.recaps?.includes(x.id));
   const side = c && until(`${c.name} ends in`, c.closesAt, [`Biggest gain ${i ? `since ${m.checkpoints[i - 1].name}` : 'since the start'} wins it. `, h('a', { href: link('boards') }, 'See the leaderboard')]);
-  if (!me) return hero('Buy your pros. Short the hype.', '10,000 free coins. Prices move only when fans buy and sell.', [pitch(), howLink()], side);
+  if (!me) return hero('Buy your pros. Short the hype.', '10,000 free coins. Good matches pay you, bad ones crash the price.', [pitch(), howLink()], side);
   return hero(['You’re worth ', h('span.nowrap', coins(me.value))], [`${cash(me.cash)} coins to spend.`, me.rank ? ` You’re #${me.rank} of ${coins(m.accounts)} this season.` : ''], [h('a.btn.big', { href: link('portfolio') }, 'Portfolio'), fresh ? h('a.btn.ghost', { href: link('recap', `${fresh.id}-${me.id}`) }, `${fresh.name} recap`) : me.positions.length ? null : howLink()], side);
 }
 let finale = null;
@@ -102,6 +103,12 @@ function spotlights() {
     spot('Eco round', down, down && [moveChip(down.change24h), h('small', 'biggest drop today')], 'Nobody has dropped today.'),
     spot('Most hated', hated, hated && [h('b', percent(hated.shorted)), h('small', 'of shares shorted')], 'No haters yet. Be the first.'),
     spot('Most held', loved, loved && [h('b', coins(loved.holders)), h('small', 'holders')], 'Nobody holds anything yet.'));
+}
+
+/** Matches on now and in the next two days. */
+function fixtures() {
+  const t = now(), all = (state.market.matches || []).filter((x) => t < x.until && x.at < t + 2 * 864e5).slice(0, 12), name = (id) => (thing('team', id) ? h('a', { href: link('team', id) }, badge(id), h('b', id)) : h('b', id));
+  return all.length > 0 && h('section.panel.fixtures', h('h2', 'Matches'), h('ul', all.map((x) => h('li', { class: t >= x.at ? 'on' : '' }, name(x.teams[0]), h('span.quiet', 'v'), name(x.teams[1]), h('span.when', t >= x.at ? h('span.playing', 'Trading locked') : `Locks ${dayTime(x.at)}`)))));
 }
 
 /* ---------- lists ---------- */

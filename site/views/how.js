@@ -12,7 +12,7 @@ function toy() {
   return h('div.toy', h('p', h('b', 'Try it: '), 'drag to send in the fans.'), out, h('div.bar', bar), range, said, h('p.quiet', 'In this example the price rises 1 for every 1,000 coins fans put in (a depth of 1,000). If they take them out again, it falls right back.'));
 }
 export default function how(root) {
-  root.append(h('h1.page', 'How it works'), h('p.lede', `You get ${coins(state.market.rules.startCash)} fake coins. Buy the pros you believe in. If other fans buy them after you, the price goes up, and so do you.`),
+  root.append(h('h1.page', 'How it works'), h('p.lede', `You get ${coins(state.market.rules.startCash)} fake coins. Buy the pros you believe in. When they pop off, you get paid. When they flop, the price crashes.`),
     h('div.steps', questions(state.market).map(({ id, q, a }) => h('section.step', { id }, h('h2', q), h('div', a.map((t, i) => h('p', { class: id === 'against' && i === 1 ? 'risk' : '' }, t)), id === 'price' && toy())))),
     h('div.actions', state.me ? h('a.btn.big', { href: link() }, 'To the players') : loginButton()));
   return {};

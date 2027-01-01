@@ -1,6 +1,6 @@
 // The pieces every page shares: cards, chips, countdowns, faces, trade lines.
 import { h, fill, link, coins, price, change, count, countdown, teamLook, nameColour, avatarUrl, isThin, groupTrades, tradeWords, ago } from './lib.js';
-import { state, now, nameOf, thing } from './store.js';
+import { state, now, nameOf, thing, matchFor } from './store.js';
 import { openTicket } from './ticket.js';
 
 export const coin = () => h('svg:svg.coin', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, h('svg:path', { d: 'M8 .8 15.2 8 8 15.2.8 8Z' }), h('svg:path.cut', { d: 'M8 4.6 11.4 8 8 11.4 4.6 8Z' }));
@@ -48,6 +48,7 @@ export function openFor(target, x) {
   if (!stocks.length || state.me?.frozen || stocks.some((s) => s.frozen)) return null;
   if (phase === 'ipo') return 'pledge';
   if (phase !== 'live') return null;
+  if (stocks.some((s) => matchFor(s.team)?.on)) return null;
   if (stocks.every((s) => s.status === 'live')) return 'trade';
   return stocks.every((s) => s.status === 'ipo') ? 'pledge' : null;
 }
@@ -61,7 +62,7 @@ export function playerCard(s) {
       s.status === 'ipo'
         ? [h('div.price', coin(), coins(s.pledged)), h('span.quiet', 'invested so far')]
         : [livePrice('stock', s.id, 'div.price'), liveMove('stock', s.id, 'today')],
-      h('p.foot', s.frozen ? h('span.thin', 'Trading paused') : isThin(s) && s.status !== 'ipo' ? thin(s) : backers(s)),
+      h('p.foot', matchFor(s.team)?.on ? h('span.playing', 'In a match') : s.frozen ? h('span.thin', 'Trading paused') : isThin(s) && s.status !== 'ipo' ? thin(s) : backers(s)),
       can && actButton('stock', s, can === 'trade' ? 'Buy' : 'Invest', { label: `${can === 'trade' ? 'Buy' : 'Invest in'} ${s.name}` })));
 }
 export function teamCard(t) {
@@ -71,7 +72,7 @@ export function teamCard(t) {
     h('div.body',
       t.level == null ? [h('div.price', coin(), coins(t.pledged)), h('span.quiet', 'invested so far')] : [livePrice('team', t.id, 'div.price'), liveMove('team', t.id, 'today')],
       h('p.names', t.players.map((id) => nameOf('stock', id)).join(' · ')),
-      h('p.foot', isThin(t) ? thin(t) : backers(t)),
+      h('p.foot', matchFor(t.id)?.on ? h('span.playing', 'In a match') : isThin(t) ? thin(t) : backers(t)),
       can && actButton('team', t, can === 'trade' ? 'Buy team' : 'Invest in team', { label: `${can === 'trade' ? 'Buy' : 'Invest in'} ${t.name}` })));
 }
 

@@ -12,6 +12,12 @@ export const thing = (target, id) => (target === 'team' ? state.teams : state.st
 export const playersOf = (teamId) => state.teams.get(teamId)?.players || [];
 export const nameOf = (target, id) => thing(target, id)?.name ?? id;
 
+/** The match a team is in, or else its next one: { at, teams, until, on } or null. */
+export function matchFor(teamId) {
+  const t = now(), x = (state.market.matches || []).find((m) => m.teams.includes(teamId) && t < m.until);
+  return x ? { ...x, on: t >= x.at, other: x.teams.find((n) => n !== teamId) } : null;
+}
+
 let loading = null;
 export function loadMarket() {
   return (loading ??= get(api('market')).then((m) => {
@@ -40,7 +46,8 @@ export async function loadMe() {
 export function setMe(part) { if (state.me) { Object.assign(state.me, part); tell('me'); } }
 
 const live = new Live({
-  onPrices({ prices, teams, money }) {
+  onPrices({ prices, teams, money, matches }) {
+    if (matches) { state.market.matches = matches; watchClock(); tell('market'); return; }
     if (money != null) state.market.money = money;
     const changed = { stock: new Map(), team: new Map() };
     for (const [map, news, key, out] of [[state.stocks, prices, 'price', changed.stock], [state.teams, teams, 'level', changed.team]]) {
@@ -58,7 +65,7 @@ const live = new Live({
 let alarm;
 function watchClock() {
   clearTimeout(alarm);
-  const m = state.market, next = [...Object.values(m.dates), ...m.checkpoints.map((c) => c.closesAt), ...m.stocks.map((s) => s.closesAt)].filter((t) => t && t > now()).sort((a, b) => a - b)[0];
+  const m = state.market, next = [...Object.values(m.dates), ...m.checkpoints.map((c) => c.closesAt), ...m.stocks.map((s) => s.closesAt), ...(m.matches || []).flatMap((x) => [x.at, x.until])].filter((t) => t && t > now()).sort((a, b) => a - b)[0];
   const again = () => loadMarket().catch(() => { alarm = setTimeout(again, 15_000); });
   if (next && next - now() < 20 * 864e5) alarm = setTimeout(again, next - now() + 1500 + Math.random() * 4000);
 }
