@@ -60,13 +60,15 @@ main:focus{outline:none}
 /* the wordmark: a bullet hole through the first letter, as in the icon. Set as type, so any name works */
 .wordmark{white-space:nowrap} .wordmark b,.wordmark span{display:inline-block;position:relative;font-weight:400} .wordmark span{color:var(--red)}
 .wordmark b::after{content:"";position:absolute;left:.5em;top:39%;width:.42em;height:.42em;margin:-.21em;background:var(--ink);clip-path:polygon(77% 44%,78% 52%,97% 66%,73% 65%,69% 71%,62% 75%,56% 77%,47% 93%,41% 77%,35% 73%,29% 69%,7% 71%,23% 56%,22% 48%,23% 41%,27% 35%,20% 16%,38% 25%,44% 23%,52% 22%,66% 3%,65% 27%,71% 31%,75% 38%)}
-.front nav{visibility:hidden}
-nav{display:flex;gap:4px;flex:1}
+.front nav{display:none}
+nav{display:flex;gap:4px}
 nav a{display:flex;align-items:center;gap:8px;padding:0 14px;height:60px;text-decoration:none;font:600 16px var(--mono);color:var(--bone-2);border-bottom:4px solid transparent}
 nav a:hover{color:#fff}
 nav a[aria-current]{color:#fff;border-color:var(--red)}
 nav svg{width:18px;height:18px;fill:currentColor;display:none}
+.discord{display:flex;align-items:center;gap:8px;height:60px;padding:0 14px;margin:0 auto 0 -16px;border-bottom:4px solid transparent;text-decoration:none;font:600 16px var(--mono);color:var(--bone-2)} .discord:hover{color:#fff} .discord svg{width:22px;height:22px;fill:currentColor} .front .discord{margin:0 0 0 auto}
 #user .me{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 18px var(--mono);min-height:44px}
+#user{flex:none;white-space:nowrap} nav a{white-space:nowrap}
 #user .btn{min-height:44px;padding:0 16px;font-size:15px}
 #menu{position:relative}
 #menu summary{list-style:none;cursor:pointer;font-size:24px;line-height:44px;width:44px;text-align:center}
@@ -317,8 +319,11 @@ main>div>.panel{margin-top:44px}
 .stamp.short,.stamp.cover{color:var(--hate-dk)} .stamp.sell{color:var(--up-dk)}
 @keyframes stamp{from{transform:rotate(6deg) scale(2);opacity:0}}
 
+@media (max-width:1000px){ .bar{gap:10px} .brand{font-size:26px} nav a{padding:0 7px} .discord{padding:0 11px;margin-left:-8px} .discord span{display:none} }
+@media (max-width:380px){ #user .me>:first-child{display:none} }
 @media (max-width:760px){
-  .bar{padding:0 8px 0 16px;gap:4px;height:56px} .brand{font-size:25px;flex:1}
+  .bar{padding:0 8px 0 16px;gap:4px;height:56px} .brand{font-size:22px}
+  .discord,.front .discord{margin:0 0 0 auto;padding:0;border:0;width:44px;height:44px;justify-content:center} .discord span{display:none}
   nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--ink);border-top:1px solid var(--line);gap:0;padding-bottom:env(safe-area-inset-bottom)}
   nav a{flex:1;flex-direction:column;justify-content:center;gap:4px;height:58px;padding:0;font-size:14px;border:0;border-top:3px solid transparent} nav svg{display:block}
   main{padding:14px 14px 40px} footer{padding-bottom:88px}
