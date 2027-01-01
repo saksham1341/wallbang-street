@@ -17,6 +17,9 @@ const PUBLIC = { '/api/market': 5, '/api/stock': 10, '/api/team': 10, '/api/boar
 let seen = 0;
 const take = () => { const n = seen; seen = 0; return n; };
 
+/** Is this login one of the owner's? */
+const isAdmin = (who, env) => Boolean(who) && String(env.ADMIN_IDS || '').split(',').map((s) => s.trim()).includes(who.id);
+
 /** One public API answer, from this data centre's cache when it's fresh enough. */
 async function publicAnswer(name, id, origin, env) {
   const path = `/api/${name}`, keyed = new Request(`${origin}${path}${id && `?id=${encodeURIComponent(id)}`}`), cache = env.DEV_LOGIN === 'on' || !PUBLIC[path] ? null : caches.default;
@@ -85,6 +88,7 @@ export default {
     const from = req.headers.get('cf-connecting-ip');
     if (from && env.ADDRESSES && !(await env.ADDRESSES.limit({ key: from })).success) return json({ error: 'busy', message: 'Too many requests. Try again in a moment.' }, 429, { 'retry-after': '10' });
     if (url.pathname.startsWith('/auth/')) return handleAuth(req, env, { login: (a) => market.login(a), known: (id) => market.known(id), nameTaken: (name) => market.nameTaken(name) });
+    if (/^\/admin(\/|$)/.test(url.pathname) && req.method === 'GET' && isAdmin(await sessionAccount(req, env), env)) { const file = (await import('./adminpage.js')).adminFile(url.pathname, SAFE); if (file) return file; } // everyone else: no such page
     if (!url.pathname.startsWith('/api/')) return page(req, url, env, ctx);
     if (url.pathname === '/api/live') return req.headers.get('upgrade') === 'websocket' ? market.fetch(req) : json({ error: 'bad_request', message: 'WebSocket only.' }, 400);
     if (url.pathname.startsWith('/api/dev/')) {
@@ -95,7 +99,7 @@ export default {
     if (req.method === 'GET' && url.pathname in PUBLIC) return publicAnswer(url.pathname.slice(5), url.searchParams.get('id') || '', url.origin, env);
     if (req.method === 'POST' && url.pathname === '/api/rosters/changed') return (await market.poke()) ? json({ ok: true }) : json({ error: 'busy', message: 'Just looked.' }, 429, { 'retry-after': '20' });
     const who = await sessionAccount(req, env);
-    if (req.method === 'GET' && url.pathname === '/api/me') return who ? answer('me', who.id) : json({ error: 'login', message: 'Log in first.' }, 401);
+    if (req.method === 'GET' && url.pathname === '/api/me') return who ? (isAdmin(who, env) ? ((r) => json(r.status === 200 ? { ...r.body, admin: true } : r.body, r.status))(await market.call(take(), 'me', who.id)) : answer('me', who.id)) : json({ error: 'login', message: 'Log in first.' }, 401);
     if (req.method === 'GET' && url.pathname === '/api/mine') return who ? answer('mine', who.id, url.searchParams.get('id') || '') : json({ error: 'login', message: 'Log in first.' }, 401);
     if (req.method === 'POST' && ['/api/order', '/api/quote', '/api/pledge', '/api/share'].includes(url.pathname)) {
       if (!sameOrigin(req)) return json({ error: 'forbidden', message: 'Not from here.' }, 403);
@@ -105,10 +109,11 @@ export default {
       return answer(url.pathname.slice(5), who.id, body);
     }
     // the owner's tools (docs/admin.md); anyone else gets the same answer as for a wrong address
-    if (url.pathname.startsWith('/api/admin/') && who && String(env.ADMIN_IDS || '').split(',').map((s) => s.trim()).includes(who.id)) {
+    if (url.pathname.startsWith('/api/admin/') && isAdmin(who, env)) {
       if (req.method === 'GET' && url.pathname === '/api/admin/backup') return answer('backup', Number(url.searchParams.get('after')) || 0);
+      const sheet = req.method === 'GET' && url.pathname.match(/^\/api\/admin\/(overview|people|person|log|rosters|matches|season|names)$/)?.[1]; if (sheet) return answer('desk', sheet, Object.fromEntries(url.searchParams));
       if (req.method === 'GET' && url.pathname === '/api/admin/events') { const q = Object.fromEntries(url.searchParams); return answer('events', { type: q.type, by: q.by, about: q.about, before: Number(q.before) || null, limit: Math.min(Number(q.limit) || 200, 1000) }); }
-      if (req.method === 'POST' && sameOrigin(req)) { let body; try { body = await req.json(); } catch { return json({ error: 'bad_request', message: 'Not JSON.' }, 400); } return url.pathname === '/api/admin/restore' ? answer('restore', body) : answer('admin', url.pathname.slice(11), body || {}, who.id); }
+      if (req.method === 'POST' && sameOrigin(req)) { let body; try { body = await req.json(); } catch { return json({ error: 'bad_request', message: 'Not JSON.' }, 400); } const own = url.pathname === '/api/admin/read-rosters' ? await market.readRosters() : url.pathname === '/api/admin/post' ? await market.say(body?.text, who.id) : null; if (own) return json(own.body, own.status); return url.pathname === '/api/admin/restore' ? answer('restore', body) : answer('admin', url.pathname.slice(11), body || {}, who.id); }
     }
     return json({ error: 'not_found', message: 'Not found.' }, 404);
   },

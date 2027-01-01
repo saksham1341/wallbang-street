@@ -15,6 +15,7 @@ export function trade(m, order, now) {
     const a = m.accounts.get(order.accountId);
     if (!a) fail('gone', 'No such account.');
     if (a.frozen) fail('frozen', 'This account is frozen.');
+    if (m.halt?.trading) fail('frozen', 'All trading is paused.');
     if (order.target === 'team') return tradeTeam(m, order, now);
     const r = tradeStock(m, { ...order, stockId: order.id, teamId: null }, now);
     return { fills: [r.fill], forced: r.forced, fee: r.fill.fee, expect: [r.out] };

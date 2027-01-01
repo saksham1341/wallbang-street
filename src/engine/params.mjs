@@ -47,5 +47,8 @@ export const season = { // configureSeason() replaces dates for rehearsals
   ],
 };
 
+/** 'ipoStart', 'ipoEnd' or 'open', as the owner may have moved it (owner.mjs). */
+export const dateOf = (m, id) => m.closes[id] ?? season[id];
+
 /** Replace dates (a rehearsal runs the whole season in minutes). Dates are ms. */
 export function configureSeason(over) { Object.assign(season, over); }

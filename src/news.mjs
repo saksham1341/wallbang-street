@@ -1,5 +1,5 @@
 // What the market tells the Discord server: lines for #market, worked out from its events. Never who did what.
-import { season as S } from './engine/params.mjs';
+import { dateOf } from './engine/params.mjs';
 
 const SITE = 'https://wallbang.sxm.li/valorant', MOST = 15;
 const plain = (s) => String(s).replace(/[\\*_~`|<>[\]()#@:-]/g, '\\$&'); // names come from a wiki: nothing in them may format or mention
@@ -34,7 +34,7 @@ export function headlines(m, e, was) {
     case 'swap-started': return [moves(e.data.teamId, e.data.inPlayer ? [e.data.inPlayer.id] : [], e.data.outId ? [e.data.outId] : [])];
     case 'team-listed': return [`New team: **${team(e.data.team.team)}**`];
     case 'listings-opened': return was.length ? cut(was.map((id) => `Now trading: **${player(id)}**`)) : [];
-    case 'ipo-closed': return [`**The IPO is closed.** Trading opens ${at(S.open)}.`];
+    case 'ipo-closed': return [`**The IPO is closed.** Trading opens ${at(dateOf(m, 'open'))}.`];
     case 'trading-opened': return [`**Trading is open.** <${SITE}>`];
     case 'season-ended': return [`**The season is over.** <${SITE}/boards>`];
     default: return [];
@@ -48,7 +48,7 @@ export function daily(market) {
   if (market.phase === 'ipo') {
     const invested = (x) => x.pledged, say = (x) => num(x.pledged);
     const players = top(market.stocks, invested), teams = top(market.teams, invested);
-    return players.length ? [`**${num(market.money)} coins invested by ${num(market.accounts)} ${market.accounts === 1 ? 'person' : 'people'}**`, `Players: ${row('player', players, say)}`, `Teams: ${row('team', teams, say)}`, `IPO closes ${at(S.ipoEnd, 'R')}`].join('\n') : null;
+    return players.length ? [`**${num(market.money)} coins invested by ${num(market.accounts)} ${market.accounts === 1 ? 'person' : 'people'}**`, `Players: ${row('player', players, say)}`, `Teams: ${row('team', teams, say)}`, `IPO closes ${at(market.dates.ipoEnd, 'R')}`].join('\n') : null;
   }
   if (market.phase !== 'live') return null;
   const moved = (x) => Math.round((x.change24h || 0) * 1000) / 1000, pct = (x) => `${moved(x) > 0 ? '+' : ''}${(moved(x) * 100).toFixed(1)}%`;

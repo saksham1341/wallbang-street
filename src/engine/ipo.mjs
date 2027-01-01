@@ -2,7 +2,7 @@
 import { U, priceOf } from './curve.mjs';
 import { transact, edit, put, drop, addStock, OrderError, accountPledges } from './state.mjs';
 import { rebase } from './basket.mjs';
-import { season as S } from './params.mjs';
+import { season as S, dateOf } from './params.mjs';
 import { deliver, membersFor } from './swap.mjs';
 
 const HOUR = 36e5;
@@ -17,6 +17,7 @@ export function setPledge(m, { accountId, target, id, coins }, now) {
   return transact(m, () => {
     const P = m.params, a = m.accounts.get(accountId) || fail('gone', 'No such account.');
     if (a.frozen) fail('frozen', 'This account is frozen.');
+    if (m.halt?.investing) fail('frozen', 'All investing is paused.');
     if (target !== 'team' && target !== 'stock') fail('gone', 'No such player or team.');
     if (!Number.isSafeInteger(coins) || coins < 0) fail('too_small', 'Enter an amount.');
     const team = target === 'team' && (m.teams.get(id) || fail('gone', 'No such team.'));
@@ -27,7 +28,7 @@ export function setPledge(m, { accountId, target, id, coins }, now) {
     if (coins && coins < P.minOrder * U * ids.length) fail('too_small', `The smallest investment is ${P.minOrder} coin per player.`);
     if (coins && stocks.some((s) => s.frozen)) fail('frozen', 'This player is paused.');
     if (stocks.some((s) => s.closesAt !== stocks[0].closesAt)) fail('phase', 'These players open at different times. Invest in them one by one.');
-    const main = m.phase === 'ipo', ends = main ? S.ipoEnd : Math.min(...stocks.map((s) => s.closesAt));
+    const main = m.phase === 'ipo', ends = main ? dateOf(m, 'ipoEnd') : Math.min(...stocks.map((s) => s.closesAt));
     if (now >= ends || (main && now < S.ipoStart)) fail('phase', now >= ends ? 'The IPO is over.' : 'The IPO has not started.');
     const key = pledgeId({ accountId, target, targetId: id }), old = m.pledges.get(key), was = old?.coins || 0;
     // judged player by player: the team's five may have changed since the pledge was made

@@ -9,10 +9,16 @@ const HOUR = 36e5;
 export const outcome = (P, result) => ({ star: { earns: P.earnStar }, good: { earns: P.earnGood }, flop: { sells: P.sellFlop }, disaster: { sells: P.sellDisaster } })[result] || {};
 export const RESULTS = ['star', 'good', 'quiet', 'flop', 'disaster'];
 
+/** Every match that stops trading, or will: the schedule's, and the owner's own locks (owner.mjs), which win. [{ id, at, teams, until }] */
+export function locks(m) {
+  const out = Object.entries(m.matches).filter(([id]) => !m.held?.[id]).map(([id, x]) => ({ id, ...x, until: x.at + m.params.lockHours * HOUR }));
+  for (const [id, { on, ...x }] of Object.entries(m.held || {})) if (on) out.push({ id, ...x });
+  return out;
+}
 /** The match a player is in right now, if any: from its scheduled start until its result is in, or `lockHours` at most. */
 export function matchOf(m, stockId, now) {
   const team = m.stocks.get(stockId)?.teamId;
-  if (team) for (const [id, x] of Object.entries(m.matches)) if (now >= x.at && now < x.at + m.params.lockHours * HOUR && x.teams.includes(team)) return { id, ...x };
+  if (team) for (const x of locks(m)) if (now >= x.at && now < x.until && x.teams.includes(team)) return x;
   return null;
 }
 

@@ -7,11 +7,15 @@ import { pledgeId, astray } from './engine/ipo.mjs';
 import { indexLevel } from './engine/basket.mjs';
 import { apply, replay } from './engine/events.mjs';
 import { accountValue, sampleValues, board, positions as valuePositions } from './engine/value.mjs';
-import { season as S, params as defaults } from './engine/params.mjs';
+import { season as S, params as defaults, dateOf } from './engine/params.mjs';
 import { Store, dump } from './store.mjs';
 import { diffRosters, observe, pickSlices, dueSwaps } from './engine/swap.mjs';
 import { before, headlines } from './news.mjs';
 import { resultOf } from './form.mjs';
+import { act, noteOf, FIXED, checkDate, checkRule } from './owner.mjs';
+import { keepHeld, without } from './engine/owner.mjs';
+import { locks } from './engine/company.mjs';
+import { desk } from './overview.mjs';
 import { validateLaunch, oddities, okId, withoutOddQualifiers, okColours, okTag } from './rosters.mjs';
 
 const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 4, TOP = 100;
@@ -21,7 +25,7 @@ const bad = (msg) => { throw new OrderError('bad_request', msg); };
 const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]].sort((a, b) => (a[0] < b[0] ? -1 : 1)))]);
 /** What an event's outcome keeps in the log. */
 const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}), ...(r.income?.length ? { income: r.income } : {}) } : null);
-const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'earnStar', 'earnGood', 'sellFlop', 'sellDisaster', 'lockHours', 'leastDepth', 'coinsPerDepth'];
+export const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'earnStar', 'earnGood', 'sellFlop', 'sellDisaster', 'lockHours', 'leastDepth', 'coinsPerDepth'];
 
 /** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */
 const swapKey = (team, out, into) => (out && into ? ['swap', team, out, into] : out ? ['leave', team, out] : ['join', team, into]).join('|');
@@ -168,7 +172,8 @@ export class Service {
     const renamed = (id) => Object.hasOwn(m.roster.same, id), taken = new Set(source.flatMap((t) => t.players.filter((p) => renamed(p?.id)).map((p) => m.roster.same[p.id]))), others = [], waiting = new Set();
     // someone else now goes by the old name of a renamed player: they can't have that player's stock, so they wait for the owner
     source = source.map((t) => ({ ...t, players: t.players.filter((p) => { const other = taken.has(p?.id) && !renamed(p.id); if (other) { others.push(`${p.id} of ${t.team}`); waiting.add(t.team); } return !other; }) }));
-    const teams = withoutOddQualifiers(source.map((t) => ({ ...(waiting.has(t.team) && { waiting: true }), team: t.team, ...(okTag(t.tag) && { tag: t.tag }), region: t.region ?? null, tier: t.tier === 'qualifier' ? 'qualifier' : 'vct', colours: okColours(t.colours), players: t.players.map((p) => (Object.hasOwn(this.aliases, p?.id) ? { id: this.aliases[p.id], name: this.aliases[p.id] } : renamed(p?.id) ? { id: m.roster.same[p.id], name: p.name } : { id: p?.id, name: p?.name })) })));
+    const teams = keepHeld(m, withoutOddQualifiers(source.map((t) => ({ ...(waiting.has(t.team) && { waiting: true }), team: t.team, ...(okTag(t.tag) && { tag: t.tag }), region: t.region ?? null, tier: t.tier === 'qualifier' ? 'qualifier' : 'vct', colours: okColours(t.colours), players: t.players.map((p) => (Object.hasOwn(this.aliases, p?.id) ? { id: this.aliases[p.id], name: this.aliases[p.id] } : renamed(p?.id) ? { id: m.roster.same[p.id], name: p.name } : { id: p?.id, name: p?.name })) }))));
+    this.readAt = now;
     if (!m.stocks.size) {
       const { problems } = validateLaunch(teams);
       if (problems.length) this.#warn(`The player list can't be used yet: ${problems.slice(0, 5).join(' ')}`); else this.seed(teams);
@@ -184,10 +189,10 @@ export class Service {
       for (const x of moved) this.#emit('player-moved', x);
       if (moved.length) return this.setRosters(given, true);
     }
-    for (const p of players) if (m.stocks.has(p.id) && m.stocks.get(p.id).name !== p.name) this.#emit('player-renamed', { id: p.id, name: p.name });
+    for (const p of players) if (m.stocks.has(p.id) && m.stocks.get(p.id).name !== p.name && !m.stocks.get(p.id).named) this.#emit('player-renamed', { id: p.id, name: p.name });
     if (m.phase !== 'ended') for (const t of teams) { // what is known about a team; never back to qualifier, never back to nothing
       const old = m.teams.get(t.team); if (!old) continue;
-      const now = { ...(t.tier === 'vct' && old.tier !== 'vct' && { tier: 'vct' }), ...(t.region && t.region !== old.region && { region: t.region }), ...(t.colours && t.colours.join() !== old.colours?.join() && { colours: t.colours }), ...(t.tag && t.tag !== old.tag && { tag: t.tag }) };
+      const now = without(old.own, { ...(t.tier === 'vct' && old.tier !== 'vct' && { tier: 'vct' }), ...(t.region && t.region !== old.region && { region: t.region }), ...(t.colours && t.colours.join() !== old.colours?.join() && { colours: t.colours }), ...(t.tag && t.tag !== old.tag && { tag: t.tag }) });
       if (Object.keys(now).length) this.#emit('team-changed', { id: t.team, ...now });
     }
     if (m.phase === 'ipo') {
@@ -213,7 +218,7 @@ export class Service {
     this.#seen([...all.keys()]);
     const { ready } = observe(m.roster.pending, [...all.keys()], now, P.swapHoldHours * HOUR);
     this.#tooMany(ready, now);
-    for (const key of ready) if (!m.roster.paused) { const [type, data] = all.get(key); this.#emit(type, { ...data(), key }); }
+    for (const key of ready) if (!m.roster.paused || m.roster.allow.includes(key)) { const [type, data] = all.get(key); this.#emit(type, { ...data(), key }); }
   }
   /** Note the changes not seen before, and tell the owner while there is still time to step in. */
   #seen(keys) {
@@ -272,8 +277,8 @@ export class Service {
   /** Do everything that is due; returns when to be woken next (ms). */
   tick() {
     const now = this.now(), m = this.m, cps = this.#checkpoints(), open = () => cps.filter((c) => !this.closed.some((x) => x.id === c.id));
-    if (m.phase === 'ipo' && now >= S.ipoEnd && m.stocks.size) this.#emit('ipo-closed');
-    if (m.phase === 'closed' && now >= S.open) this.#emit('trading-opened');
+    if (m.phase === 'ipo' && now >= dateOf(m, 'ipoEnd') && m.stocks.size) this.#emit('ipo-closed');
+    if (m.phase === 'closed' && now >= dateOf(m, 'open')) this.#emit('trading-opened');
     if (m.phase === 'live') {
       for (const id of dueSwaps(m, now)) while (m.swaps.get(id)?.status === 'running' && m.swaps.get(id).slices[m.swaps.get(id).done] <= now) this.#emit('swap-sliced', { id });
       if ([...m.stocks.values()].some((s) => s.status === 'ipo' && s.closesAt && s.closesAt <= now)) this.#emit('listings-opened');
@@ -282,7 +287,7 @@ export class Service {
       for (const c of open()) if (now >= c.closesAt) this.#emit('checkpoint-closed', { id: c.id, closesAt: c.closesAt });
       if (!open().length) this.#emit('season-ended');
     }
-    const due = m.phase === 'ipo' ? [S.ipoEnd] : m.phase === 'closed' ? [S.open] : m.phase === 'live' ? [(Math.floor(now / HOUR) + 1) * HOUR, ...open().map((c) => c.closesAt), ...[...m.stocks.values()].map((s) => s.closesAt || Infinity), ...[...m.swaps.values()].filter((w) => w.status === 'running').map((w) => w.slices[w.done] ?? Infinity)] : [];
+    const due = m.phase === 'ipo' ? [dateOf(m, 'ipoEnd')] : m.phase === 'closed' ? [dateOf(m, 'open')] : m.phase === 'live' ? [(Math.floor(now / HOUR) + 1) * HOUR, ...open().map((c) => c.closesAt), ...[...m.stocks.values()].map((s) => s.closesAt || Infinity), ...[...m.swaps.values()].filter((w) => w.status === 'running').map((w) => w.slices[w.done] ?? Infinity)] : [];
     const next = Math.min(Infinity, ...due.filter((t) => t > now));
     return Number.isFinite(next) ? next : null;
   }
@@ -290,17 +295,18 @@ export class Service {
 
   // ---- running it (docs/admin.md)
   admin(action, b = {}, by = 'owner') {
-    const m = this.m, need = (t) => m[t].get(b.id) || bad(`No such ${t.slice(0, -1)}.`), flags = { 'freeze-account': ['accounts', 'account-frozen'], exclude: ['accounts', 'account-excluded'], 'freeze-stock': ['stocks', 'stock-frozen'] };
-    if (flags[action]) { const [t, type] = flags[action]; need(t); this.#emit(type, { id: b.id, on: Boolean(b.on) }, by); }
+    const m = this.m, need = (t) => m[t].get(b.id) || bad(`No such ${t.slice(0, -1)}.`), flags = { 'freeze-account': ['accounts', 'account-frozen'], exclude: ['accounts', 'account-excluded'], 'freeze-stock': ['stocks', 'stock-frozen'] }, said = noteOf(b) ? { note: noteOf(b) } : {};
+    if (flags[action]) { const [t, type] = flags[action]; need(t); this.#emit(type, { id: b.id, on: Boolean(b.on), ...said }, by); }
+    else if (act(this, action, b, (type, data) => this.#emit(type, data, by), by)) { /* src/owner.mjs */ }
     else if (action === 'relabel') this.#relabel(need('stocks'), String(b.label || '').trim(), by);
-    else if (action === 'same-player') { need('stocks'); if (!okId(b.now) || m.stocks.has(b.now)) bad('Needs id (the player here) and now (their new id on the wiki, not listed here yet).'); this.#emit('player-moved', { id: b.id, now: b.now }, by); }
-    else if (action === 'resume-swaps') this.#emit('swaps-resumed', { allow: Object.keys(m.roster.pending) }, by);
+    else if (action === 'same-player') { need('stocks'); if (!okId(b.now) || m.stocks.has(b.now)) bad('Needs id (the player here) and now (their new id on the wiki, not listed here yet).'); this.#emit('player-moved', { id: b.id, now: b.now, ...said }, by); }
+    else if (action === 'resume-swaps') this.#emit('swaps-resumed', { allow: Object.keys(m.roster.pending), ...said }, by);
     else if (action === 'roster') return { ok: true, ...m.roster, swaps: [...m.swaps.values()].map(({ id, teamId, outId, inId, status, done }) => ({ id, teamId, outId, inId, status, done })) };
     else if (action === 'pause-swaps') this.#emit('swaps-paused', { why: b.note || 'by hand' }, by);
     else if (action === 'cancel-swap') { need('swaps'); this.#emit('swap-cancelled', { id: b.id, why: b.note || 'by hand' }, by); }
     else if (action === 'add-swap') { const t = m.teams.get(b.team); if (!t?.members.includes(b.out) || !okId(b.in?.id) || !okId(b.in.name) || t.members.includes(b.in.id)) bad('Needs team, out (a current player) and in { id, name }.'); this.#emit('swap-started', { teamId: b.team, outId: b.out, inPlayer: { id: b.in.id, name: String(b.in.name) }, slices: pickSlices(m, this.now()), byHand: true }, by); }
-    else if (action === 'move-checkpoint') { if (!S.checkpoints.some((x) => x.id === b.id) || !(Number(b.closesAt) >= this.now()) || this.closed.some((x) => x.id === b.id)) bad('Needs an open checkpoint and a time to come.'); this.#emit('checkpoint-moved', { id: b.id, closesAt: Number(b.closesAt) }, by); }
-    else if (action === 'set-rule') { if (!RULES.includes(b.key) || !Number.isFinite(b.value) || b.value < 0) bad(`Rules that can change: ${RULES.join(', ')}.`); this.#emit('rule-changed', { key: b.key, value: b.value }, by); }
+    else if (action === 'move-checkpoint') { if (!S.checkpoints.some((x) => x.id === b.id) || !(Number(b.closesAt) >= this.now()) || this.closed.some((x) => x.id === b.id)) bad('Needs an open checkpoint and a time to come.'); checkDate(this, b.id, Number(b.closesAt)); this.#emit('checkpoint-moved', { id: b.id, closesAt: Number(b.closesAt), ...said }, by); }
+    else if (action === 'set-rule') { if (!RULES.includes(b.key) || !Number.isFinite(b.value) || b.value < 0) bad(`Rules that can change: ${RULES.join(', ')}.`); checkRule(b.key, b.value); this.#emit('rule-changed', { key: b.key, value: b.value, ...said }, by); }
     else if (action === 'verify') { const r = replay(this.store.allEvents(), { voids: this.voids }); return { ok: true, same: picture(r.m) === picture(m), events: this.lastSeq }; }
     else if (action === 'rebuild') { const dropped = this.#rebuild(); return { ok: true, events: this.lastSeq, dropped }; }
     else if (action === 'preview-fix') return this.#preview(this.#voids(b));
@@ -309,13 +315,17 @@ export class Service {
     this.memo.clear();
     return { ok: true };
   }
-  #voids(b) { const v = b.void; if (!Array.isArray(v) || !v.length || !v.every((x) => Number.isInteger(x) && this.store.event(x) && !this.voids.has(x))) bad('Needs void: a list of event numbers.'); if (v.some((x) => ['season-started', 'players-listed', 'joined', 'ipo-closed', 'trading-opened', 'corrected', 'hour-passed'].includes(this.store.event(x).type))) bad('That event holds up the whole season and cannot be taken out.'); return v; }
+  #voids(b) { const v = b.void; if (!Array.isArray(v) || !v.length || !v.every((x) => Number.isInteger(x) && this.store.event(x) && !this.voids.has(x))) bad('Needs void: a list of event numbers.'); if (v.some((x) => FIXED.has(this.store.event(x).type))) bad('That event holds up the whole season and cannot be taken out.'); return v; }
   /** Who would gain or lose what, if these events had never happened. Changes nothing. */
   #preview(add) {
     const old = new Set(replay(this.store.allEvents(), { voids: this.voids }).dropped), r = replay(this.store.allEvents(), { voids: new Set([...this.voids, ...add]) }), now = sampleValues(this.m), then = sampleValues(r.m);
     const accounts = [...now].map(([id, v]) => ({ ...this.#who(id), now: coins(v), fixed: coins(then.get(id) ?? 0), change: coins((then.get(id) ?? 0) - v) })).filter((x) => x.change).sort((x, y) => Math.abs(y.change) - Math.abs(x.change));
     return { accounts, dropped: r.dropped.filter((s) => !old.has(s)).map((seq) => { const e = this.store.event(seq); return { seq, at: e.at, type: e.type, by: e.by }; }) };
   }
+  /** What the admin page shows (src/overview.mjs). */
+  desk(what, q) { return desk(this, what, q); }
+  /** The Discord server's #market was told this by hand. */
+  posted(text, by) { this.#emit('posted', { text }, by); }
   /** The log, newest last. about: any word in it, such as a player, a team or a swap. */
   events(q = {}) { const events = this.store.events(q); return { events: events.map((e) => ({ ...e, ...(this.voids.has(e.seq) ? { voided: true } : {}) })) }; }
   /** Take a player's name out of the whole history, id included; their stock trades on under the label. */
@@ -358,15 +368,15 @@ export class Service {
         return { id: t.id, name: t.name, region: t.region, tier: t.tier, colours: t.colours, tag: t.tag ?? null, players: t.members, level, change24h: level ? level / (day.teams[t.id] ?? 100) - 1 : null, holders: backers.get(t.id)?.size || 0, pledged: coins(t.members.reduce((x, s) => x + (pledged.get(s) || 0), 0)) };
       });
       const P = m.params;
-      return { season: S.id, now: this.now(), phase: this.phase, dates: { ipoStart: S.ipoStart, pledgesLock: S.ipoEnd - P.ipoLockHours * HOUR, ipoEnd: S.ipoEnd, open: S.open, end: this.#checkpoints().at(-1).closesAt },
+      return { season: S.id, now: this.now(), phase: this.phase, dates: { ipoStart: S.ipoStart, pledgesLock: dateOf(m, 'ipoEnd') - P.ipoLockHours * HOUR, ipoEnd: dateOf(m, 'ipoEnd'), open: dateOf(m, 'open'), end: this.#checkpoints().at(-1).closesAt },
         checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: m.accounts.size, money: this.#money(),
         rules: { startCash: P.startCash, fee: P.fee, earnStar: P.earnStar, earnGood: P.earnGood, sellFlop: P.sellFlop, sellDisaster: P.sellDisaster, maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
-        matches: Object.entries(m.matches).map(([id, x]) => ({ id, ...x, until: x.at + P.lockHours * HOUR })).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)),
+        ...(m.halt && { paused: m.halt }), matches: locks(m).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)),
         swaps: [...m.swaps.values()].filter((w) => w.status === 'running').map((w) => ({ team: w.teamId, out: w.outId, in: w.inId, done: w.done / w.slices.length })) };
     });
   }
   /** One player's or team's chart. The hours are read once and serve every chart until the next one. */
-  #points(kind, id) { this.history ??= this.store.hours(S.open, this.now() - 14 * DAY, this.now() - 3 * DAY); return this.history.map((h) => [h.at, h[kind][id]]).filter(([, v]) => v != null); }
+  #points(kind, id) { this.history ??= this.store.hours(dateOf(this.m, 'open'), this.now() - 14 * DAY, this.now() - 3 * DAY); return this.history.map((h) => [h.at, h[kind][id]]).filter(([, v]) => v != null); }
   stock(id) {
     const s = this.market().stocks.find((x) => x.id === id) || bad('No such player.');
     return { stock: s, results: this.#results(id), points: [...this.#points('prices', id), ...(s.price ? [[this.now(), s.price]] : [])], trades: this.log.filter((t) => t.stockId === id).slice(-20).reverse().map((t) => this.#trade(t)) };
