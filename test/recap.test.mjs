@@ -92,3 +92,11 @@ test('someone who joins in the middle of a checkpoint trades without a special l
   close(K); const r = s.closed[0]; assert.ok(r.rows.some((x) => x.id === 'late')); assert.ok(s.me('late').recaps.includes(K.id));
   assert.equal(s.admin('verify').same, true); assert.deepEqual(make().closed[0].rows, r.rows);
 });
+
+test('the season ending sells everything for everyone at the final price: whoever did nothing keeps all of it, without a fee', () => {
+  const { s, go, clock } = opened(); go(1, 'short', 'c0', 300); go(2, 'buy', 'A', 300, 'team'); const last = S.checkpoints.at(-1).closesAt;
+  clock.t = last - HOUR; s.tick(); const before = [...Array(12).keys()].map((i) => s.me(`${i}`).value), held = s.me('5').positions.reduce((t, p) => t + p.value, 0); assert.ok(held > 1000);
+  clock.t = last; s.tick(); s.tick(); assert.equal(s.market().phase, 'ended');
+  assert.deepEqual([...Array(12).keys()].map((i) => s.me(`${i}`).value), before); assert.ok(Math.abs(s.me('5').cash + held - before[5]) < 0.1);
+  clock.t = last + 30 * 24 * HOUR; s.tick(); assert.deepEqual([...Array(12).keys()].map((i) => s.me(`${i}`).value), before); assert.ok(s.profile('5').rank >= 1); refused(() => s.order('5', { target: 'stock', id: 'a0', side: 'sell', fraction: 1, clientId: 'late' }), 'phase');
+});

@@ -158,3 +158,6 @@ export function ipoPrices(pledged, { depth, rules: { floor } }) {
   return { pay: x > 1e-6 ? pledged / depth / Math.log1p(x) : floor, lists: floor * (1 + Math.max(0, x)) };
 }
 export const projected = ({ pay, lists }) => [h('span', 'Projected'), h('span', 'IPO ', h('b', price(pay))), h('span', 'Listing ', h('b', price(lists))), h('span.up', `▲ ${percent(lists / pay - 1)}`)];
+/** A team is its players, with equal coins in each: its gain is the average of theirs. `pledged`: what is in each player. */
+export const teamGain = (pledged, m) => (pledged.length ? pledged.reduce((t, c) => { const { pay, lists } = ipoPrices(c, m); return t + lists / pay - 1; }, 0) / pledged.length : 0);
+export const projectedTeam = (gain) => [h('span', 'Projected'), h('span.up', `▲ ${percent(gain)}`)];

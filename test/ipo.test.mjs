@@ -120,3 +120,8 @@ test('the prices shown during the IPO are the ones it closes at', async () => {
   for (const [id, n] of [['a', 15300], ['b', 63]]) { const at = ipoPrices(n, { depth: m.k, rules: { floor: 10 } }), s = m.stocks.get(id); near(at.pay, s.issuePrice, 0.001); near(at.lists, s.openPrice, 0.001); }
   assert.deepEqual(ipoPrices(0, { depth: 150, rules: { floor: 10 } }), { pay: 10, lists: 10 });
 });
+test('the gain shown on a team is what equal coins in its players would gain', async () => {
+  const { teamGain } = await import('../site/lib.js'), T = ['a', 'b', 'c', 'd', 'e'], m = ipoMarket(T, 6, { T }); pledge(m, 0, 'T', 2500, T0, 'team'); for (let i = 1; i < 6; i++) pledge(m, i, 'a', 2000);
+  closeIpo(m, season.ipoEnd); const shown = teamGain([10500, 500, 500, 500, 500], { depth: m.k, rules: { floor: 10 } });
+  near(shown, T.reduce((t, id) => t + (leg(m, `u0|${id}|T`).n / U) * m.stocks.get(id).openPrice, 0) / 2500 - 1, 0.001); assert.equal(teamGain([], { depth: 150, rules: { floor: 10 } }), 0);
+});

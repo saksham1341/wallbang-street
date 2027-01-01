@@ -1,5 +1,5 @@
 // The one order form: a paper slip for buying, selling, shorting, closing a short, and investing in an IPO.
-import { h, fill, link, coins, cash, price, shares, percent, signed, count, typed, change, inWords, dayTime, pledgeMax, ipoPrices, projected } from './lib.js';
+import { h, fill, link, coins, cash, price, shares, percent, signed, count, typed, change, inWords, dayTime, pledgeMax, ipoPrices, projected, teamGain, projectedTeam } from './lib.js';
 import { state, now, on, thing, nameOf, playersOf, loadMe, loadMarket, setMe } from './store.js';
 import { post } from './api.js';
 import { OrderSender, Quoter } from './order.js';
@@ -206,8 +206,9 @@ function pledgeForm(target, x) {
   shell(head(target, x, [`${coins(x.pledged)} invested so far · closes ${dayTime(ends)}`]), form);
 
   function show() {
-    const c = typed(value), diff = c - was, at = target === 'stock' && m.depth && ipoPrices(x.pledged + (diff > -was ? diff : 0), m);
-    soFar.hidden = !at; fill(soFar, at && projected(at));
+    const c = typed(value), diff = c - was, add = c > 0 ? diff : 0;
+    const gain = target === 'team' && m.depth ? teamGain(players.map((id) => Math.max(0, state.stocks.get(id).pledged + add / players.length)), m) : 0;
+    soFar.hidden = !m.depth || (target === 'team' && !(gain > 0)); fill(soFar, soFar.hidden ? null : target === 'team' ? projectedTeam(gain) : projected(ipoPrices(x.pledged + add, m)));
     fill(out, c > 0 && diff !== 0 ? h('p', was ? (diff > 0 ? `Adds ${coins(diff)} coins.` : `Frees up ${coins(-diff)} coins.`) : target === 'team' ? ['Each player gets ', h('b', money(coins(c / players.length)))] : [`${inWords(ends - now())} to change your mind.`]) : h('p.quiet', was ? '' : ''));
     const less = c < was && locked();
     fill(oops, less ? h('p', 'You can only add coins this close to the end.') : problem && [h('p', problem.message), problem.max >= 1 && Math.floor(problem.max) !== c ? h('button.small', { type: 'button', onclick: () => put(Math.floor(problem.max)) }, `Use ${coins(Math.floor(problem.max))} instead`) : null]);

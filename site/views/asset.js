@@ -1,5 +1,5 @@
 // A player's page and a team's page: price, line, what you hold, what others did.
-import { h, fill, link, api, coins, price, signed, percent, count, calendarTeam, dayTime, resultWords, ipoPrices, projected } from '../lib.js';
+import { h, fill, link, api, coins, price, signed, percent, count, calendarTeam, dayTime, resultWords, ipoPrices, projected, teamGain, projectedTeam } from '../lib.js';
 import { state, now, thing, nameOf, matchFor } from '../store.js';
 import { get } from '../api.js';
 import { chart } from '../chart.js';
@@ -28,7 +28,7 @@ function page(root, target, id) {
     const held = state.me?.positions.find((p) => p.target === target && p.id === id), pledge = state.me?.pledges.find((p) => p.target === target && p.id === id), who = isTeam ? 'the team' : x.name;
     const closes = isTeam ? x.players.map((p) => state.stocks.get(p)?.closesAt).find(Boolean) : x.closesAt;
     const big = m.phase === 'soon' ? h('div.now', h('h2', 'Not open yet')) : ipo
-      ? h('div.now', h('span.quiet', 'Invested so far'), h('b.huge', coin(), coins(x.pledged)), h('span.quiet', count(x.holders, 'investor')), !isTeam && m.depth && x.pledged > 0 && h('div.facts', projected(ipoPrices(x.pledged, m))))
+      ? h('div.now', h('span.quiet', 'Invested so far'), h('b.huge', coin(), coins(x.pledged)), h('span.quiet', count(x.holders, 'investor')), m.depth && x.pledged > 0 && h('div.facts', isTeam ? projectedTeam(teamGain(x.players.map((p) => state.stocks.get(p)?.pledged || 0), m)) : projected(ipoPrices(x.pledged, m))))
       : h('div.now', h('span.quiet', isTeam ? 'Team level (started at 100)' : 'Price per share'), livePrice(target, id, 'b.huge'), liveMove(target, id, 'today'));
     const buttons = can === 'pledge' ? actButton(target, x, pledge ? `Change my investment (${coins(pledge.coins)})` : isTeam ? 'Invest in team' : 'Invest', { cls: 'btn big' })
       : can === 'trade' ? (!held ? [actButton(target, x, isTeam ? 'Buy team' : 'Buy', { side: 'buy', cls: 'btn big' }), actButton(target, x, isTeam ? 'Short team' : 'Short', { side: 'short', cls: 'btn big short' })]
