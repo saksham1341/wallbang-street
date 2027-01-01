@@ -1,7 +1,7 @@
 // Home: the IPO board while pledging, a countdown before and after it, the market once trading opens, the podium at the end.
 import { h, fill, link, api, coins, count, cash, price, change, search, lettersOf, lettersFirst, day, dayTime, percent, isThin } from '../lib.js';
 import { state, now, nameOf, playersOf, thing } from '../store.js';
-import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState, pot, note } from '../ui.js';
+import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState, pot } from '../ui.js';
 import { get } from '../api.js';
 import { openTicket } from '../ticket.js';
 import { sortsFor, sorter, emptyOnes } from '../sorts.js';
@@ -54,10 +54,9 @@ function ipoTop() {
   const m = state.market, d = m.dates, locked = now() >= d.pledgesLock, me = state.me;
   const side = until('IPO closes in', d.ipoEnd, locked ? 'Final hours: add only' : `Changes lock ${dayTime(d.pledgesLock)}`);
   if (locked) side.classList.add('hot');
-  const rule = note('info', h('b', 'New: '), 'match results pay or crash your players. ', h('a', { href: `${link('how')}#results` }, 'See the numbers'));
-  if (!me) return [hero('Buy phase', 'Invest before trading opens. More hype, higher opening price.', [pitch(), howLink()], side), rule];
+  if (!me) return [hero('Buy phase', 'Invest before trading opens. More hype, higher opening price.', [pitch(), howLink()], side)];
   const spent = me.pledges.reduce((t, p) => t + p.coins, 0);
-  return [hero('Buy phase', spent ? null : 'More hype, higher opening price.', null, side), rule,
+  return [hero('Buy phase', spent ? null : 'More hype, higher opening price.', null, side),
     h('section.wallet', h('div', h('span.quiet', 'Coins left'), h('b.big', coin(), cash(me.cash))), h('div.bar', { role: 'img', 'aria-label': `${coins(spent)} of ${coins(spent + me.cash)} coins invested` }, h('i', { vars: { '--w': `${(100 * spent) / (spent + me.cash || 1)}%` } })),
       h('div.pledges', me.pledges.length ? me.pledges.map((p) => h('button', { type: 'button', 'data-k': `my:${p.target}:${p.id}`, onclick: () => openTicket(p), 'aria-label': `Change investment in ${nameOf(p.target, p.id)}, ${coins(p.coins)} coins` }, badge(p.target === 'team' ? nameOf('team', p.id) : teamName(state.stocks.get(p.id) || {})), nameOf(p.target, p.id), h('b', coins(p.coins)))) : h('span.quiet', 'Who’s your first pick?')))];
 }
