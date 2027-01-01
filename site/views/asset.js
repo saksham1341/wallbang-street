@@ -18,7 +18,7 @@ function page(root, target, id) {
     const x = thing(target, id), name = isTeam ? x.name : teamName(x), swap = (state.market.swaps || []).filter((w) => (isTeam ? w.team === id : w.in === id || w.out === id));
     repaint(top,
       block('header.banner', name, isTeam ? h('span.team', x.region) : state.teams.has(x.team) ? h('a.team', { href: link('team', x.team), 'data-k': 'team' }, `${name} · ${x.region}`) : h('span.team', 'No team right now'), h('h1', { class: x.name.length > 12 ? 'long' : '' }, x.name)),
-      swap.map((w) => note('info', h('b', 'Roster change: '), h('a', { href: link('player', w.out) }, nameOf('stock', w.out)), ' out, ', h('a', { href: link('player', w.in) }, nameOf('stock', w.in)), ` in. ${percent(w.done)} done. `, isTeam ? 'Your shares move over by themselves.' : null)),
+      swap.map((w) => note('info', h('b', 'Roster change: '), w.out && [h('a', { href: link('player', w.out) }, nameOf('stock', w.out)), w.in ? ' out, ' : ' out. '], w.in && [h('a', { href: link('player', w.in) }, nameOf('stock', w.in)), ' in. '], `${percent(w.done)} done. `, isTeam ? 'Your shares move over by themselves.' : null)),
       isTeam && x.players.length < 5 && note('info', x.players.length ? `Only ${count(x.players.length, 'player')} confirmed.` : 'No players confirmed yet.'),
       !isTeam && x.frozen && note('warn', 'Trading paused.'));
   }

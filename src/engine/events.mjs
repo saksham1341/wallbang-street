@@ -59,19 +59,12 @@ export const HANDLERS = {
   'swaps-resumed': (m, e) => { m.roster = { ...m.roster, paused: false, allow: e.data.allow }; },
   'swap-started': (m, e) => {
     const { key, slices, ...s } = e.data, t = need(m, 'teams', s.teamId);
-    if (!t.members.includes(s.outId) || t.members.includes(s.inPlayer.id)) throw new OrderError('gone', 'This team has changed since.');
+    if ((s.outId && !t.members.includes(s.outId)) || (s.inPlayer && t.members.includes(s.inPlayer.id))) throw new OrderError('gone', 'This team has changed since.');
     startSwap(m, s, e.at, { id: `w${e.seq}`, slices, byHand: s.byHand });
     if (key) settled(m, key, e.at);
   },
   'swap-sliced': (m, e) => runSlice(m, e.data.id, e.at),
   'swap-cancelled': (m, e) => { cancelSwap(m, e.data.id); },
-  /** A player for a team's empty place: into the index now if already traded, else once their IPO closes. */
-  'player-added': (m, e) => {
-    const { teamId, player, key } = e.data, t = need(m, 'teams', teamId);
-    if (!m.stocks.has(player.id)) addStock(m, listing(m, e, player, teamId));
-    else { edit(m, 'stocks', player.id).teamId = teamId; if (m.stocks.get(player.id).status === 'live') rebase(m, teamId, [...t.members, player.id]); }
-    settled(m, key, e.at);
-  },
   'team-listed': (m, e) => {
     const { team: t, key } = e.data;
     for (const p of t.players) if (!m.stocks.has(p.id)) addStock(m, listing(m, e, p, t.team)); else edit(m, 'stocks', p.id).teamId = t.team;

@@ -23,6 +23,7 @@ const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.len
 const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capValue', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapSlices', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers'];
 
 /** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */
+const swapKey = (team, out, into) => (out && into ? ['swap', team, out, into] : out ? ['leave', team, out] : ['join', team, into]).join('|');
 const keyOf = (kind, t) => [kind, t.team, ...t.players.map((p) => p.id).sort()].join('|');
 
 /** A score, for everyone to see: gain as a fraction, to 0.1%. */
@@ -161,10 +162,10 @@ export class Service {
     const m = this.m, now = this.now(), P = m.params, given = source, page = (id) => id.charAt(0).toUpperCase() + id.slice(1), spelt = new Map([...m.stocks.keys()].map((id) => [page(id), id]));
     // the wiki doesn't tell 'bang' from 'Bang': whoever is listed here keeps the id they have
     source = source.map((t) => ({ ...t, players: t.players.map((p) => (typeof p?.id === 'string' && !m.stocks.has(p.id) && spelt.has(page(p.id)) ? { ...p, id: spelt.get(page(p.id)) } : p)) }));
-    const renamed = (id) => Object.hasOwn(m.roster.same, id), taken = new Set(source.flatMap((t) => t.players.filter((p) => renamed(p?.id)).map((p) => m.roster.same[p.id]))), others = [];
+    const renamed = (id) => Object.hasOwn(m.roster.same, id), taken = new Set(source.flatMap((t) => t.players.filter((p) => renamed(p?.id)).map((p) => m.roster.same[p.id]))), others = [], waiting = new Set();
     // someone else now goes by the old name of a renamed player: they can't have that player's stock, so they wait for the owner
-    source = source.map((t) => ({ ...t, players: t.players.filter((p) => { const other = taken.has(p?.id) && !renamed(p.id); if (other) others.push(`${p.id} of ${t.team}`); return !other; }) }));
-    const teams = withoutOddQualifiers(source.map((t) => ({ team: t.team, region: t.region ?? null, tier: t.tier === 'qualifier' ? 'qualifier' : 'vct', colours: okColours(t.colours), players: t.players.map((p) => (Object.hasOwn(this.aliases, p?.id) ? { id: this.aliases[p.id], name: this.aliases[p.id] } : renamed(p?.id) ? { id: m.roster.same[p.id], name: p.name } : { id: p?.id, name: p?.name })) })));
+    source = source.map((t) => ({ ...t, players: t.players.filter((p) => { const other = taken.has(p?.id) && !renamed(p.id); if (other) { others.push(`${p.id} of ${t.team}`); waiting.add(t.team); } return !other; }) }));
+    const teams = withoutOddQualifiers(source.map((t) => ({ ...(waiting.has(t.team) && { waiting: true }), team: t.team, region: t.region ?? null, tier: t.tier === 'qualifier' ? 'qualifier' : 'vct', colours: okColours(t.colours), players: t.players.map((p) => (Object.hasOwn(this.aliases, p?.id) ? { id: this.aliases[p.id], name: this.aliases[p.id] } : renamed(p?.id) ? { id: m.roster.same[p.id], name: p.name } : { id: p?.id, name: p?.name })) })));
     if (!m.stocks.size) {
       const { problems } = validateLaunch(teams);
       if (problems.length) this.#warn(`The player list can't be used yet: ${problems.slice(0, 5).join(' ')}`); else this.seed(teams);
@@ -202,10 +203,9 @@ export class Service {
     if (m.phase !== 'live') return;
 
     const d = diffRosters(m, teams), all = new Map();
-    for (const s of d.swaps) all.set(`swap|${s.teamId}|${s.outId}|${s.inPlayer.id}`, ['swap-started', () => ({ ...s, slices: pickSlices(m, now) })]);
-    for (const j of d.joins) if (!m.stocks.get(j.player.id)?.closesAt) all.set(`join|${j.teamId}|${j.player.id}`, ['player-added', () => j]); // unless in its IPO already
+    for (const s of [...d.swaps, ...d.joins, ...d.leaves]) all.set(swapKey(s.teamId, s.outId, s.inPlayer?.id), ['swap-started', () => ({ ...s, slices: pickSlices(m, now) })]);
     for (const t of d.teams) all.set(keyOf('team', t), ['team-listed', () => ({ team: t })]);
-    for (const w of [...m.swaps.values()]) if (w.status === 'running') { const k = `swap|${w.teamId}|${w.outId}|${w.inId}`; if (!all.delete(k) && !w.byHand) this.#emit('swap-cancelled', { id: w.id, why: 'the source changed back' }); }
+    for (const w of [...m.swaps.values()]) if (w.status === 'running') { const k = swapKey(w.teamId, w.outId, w.inId); if (!all.delete(k) && !w.byHand) this.#emit('swap-cancelled', { id: w.id, why: 'the source changed back' }); }
     for (const key of Object.keys(m.roster.pending)) if (!all.has(key)) this.#emit('roster-change-gone', { key });
     this.#seen([...all.keys()]);
     const { ready } = observe(m.roster.pending, [...all.keys()], now, P.swapHoldHours * HOUR);
@@ -214,7 +214,7 @@ export class Service {
   }
   /** Note the changes not seen before, and tell the owner while there is still time to step in. */
   #seen(keys) {
-    const fresh = keys.filter((key) => !Object.hasOwn(this.m.roster.pending, key)), words = (key) => { const [kind, team, a, b] = key.split('|'); return kind === 'swap' ? `${team}: ${a} out, ${b} in` : kind === 'join' ? `${team}: ${a} joins` : kind === 'team' ? `${team} is new` : `${team} changed`; };
+    const fresh = keys.filter((key) => !Object.hasOwn(this.m.roster.pending, key)), words = (key) => { const [kind, team, a, b] = key.split('|'); return kind === 'swap' ? `${team}: ${a} out, ${b} in` : kind === 'join' ? `${team}: ${a} joins` : kind === 'leave' ? `${team}: ${a} leaves` : kind === 'team' ? `${team} is new` : `${team} changed`; };
     for (const key of fresh) this.#emit('roster-change-seen', { key });
     if (fresh.length) this.alert(`Roster changes on the wiki: ${fresh.slice(0, 15).map(words).join('; ')}${fresh.length > 15 ? ` and ${fresh.length - 15} more` : ''}.${this.m.phase === 'live' ? ` They start in ${this.m.params.swapHoldHours} hours. Someone only changed their name? Use same-player.` : ''}`);
   }

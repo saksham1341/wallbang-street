@@ -99,7 +99,6 @@ export function closeListings(m, now) {
     const moved = deliver(m, due, now); // team holders' coins from roster swaps join in at the same price
     openStocks(m, due);
     membersFor(m, moved);
-    for (const id of due) { const t = m.teams.get(m.stocks.get(id).teamId); if (t?.basePrices && !t.members.includes(id) && t.members.length < 5) rebase(m, t.id, [...t.members, id]); } // fills an empty place
     for (const t of m.teams.values()) if (t.members.length && !t.basePrices && t.members.every((id) => m.stocks.get(id).status !== 'ipo')) rebase(m, t.id, t.members);
   });
   return due;
