@@ -24,8 +24,11 @@ export function fillWithCrowd(service, { phase, teams, crowd, clock, dates }) {
   at(dates.open); service.tick();
   if (crowd) calm(() => service.order(TESTER.id, { target: 'stock', id: loved[0], side: 'short', coins: 600, clientId: 'tester' }));
   const end = Math.min(Date.now(), S.checkpoints.at(-1).closesAt); let n = 0;
+  const played = [], main = teams.filter((t) => t.tier !== 'qualifier'), two = () => { const a = pick(main), b = pick(main.filter((t) => t !== a)); return [a, b]; };
+  const match = (start, over, [a, b] = two()) => ({ id: `dev_${played.length}${start}`, at: start, teams: [a.team, b.team], over, ...(over && { score: ['2', pick(['0', '1'])], players: [a, b].flatMap((t, i) => t.players.map((p) => ({ ...p, kills: Math.round(22 + Math.random() * 26 - i * 6), deaths: Math.round(24 + Math.random() * 14 + i * 6), acs: Math.round(140 + Math.random() * 150 - i * 20), agents: [], won: i === 0 }))) }) });
   for (let t = dates.open + HOUR; t <= end; t += HOUR) {
     at(t); service.tick();
+    if (crowd && Math.round((t - dates.open) / HOUR) % 4 === 0) { played.push(match(t - 3 * HOUR, true, played.length % 5 ? two() : [main.find((x) => x.team === 'Paper Rex') ?? main[0], pick(main.slice(1))])); service.setMatches(played.slice(-3)); }
     const hot = famous(), mood = Math.random() < 0.5;
     for (let i = 0; i < crowd / 6; i++) {
       const id = pick(ids), on = Math.random() < 0.4 ? hot : famous(), side = on === hot ? (mood ? 'buy' : pick(['sell', 'short'])) : pick(['buy', 'buy', 'sell', 'short', 'cover']), team = Math.random() < 0.15;
@@ -33,6 +36,7 @@ export function fillWithCrowd(service, { phase, teams, crowd, clock, dates }) {
     }
   }
   at(Date.now()); service.tick();
+  if (crowd && phase === 'live') service.setMatches([...played.slice(-3), match(Date.now() - 30 * 6e4, false, [main[1], main[2]]), match(Date.now() + 5 * HOUR, false, [main.find((x) => x.team === 'Paper Rex') ?? main[0], main[3]]), match(Date.now() + 26 * HOUR, false, [main[4], main[5]])]);
 }
 /** Season dates that put `now` in the wanted phase. */
 fillWithCrowd.dates = (phase, now) => {

@@ -346,4 +346,4 @@ main>div>.panel{margin-top:44px}
 .playing{font-weight:600;color:var(--gold)} .playing::before{content:'';display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:currentColor}
 .fixtures{margin-top:20px} .fixtures ul,.results{list-style:none;margin:0;padding:0} .fixtures li,.results li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--bone-2) 22%,transparent)} .fixtures li:first-child,.results li:first-child{border-top:0}
 .fixtures a{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none} .fixtures a:hover b{text-decoration:underline} .fixtures .when,.results small{margin-left:auto;color:var(--bone-2)}
-.results b{min-width:96px} .results .star b,.results .good b{color:var(--up)} .results .flop b,.results .disaster b{color:var(--down)}
+.results b{min-width:96px} .results b+span{min-width:112px} .results .star b,.results .good b{color:var(--up)} .results .flop b,.results .disaster b{color:var(--down)}

@@ -19,6 +19,6 @@ export function questions({ rules: r, dates: d, checkpoints, season, google }) {
     { id: 'fair', q: 'What keeps it fair?', a: [`One order can move a price by at most ${percent(r.maxMove)}, and nobody can hold more than ${percent(r.maxShares)} of a player’s shares once they have over 1,000 coins of them. Each order costs a ${percent(r.fee)} fee.`] },
     { id: 'login', q: 'What do you see when I log in?', a: ['From Discord, only your name and picture. No email, no messages, no servers.', ...(google ? ['From Google, neither your name nor your email. You pick a name for the game.'] : []), 'Your name, picture, score and rank are public in the game once you join. What you’re worth, hold and trade is not.'] },
     { id: 'public', q: 'Can others see my trades?', a: ['Not during the season. Trades show up without your name, and nobody can see what you hold.', 'When the season ends, every trade goes public with names. Until then, each checkpoint gives you a private recap that you can share if you want.'] },
-    { id: 'data', q: 'Where does the roster data come from?', a: ['Rosters come from Liquipedia, under the CC-BY-SA 3.0 license, by way of the VCT season calendar at vct.sxm.li.'] },
+    { id: 'data', q: 'Where does the data come from?', a: ['Rosters, matches and stats come from Liquipedia, under the CC-BY-SA 3.0 license, by way of the VCT season calendar at vct.sxm.li.'] },
   ];
 }
