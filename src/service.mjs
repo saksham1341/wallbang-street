@@ -11,6 +11,7 @@ import { accountValue, sampleValues, board, positions as valuePositions } from '
 import { season as S, params as defaults } from './engine/params.mjs';
 import { Store, dump } from './store.mjs';
 import { diffRosters, observe, pickSlices, dueSwaps } from './engine/swap.mjs';
+import { before, headlines } from './news.mjs';
 import { validateLaunch, oddities, okId, withoutOddQualifiers, okColours } from './rosters.mjs';
 
 const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 3, TOP = 100;
@@ -33,8 +34,8 @@ const NEW_RANKS = new Set(['hour-passed', 'checkpoint-closed', 'checkpoint-moved
 const plain = (s) => String(s).toLowerCase().replace(/\s*\([^)]*\)$/, '').replace(/[\s_.-]+/g, '');
 const alike = (a, b) => [a.id, a.name].map(plain).some((x) => x && [b.id, b.name].map(plain).includes(x));
 export class Service {
-  constructor({ sql, now = Date.now, send = () => {}, alert = () => {} }) {
-    Object.assign(this, { now, send, alert, sql, store: new Store(sql), dirty: new Set() });
+  constructor({ sql, now = Date.now, send = () => {}, alert = () => {}, news = () => {} }) {
+    Object.assign(this, { now, send, alert, news, sql, store: new Store(sql), dirty: new Set() });
     this.reload();
   }
   reload() {
@@ -59,10 +60,11 @@ export class Service {
   /** Make something happen: apply the event and store it with its effects. If storing fails, it did not happen. */
   #emit(type, data = {}, by = null, live = undefined) {
     if (!this.lastSeq && type !== 'season-started') this.#emit('season-started', { season: S.id, params: defaults });
-    const e = { seq: this.lastSeq + 1, at: this.now(), type, by, data }, r = apply(this.m, e, live);
+    const e = { seq: this.lastSeq + 1, at: this.now(), type, by, data }, was = before(this.m, e), r = apply(this.m, e, live);
     e.out = outOf(r);
     try { this.store.save(this.m, r.changes, e, () => this.#project(this.m, e)); } catch (err) { this.reload(); throw err; }
     this.lastSeq = e.seq;
+    if (this.phase !== 'soon') { const lines = headlines(this.m, e, was); if (lines.length) this.news(lines); }
     if (this.trades) { this.trades.push(...this.#tradesOf(e)); if (this.trades.length > KEEP_TRADES * 1.5) this.trades = this.trades.slice(-KEEP_TRADES); }
     for (const id of r.changes.stocks.keys()) this.dirty.add(id);
     const ranks = !NEW_RANKS.has(type) && this.memo.get('live'); this.memo.clear(); if (ranks) this.memo.set('live', ranks);
@@ -216,7 +218,8 @@ export class Service {
   #seen(keys) {
     const fresh = keys.filter((key) => !Object.hasOwn(this.m.roster.pending, key)), words = (key) => { const [kind, team, a, b] = key.split('|'); return kind === 'swap' ? `${team}: ${a} out, ${b} in` : kind === 'join' ? `${team}: ${a} joins` : kind === 'leave' ? `${team}: ${a} leaves` : kind === 'team' ? `${team} is new` : `${team} changed`; };
     for (const key of fresh) this.#emit('roster-change-seen', { key });
-    if (fresh.length) this.alert(`Roster changes on the wiki: ${fresh.slice(0, 15).map(words).join('; ')}${fresh.length > 15 ? ` and ${fresh.length - 15} more` : ''}.${this.m.phase === 'live' ? ` They start in ${this.m.params.swapHoldHours} hours. Someone only changed their name? Use same-player.` : ''}`);
+    // during the IPO they happen at once and are in #market; the owner hears of those that still wait for something
+    if (fresh.length && (this.m.phase === 'live' || this.m.roster.paused)) this.alert(`Roster changes on the wiki: ${fresh.slice(0, 15).map(words).join('; ')}${fresh.length > 15 ? ` and ${fresh.length - 15} more` : ''}.${this.m.phase === 'live' ? ` They start in ${this.m.params.swapHoldHours} hours. Someone only changed their name? Use same-player.` : ''}`);
   }
   /** More teams changing within a day than is normal: pause and tell the owner. Changes the owner has let through don't count. */
   #tooMany(keys, now) {

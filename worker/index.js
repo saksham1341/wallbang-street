@@ -5,9 +5,11 @@ import { handleAuth, sessionAccount, sameOrigin } from './auth.js';
 import { parseRoute, pathOf, learnColours } from '../site/lib.js';
 import { describe, render, dress, robots, sitemap, llms, imageRoute } from './pages.js';
 import { assetImage, frontImage, homeImage, boardsImage, recapImage } from './og.js';
+import { server, arrivals } from './discord.js';
 export { Market } from './market.js';
 export { Painter } from './painter.js';
 
+const EVERY_MINUTE = '* * * * *'; // wrangler.jsonc: who joined the Discord server; the other one reads the rosters
 const json = (v, status = 200, headers = {}) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
 const PUBLIC = { '/api/market': 5, '/api/stock': 10, '/api/team': 10, '/api/boards': 60, '/api/profile': 30, '/api/recap': 0 }; // seconds in the edge cache; a recap's owner can take it back, so it is asked for every time
 
@@ -110,5 +112,9 @@ export default {
     }
     return json({ error: 'not_found', message: 'Not found.' }, 404);
   },
-  async scheduled(_, env) { await env.MARKET.get(env.MARKET.idFromName('main')).poll(); },
+  async scheduled({ cron }, env) {
+    const market = env.MARKET.get(env.MARKET.idFromName('main'));
+    if (cron !== EVERY_MINUTE) return market.poll();
+    const ids = server(env) ? await arrivals(env) : []; if (ids.length) await market.greet(ids); // the market itself can sleep on
+  },
 };

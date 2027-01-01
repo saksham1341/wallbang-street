@@ -1,5 +1,5 @@
 // The market on Cloudflare: static site + one Durable Object that runs the market.
-// Secrets: DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, SESSION_KEY, ADMIN_IDS, ALERT_WEBHOOK (optional).
+// Secrets: DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, SESSION_KEY, ADMIN_IDS, ALERT_WEBHOOK (optional), DISCORD_BOT_TOKEN (optional).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wallbang-street",
@@ -13,8 +13,10 @@
   "routes": [{ "pattern": "wallbang.sxm.li", "custom_domain": true }],
   "workers_dev": false,
   "dev": { "port": 8790, "host": "localhost:8790" }, // else a local run believes it is the live address
-  "triggers": { "crons": ["*/15 * * * *"] },
+  "triggers": { "crons": ["*/15 * * * *", "* * * * *"] },
   // SITE_ORIGIN: the public address, like "https://example.com", for canonical links and previews; empty: the one asked for
-  "vars": { "ROSTERS_URL": "https://vct.sxm.li/api/rosters/2027.json", "SITE_ORIGIN": "https://wallbang.sxm.li" },
+  "vars": { "ROSTERS_URL": "https://vct.sxm.li/api/rosters/2027.json", "SITE_ORIGIN": "https://wallbang.sxm.li",
+    // the community's Discord server: itself, where newcomers are greeted, where the news goes, and the roles the bot gives
+    "DISCORD": { "guild": "1588161768893456546", "lobby": "1588161770382557246", "market": "1588436001246806111", "investor": "1588435835571802182", "ipo": "1588435839828889780" } },
   "observability": { "enabled": true }
 }

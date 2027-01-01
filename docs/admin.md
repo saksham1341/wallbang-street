@@ -45,6 +45,10 @@ Roster changes pause by themselves when more than 6 VCT teams, or more than 40 q
 
 ## Alerts and backups
 
-Set the secret `ALERT_WEBHOOK` to a Discord webhook to hear about every roster change seen on the wiki, paused swaps, unusable roster data and reaching 70% of Cloudflare's free daily limits.
+Set the secret `ALERT_WEBHOOK` to a Discord webhook to hear, for yourself only, about roster changes that still wait (during the IPO they happen at once and are only in #market), paused swaps, unusable roster data and reaching 70% of Cloudflare's free daily limits.
 
 `scripts/backup.mjs` saves the log; `scripts/restore.mjs` opens a backup locally to look into it, or puts it into a new, unused site. Backups contain Discord names and ids: keep them private.
+
+## The Discord bot
+
+With the secret `DISCORD_BOT_TOKEN` and the ids in `DISCORD` (wrangler.jsonc), the market gives the roles Investor (has coins in something) and IPO investor (had when the IPO closed; kept for good), and posts roster moves, new teams, the IPO's and the season's dates and a daily summary (12:00 UTC) in #market. Roles follow an investment at once and someone joining the server within a minute; everyone else is looked at every 15 minutes. It never says what anyone holds. The bot's own role must stay above the roles it gives. A local copy never talks to Discord.

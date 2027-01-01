@@ -80,6 +80,7 @@ function openStocks(m, ids) {
 export function closeIpo(m) {
   return transact(m, () => {
     if (m.phase !== 'ipo') fail('phase', 'The IPO is already closed.');
+    for (const id of new Set([...m.pledges.values()].map((p) => p.accountId))) edit(m, 'accounts', id).ipo = true; // was there from the start
     openStocks(m, [...m.stocks.keys()]);
     for (const t of m.teams.values()) rebase(m, t.id, t.members);
     m.phase = 'closed';
