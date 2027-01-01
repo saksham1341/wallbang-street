@@ -1,7 +1,7 @@
 // Home: the IPO board while pledging, a countdown before and after it, the market once trading opens, the podium at the end.
 import { h, fill, link, api, coins, count, cash, price, change, search, lettersOf, lettersFirst, day, dayTime, percent, isThin } from '../lib.js';
-import { state, now, nameOf, playersOf, thing, mineMoved } from '../store.js';
-import { playerCard, teamCard, block, clock, coin, moveChip, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState, pot, investors, gainOf, gainChip } from '../ui.js';
+import { state, now, nameOf, playersOf, thing } from '../store.js';
+import { playerCard, teamCard, block, clock, coin, moveChip, yours, loginButton, pills, repaint, badge, openFor, actButton, face, livePrice, teamName, emptyState, pot, investors, gainChip } from '../ui.js';
 import { get } from '../api.js';
 import { openTicket } from '../ticket.js';
 import { sortsFor, sorter, emptyOnes } from '../sorts.js';
@@ -37,7 +37,7 @@ export default function home(root) {
   function paintMoney() { if (phase !== 'soon') fill(money, pot()); }
   function paintTop() { paintMoney(); fill(top, { soon, ipo: ipoTop, closed, live: liveTop, ended }[phase]()); if (phase === 'live') repaint(spots, h('div', spotlights(), fixtures())); else if (phase === 'ipo') repaint(spots, ipoSpots()); }
   paintTop(); paintTools(); paintList();
-  return { update(what, detail) { if (what === 'market' || what === 'me') { paintTop(); if (what === 'me') paintTools(); paintList(); } else if (what === 'prices') { paintMoney(); if (detail) mineMoved(detail); } } };
+  return { update(what) { if (what === 'market' || what === 'me') { paintTop(); if (what === 'me') paintTools(); paintList(); } else if (what === 'prices') paintMoney(); } };
 }
 
 /* ---------- the top of the page, one per phase ---------- */
@@ -68,7 +68,7 @@ function liveTop() {
   const m = state.market, c = m.checkpoints.find((x) => !x.closed), me = state.me, i = m.checkpoints.indexOf(c), fresh = me && m.checkpoints.findLast((x) => x.closed && now() - x.closesAt < 7 * 864e5 && me.recaps?.includes(x.id));
   const side = c && until(`${c.name} ends in`, c.closesAt, [`Biggest gain ${i ? `since ${m.checkpoints[i - 1].name}` : 'since the start'} wins it. `, h('a', { href: link('boards') }, 'See the leaderboard')]);
   if (!me) return hero('Buy your pros. Short the hype.', '10,000 free coins. Wins pay you, flops crash the price.', [pitch(), howLink()], side);
-  return hero(['You’re worth ', h('span.nowrap', coins(me.value))], [`${cash(me.cash)} coins to spend.`, me.rank ? ` You’re #${me.rank} of ${coins(m.accounts)} this season.` : ''], [h('a.btn.big', { href: link('portfolio') }, 'Portfolio'), fresh ? h('a.btn.ghost', { href: link('recap', `${fresh.id}-${me.id}`) }, `${fresh.name} recap`) : me.positions.length ? null : howLink()], side);
+  return hero(['You’re worth ', yours('span.nowrap', (el) => fill(el, coins(me.value)))], [`${cash(me.cash)} coins to spend.`, me.rank ? ` You’re #${me.rank} of ${coins(m.accounts)} this season.` : ''], [h('a.btn.big', { href: link('portfolio') }, 'Portfolio'), fresh ? h('a.btn.ghost', { href: link('recap', `${fresh.id}-${me.id}`) }, `${fresh.name} recap`) : me.positions.length ? null : howLink()], side);
 }
 let finale = null;
 function ended() {
@@ -87,7 +87,7 @@ export const spot = (title, s, fact, none) => (s
 function ipoSpots() {
   const { stocks, teams } = state.market, top = (all, key) => all.reduce((a, b) => (b[key] > (a?.[key] || 0) ? b : a), null);
   const most = top(stocks, 'pledged'), team = top(teams, 'pledged'), crowd = top(stocks, 'holders'), under = top(stocks.filter((s) => state.teams.get(s.team)?.tier === 'qualifier'), 'pledged');
-  const put = (x) => x && [coin(), h('b', coins(x.pledged)), h('small', 'invested'), gainChip(gainOf(x.players ? 'team' : 'stock', x))];
+  const put = (x) => x && [coin(), h('b', coins(x.pledged)), h('small', 'invested'), gainChip(x.gain)];
   return h('div.spots',
     spot('Top player', most, put(most), 'Nobody yet'),
     team ? h('a.spot', { href: link('team', team.id), 'data-k': `spot:team:${team.id}` }, block('div.top', team.name, h('span.team', 'Top team'), h('h3', { class: team.name.length > 9 ? 'long' : '' }, team.name)), h('div.fact', put(team))) : h('div.spot.none', h('span.team', 'Top team'), h('p', 'Nobody yet')),
@@ -143,10 +143,10 @@ function ipoBoard(phase, repaintAll) {
   return [line, h('div.rosters', list.slice(0, f.shown * 2).map(({ t, players }) => {
     const mine = t.id && onTeam(t.id);
     return h('article.roster',
-      block('header.top', t.name, h('div.pair', h('h3', { class: t.name.length > 14 ? 'long' : '' }, t.id ? h('a', { href: link('team', t.id), 'data-k': `t:${t.id}` }, t.name) : t.name), phase === 'ipo' && t.id && gainChip(gainOf('team', t))), phase === 'ipo' && h('p', h('span', `${coins(t.pledged)} invested`), t.holders > 0 && investors(t.holders))),
+      block('header.top', t.name, h('div.pair', h('h3', { class: t.name.length > 14 ? 'long' : '' }, t.id ? h('a', { href: link('team', t.id), 'data-k': `t:${t.id}` }, t.name) : t.name), phase === 'ipo' && t.id && gainChip(t.gain)), phase === 'ipo' && h('p', h('span', `${coins(t.pledged)} invested`), t.holders > 0 && investors(t.holders))),
       h('ul', players.map((s) => {
         const p = onStock(s.id);
-        return h('li', h('a.name', { href: link('player', s.id), 'data-k': `p:${s.id}` }, s.name), phase === 'ipo' && h('span.sum', { 'aria-label': `${coins(s.pledged)} coins invested` }, coin(), coins(s.pledged)), phase === 'ipo' && (gainChip(gainOf('stock', s)) || h('span.proj')),
+        return h('li', h('a.name', { href: link('player', s.id), 'data-k': `p:${s.id}` }, s.name), phase === 'ipo' && h('span.sum', { 'aria-label': `${coins(s.pledged)} coins invested` }, coin(), coins(s.pledged)), phase === 'ipo' && (gainChip(s.gain) || h('span.proj')),
           openFor('stock', s) && actButton('stock', s, p ? `You: ${coins(p.coins)}` : 'Invest', { cls: p ? 'mini on' : 'mini', label: p ? `Change your investment in ${s.name}, now ${coins(p.coins)} coins` : `Invest in ${s.name}` }));
       })),
       t.id && openFor('team', t) && actButton('team', t, mine ? `You: ${coins(mine.coins)} in team` : 'Invest in team', { cls: mine ? 'btn teamgo on' : 'btn teamgo', label: mine ? `Change your investment in ${t.name}, now ${coins(mine.coins)} coins` : `Invest in all of ${t.name}` }));

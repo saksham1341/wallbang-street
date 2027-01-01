@@ -1,6 +1,7 @@
 // The running market: event log + engine + clock. Every change is an event (src/engine/events.mjs); everything the API answers
 // is worked out from them and given in whole coins and plain shares.
 import { walletLines } from './wallet.mjs';
+import { soldFor } from '../site/lib.js';
 import { U, lineOf, priceOf, sellQuote, coverCost } from './engine/curve.mjs';
 import { accountLegs, accountPledges, stockLegs, scalars, TABLES, OrderError } from './engine/state.mjs';
 import { quote, liquidationPrice, shortCloses } from './engine/trade.mjs';
@@ -375,20 +376,24 @@ export class Service {
       const m = this.m, day = this.store.hour(this.now() - DAY) || { prices: {}, teams: {} }, pledged = new Map(), fans = new Map(), holders = new Map(), backers = new Map();
       const add = (map, k, who) => { if (!map.has(k)) map.set(k, new Set()); map.get(k).add(who); };
       const into = (s, who) => { const t = m.stocks.get(s).teamId; if (t) add(backers, t, who); }; // a team's are everyone in any of its players
-      for (const p of m.pledges.values()) { for (const [s, c] of p.split) { pledged.set(s, (pledged.get(s) || 0) + c); add(fans, s, p.accountId); into(s, p.accountId); } }
+      for (const p of m.pledges.values()) { for (const [s, c] of p.split) { pledged.set(s, (pledged.get(s) || 0) + c); if (!fans.has(s)) fans.set(s, new Map()); const f = fans.get(s); f.set(p.accountId, (f.get(p.accountId) || 0) + c); into(s, p.accountId); } }
       for (const l of m.legs.values()) if (l.side === 'long') { add(holders, l.stockId, l.accountId); into(l.stockId, l.accountId); }
+      // the listing gain everyone in it would make together, each selling their own shares; a team's is that of everyone in any of its players
+      const depth = m.phase === 'ipo' ? Math.max(this.#money() / m.params.coinsPerDepth, m.params.leastDepth) : m.k, worth = new Map();
+      if (depth) for (const [s, who] of fans) worth.set(s, soldFor(pledged.get(s) / U, [...who.values()].map((c) => c / U), { depth, rules: m.params }));
+      const gain = (ids) => { let put = 0, got = 0; for (const s of ids) if (worth.has(s)) { put += pledged.get(s) / U; got += worth.get(s); } return put > 0 ? Math.max(0, Math.round((got / put - 1) * 1000) / 1000) : 0; };
       const stocks = [...m.stocks.values()].map((s) => {
         const p = this.#price(s), was = day.prices[s.id] ?? s.openPrice;
         return { id: s.id, name: s.label || s.name, team: s.teamId, region: m.teams.get(s.teamId)?.region ?? null, status: s.status, frozen: s.frozen, price: s.status === 'live' ? p : null, openPrice: s.openPrice || null, issuePrice: s.issuePrice || null, change24h: s.status === 'live' && was ? p / was - 1 : null,
-          holders: (s.status === 'live' ? holders : fans).get(s.id)?.size || 0, shorted: s.longs ? s.shorts / s.longs : 0, pledged: coins(pledged.get(s.id) || 0), closesAt: s.closesAt };
+          holders: (s.status === 'live' ? holders : fans).get(s.id)?.size || 0, shorted: s.longs ? s.shorts / s.longs : 0, pledged: coins(pledged.get(s.id) || 0), gain: gain([s.id]), closesAt: s.closesAt };
       });
       const teams = [...m.teams.values()].map((t) => {
         const level = m.phase === 'ipo' ? null : indexLevel(m, t.id);
-        return { id: t.id, name: t.name, region: t.region, tier: t.tier, colours: t.colours, tag: t.tag ?? null, players: t.members, level, change24h: level ? level / (day.teams[t.id] ?? 100) - 1 : null, holders: backers.get(t.id)?.size || 0, pledged: coins(t.members.reduce((x, s) => x + (pledged.get(s) || 0), 0)) };
+        return { id: t.id, name: t.name, region: t.region, tier: t.tier, colours: t.colours, tag: t.tag ?? null, players: t.members, level, change24h: level ? level / (day.teams[t.id] ?? 100) - 1 : null, holders: backers.get(t.id)?.size || 0, pledged: coins(t.members.reduce((x, s) => x + (pledged.get(s) || 0), 0)), gain: gain(t.members) };
       });
       const P = m.params;
       return { season: S.id, now: this.now(), phase: this.phase, dates: { ipoStart: S.ipoStart, pledgesLock: dateOf(m, 'ipoEnd') - P.ipoLockHours * HOUR, ipoEnd: dateOf(m, 'ipoEnd'), open: dateOf(m, 'open'), end: this.#checkpoints().at(-1).closesAt },
-        checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: m.accounts.size, money: this.#money(), depth: m.phase === 'ipo' ? Math.max(this.#money() / m.params.coinsPerDepth, m.params.leastDepth) : m.k,
+        checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: m.accounts.size, money: this.#money(), depth,
         rules: { startCash: P.startCash, fee: P.fee, maxShares: P.capShares, earnStar: P.earnStar, earnWin: P.earnWin, sellFlop: P.sellFlop, sellDisaster: P.sellDisaster, marks: marks(), maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
         ...(m.halt && { paused: m.halt }), matches: locks(m).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)),
         swaps: [...m.swaps.values()].filter((w) => w.status === 'running').map((w) => ({ team: w.teamId, out: w.outId, in: w.inId, done: w.done / w.slices.length })) };
@@ -412,15 +417,15 @@ export class Service {
       const p = by.get(key), { k, F } = lineOf(m, s), value = short ? l.locked - coverCost(s.R, k, F, l.n) : sellQuote(s.R, k, F, l.n).coins;
       p.value += value; p.cost += l.cost; p.locked += l.locked;
       let row = p.players.find((x) => x.id === l.stockId);
-      if (!row) p.players.push((row = { id: l.stockId, name: s.label || s.name, shares: 0, value: 0, cost: 0, closesAtPrice: null }));
-      row.shares += l.n / U; row.value += value; row.cost += l.cost;
+      if (!row) p.players.push((row = { id: l.stockId, name: s.label || s.name, shares: 0, value: 0, cost: 0, locked: 0, price: this.#price(s), line: [k, F], closesAtPrice: null }));
+      row.shares += l.n / U; row.value += value; row.cost += l.cost; row.locked += l.locked;
       if (short) row.closesAtPrice = Math.min(row.closesAtPrice ?? Infinity, liquidationPrice(m, l));
     }
-    return [...by.values()].map((p) => ({ ...p, profit: coins(p.value - p.cost), value: coins(p.value), cost: coins(p.cost), locked: coins(p.locked), closesAtPrice: p.target === 'stock' ? p.players[0].closesAtPrice : null, players: p.players.map(({ cost, ...x }) => ({ ...x, value: coins(x.value), profit: coins(x.value - cost) })) }));
+    return [...by.values()].map((p) => ({ ...p, profit: coins(p.value - p.cost), value: coins(p.value), cost: coins(p.cost), locked: coins(p.locked), closesAtPrice: p.target === 'stock' ? p.players[0].closesAtPrice : null, players: p.players.map(({ cost, ...x }) => ({ ...x, value: coins(x.value), locked: coins(x.locked), profit: coins(x.value - cost) })) }));
   }
   me(id) {
     const a = this.m.accounts.get(id) || bad('No such account.'), value = accountValue(this.m, id);
-    return { ...this.#who(id), cash: coins(a.cash), value: coins(value), earned: coins(a.earned || 0), frozen: a.frozen, rank: this.#live().season.find((r) => r.accountId === id)?.rank ?? null, positions: this.#positions(id),
+    return { ...this.#who(id), cash: coins(a.cash), value: coins(value), earned: coins(a.earned || 0), frozen: a.frozen, rank: this.#live().season.find((r) => r.accountId === id)?.rank ?? null, positions: this.#positions(id), swapping: coins([...this.m.swaps.values()].reduce((t, w) => t + (w.proceeds?.[id] || 0), 0)),
       recaps: this.closed.length ? ((has) => this.closed.map((c) => c.id).filter((c) => has.has(c)))(new Set(this.store.recapsOf(id))) : [], pledges: accountPledges(this.m, id).map((p) => ({ target: p.target, id: p.targetId, coins: coins(p.coins) })), trades: this.log.filter((t) => t.accountId === id).slice(-30).reverse().map((t) => this.#trade(t)) };
   }
   /** Your own wallet history, newest first: { lines, older }. `older` goes back in as `part`. */

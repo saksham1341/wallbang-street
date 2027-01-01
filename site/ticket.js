@@ -1,5 +1,5 @@
 // The one order form: a paper slip for buying, selling, shorting, closing a short, and investing in an IPO.
-import { h, fill, link, coins, cash, price, shares, percent, signed, count, typed, change, inWords, dayTime, pledgeMax, ipoPrices, projected, teamGain, projectedTeam } from './lib.js';
+import { h, fill, link, coins, cash, price, shares, percent, signed, count, typed, change, inWords, dayTime, pledgeMax, ipoPrices, projected, ownGain, projectedTeam } from './lib.js';
 import { state, now, on, thing, nameOf, playersOf, loadMe, loadMarket, setMe } from './store.js';
 import { post } from './api.js';
 import { OrderSender, Quoter } from './order.js';
@@ -75,8 +75,8 @@ function tradeForm(target, x, wish, preset) {
     show();
   });
   const requote = () => { const b = body(); if (b) form.classList.add('asking'); else { quote = null; form.classList.remove('asking'); } quoter.change(b); };
-  let later; // the price moved while the slip is open: check again, not more than every two seconds
-  const off = on((what, d) => { if (what !== 'prices' || later || sender.busy) return; const hit = target === 'team' ? d.team.has(x.id) : d.stock.has(x.id); if (hit) later = setTimeout(() => { later = null; if (!sender.busy && !unsure) requote(); }, 2000); });
+  let later; // the price moved while the slip is open: check again, not more than every six seconds
+  const off = on((what, d) => { if (what !== 'prices' || later || sender.busy) return; const hit = target === 'team' ? d.team.has(x.id) : d.stock.has(x.id); if (hit) later = setTimeout(() => { later = null; if (!sender.busy && !unsure) requote(); }, 6000); });
   stop = () => { off(); quoter.stop(); clearTimeout(later); };
 
   function setCoins(c) { value = c === '' ? '' : String(c); problem = null; const i = ask.querySelector('input'); if (i && i.value !== value) i.value = value; quote = null; requote(); show(); }
@@ -188,6 +188,8 @@ function done(memo, r) {
 function pledgeForm(target, x) {
   const m = state.market, me = state.me, main = m.phase === 'ipo', players = target === 'team' ? x.players : [x.id];
   const was = me.pledges.find((p) => p.target === target && p.id === x.id)?.coins || 0, ends = main ? m.dates.ipoEnd : Math.min(...players.map((id) => state.stocks.get(id).closesAt || Infinity));
+  /** Your coins in one player, alone and through the team. */
+  const mineIn = (id) => me.pledges.reduce((t, p) => t + (p.target === 'stock' ? (p.id === id ? p.coins : 0) : ((on) => (on.includes(id) ? p.coins / on.length : 0))(playersOf(p.id))), 0);
   const locked = () => main && now() >= m.dates.pledgesLock;
   const max = pledgeMax({ cash: me.cash, pledges: me.pledges, target, id: x.id });
   let value = was ? String(was) : '', busy = false, problem = null;
@@ -207,8 +209,9 @@ function pledgeForm(target, x) {
 
   function show() {
     const c = typed(value), diff = c - was, add = c > 0 ? diff : 0;
-    const gain = target === 'team' && m.depth ? teamGain(players.map((id) => Math.max(0, state.stocks.get(id).pledged + add / players.length)), m) : 0;
-    soFar.hidden = !m.depth || (target === 'team' && !(gain > 0)); fill(soFar, soFar.hidden ? null : target === 'team' ? projectedTeam(gain) : projected(ipoPrices(x.pledged + add, m)));
+    // everything of yours in these players, with what is typed now in place of what this investment was
+    const gain = m.depth && c > 0 ? ownGain(players.map((id) => { const s = state.stocks.get(id), all = Math.max(0, s.pledged + add / players.length); return [all, Math.min(all, mineIn(id) + add / players.length)]; }), m) : x.gain;
+    soFar.hidden = !m.depth || (target === 'team' && !(gain >= 0.005)); fill(soFar, soFar.hidden ? null : target === 'team' ? projectedTeam(gain) : projected(ipoPrices(x.pledged + add, m), gain));
     fill(out, c > 0 && diff !== 0 ? h('p', was ? (diff > 0 ? `Adds ${coins(diff)} coins.` : `Frees up ${coins(-diff)} coins.`) : target === 'team' ? ['Each player gets ', h('b', money(coins(c / players.length)))] : [`${inWords(ends - now())} to change your mind.`]) : h('p.quiet', was ? '' : ''));
     const less = c < was && locked();
     fill(oops, less ? h('p', 'You can only add coins this close to the end.') : problem && [h('p', problem.message), problem.max >= 1 && Math.floor(problem.max) !== c ? h('button.small', { type: 'button', onclick: () => put(Math.floor(problem.max)) }, `Use ${coins(Math.floor(problem.max))} instead`) : null]);

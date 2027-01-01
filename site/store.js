@@ -1,6 +1,6 @@
 // What the page knows: the market, the user, and whether prices are live. Pages listen with on().
 import { get, Live } from './api.js';
-import { api, learnColours } from './lib.js';
+import { api, learnColours, revalue } from './lib.js';
 
 const listeners = new Set();
 export const on = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -36,6 +36,7 @@ export function loadMarket() {
 export const refreshIfOld = (ms = 45_000) => (state.market && Date.now() - state.loadedAt > ms ? loadMarket().catch(() => {}) : null);
 
 export async function loadMe() {
+  asked = Date.now();
   try { state.me = await get(api('me')); } catch (e) {
     if (e.network || e.status >= 500) { tell('me'); throw e; }
     state.me = null;
@@ -47,16 +48,16 @@ export function setMe(part) { if (state.me) { Object.assign(state.me, part); tel
 
 const live = new Live({
   onPrices({ prices, teams, money, matches }) {
-    if (matches) { state.market.matches = matches; watchClock(); tell('market'); return; }
+    if (matches) { myResults(state.market.matches || [], matches); state.market.matches = matches; watchClock(); tell('market'); return; }
     if (money != null) state.market.money = money;
-    const changed = { stock: new Map(), team: new Map() };
+    const changed = { stock: new Map(), team: new Map(), mine: myPrices(prices) };
     for (const [map, news, key, out] of [[state.stocks, prices, 'price', changed.stock], [state.teams, teams, 'level', changed.team]]) {
       for (const [id, v] of Object.entries(news || {})) { const x = map.get(id); if (!x || x.status === 'ipo') continue; out.set(id, Math.sign(v - x[key])); x[key] = v; if (x.was) x.change24h = v / x.was - 1; }
     }
     tell('prices', changed);
   },
   onState(s, again) {
-    if (s === 'open') { clearTimeout(live.grace); live.grace = null; if (state.link !== 'ok') { state.link = 'ok'; tell('link'); } if (again) loadMarket().catch(() => {}); }
+    if (s === 'open') { clearTimeout(live.grace); live.grace = null; if (state.link !== 'ok') { state.link = 'ok'; tell('link'); } if (again) { loadMarket().catch(() => {}); if (state.me?.positions.length) askSoon(spread(500, 5000)); } }
     else live.grace ??= setTimeout(() => { state.link = 'lost'; tell('link'); }, 2500); // short blips stay silent
   },
 });
@@ -69,11 +70,23 @@ function watchClock() {
   const again = () => loadMarket().catch(() => { alarm = setTimeout(again, 15_000); });
   if (next && next - now() < 20 * 864e5) alarm = setTimeout(again, next - now() + 1500 + Math.random() * 4000);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIfOld(60_000); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; refreshIfOld(60_000); if (state.me?.positions.length && Date.now() - asked > CHECK) askSoon(0); });
 
-let fresh = 0, asking = null;
-/** Your own prices moved: ask for fresh totals, at most every 20 seconds. */
-export function mineMoved(changed) {
-  if (asking || !state.me?.positions.some((p) => p.players.some((q) => changed.stock.has(q.id)))) return;
-  asking = setTimeout(() => { asking = null; fresh = Date.now(); if (!document.hidden) loadMe().catch(() => {}); }, Math.max(1500, 20_000 - (Date.now() - fresh)));
+/* Your totals follow the live prices here in the page. The server is asked again only when something else may have changed. */
+const CHECK = 5 * 60_000;
+let asked = 0, asking = null;
+/** Ask for your totals in `ms`, unless that is already about to happen; a hidden page asks when it is looked at again. */
+function askSoon(ms) { asking ??= setTimeout(() => { asking = null; if (state.me && !document.hidden) loadMe().catch(() => {}); }, ms); }
+const spread = (from, to) => from + Math.random() * (to - from); // so that everyone watching doesn't ask at once
+/** New prices for what you own: the totals, and a check with the server now and then, or when a short has just closed by itself. */
+function myPrices(prices) {
+  if (!state.me || !prices || !revalue(state.me, prices)) return false;
+  const closed = state.me.positions.some((p) => p.players.some((q) => q.closesAtPrice && q.price >= q.closesAtPrice));
+  if (closed && Date.now() - asked > 20_000) askSoon(1500); else if (Date.now() - asked > CHECK) askSoon(spread(0, 20_000));
+  return true;
+}
+/** A match you have a stake in is over: it paid you, or changed your players' prices. */
+function myResults(before, after) {
+  const over = before.filter((x) => x.at <= now() && !after.some((y) => y.id === x.id)).flatMap((x) => x.teams);
+  if (over.length && state.me?.positions.some((p) => p.players.some((q) => over.includes(state.stocks.get(q.id)?.team)))) askSoon(spread(1000, 10_000));
 }

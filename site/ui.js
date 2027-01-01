@@ -1,5 +1,5 @@
 // The pieces every page shares: cards, chips, countdowns, faces, trade lines.
-import { h, fill, link, coins, price, change, count, countdown, teamLook, nameColour, avatarUrl, isThin, groupTrades, tradeWords, ago, ipoPrices, teamGain, percent, signed } from './lib.js';
+import { h, fill, link, coins, price, change, count, countdown, teamLook, nameColour, avatarUrl, isThin, groupTrades, tradeWords, ago, ipoPrices, percent, signed } from './lib.js';
 import { state, now, nameOf, thing, matchFor } from './store.js';
 import { openTicket } from './ticket.js';
 
@@ -16,7 +16,10 @@ export function live(spec, target, id, paint) {
   el.live = { target, id, draw }; draw();
   return el;
 }
+/** An element with something of yours in it, which repaints itself when prices change what that is worth. */
+export function yours(spec, paint) { const el = h(spec, { class: 'yours' }); el.yours = () => paint(el); el.yours(); return el; }
 export function onPrices(changed) {
+  if (changed.mine) for (const el of document.querySelectorAll('.yours')) el.yours();
   for (const el of document.querySelectorAll('.live')) {
     const { target, id, draw } = el.live, dir = changed[target].get(id);
     if (dir === undefined) continue;
@@ -40,19 +43,18 @@ export const thin = (x) => (isThin(x) ? h('span.thin', 'Thinly held') : null);
 const PERSON = 'M8 1.200a3.400 3.400 0 1 1 0 6.800 3.400 3.400 0 0 1 0-6.800ZM1.500 15c0-3.600 2.800-5.600 6.500-5.600s6.500 2 6.500 5.600Z';
 /** How many people are in: a small figure and the number. */
 export const investors = (n) => h('span.people', { title: count(n, 'investor') }, h('svg:svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, h('svg:path', { d: PERSON })), coins(n), h('span.sr', n === 1 ? ' investor' : ' investors'));
-/** The projected listing gain while an IPO runs; nothing for those nobody is in. */
-export const gainOf = (target, x) => (!state.market.depth ? 0 : target === 'team' ? teamGain(x.players.map((id) => state.stocks.get(id)?.pledged || 0), state.market) : ((p) => p.lists / p.pay - 1)(ipoPrices(x.pledged, state.market)));
+/** The projected listing gain while an IPO runs; nothing where there is none. */
 export const gainChip = (gain) => gain >= 0.005 && h('span.proj', { title: 'Projected listing gain' }, h('span.sr', 'projected listing gain '), `▲ ${percent(gain)}`);
 /** Your own gain or loss in this player (on their own and through teams) or team; null without a stake. */
 function stake(target, id) {
   const mine = (state.me?.positions || []).flatMap((p) => (target === 'team' ? (p.target === 'team' && p.id === id ? [p] : []) : p.players.filter((q) => q.id === id)));
   return mine.length ? mine.reduce((t, p) => t + p.profit, 0) : null;
 }
-function stakeLine(target, id) {
-  const gain = stake(target, id), dir = gain > 0.005 ? 'up' : gain < -0.005 ? 'down' : 'flat';
-  return gain != null && h('p.stake', h('span', 'You'), h('b', { class: dir }, `${{ up: '▲ ', down: '▼ ', flat: '' }[dir]}${signed(gain)}`, h('span.sr', ' coins')));
-}
-const listing = (x) => { const at = state.market.depth ? ipoPrices(x.pledged, state.market) : null; return at && [h('span.quiet', 'Projected listing'), h('div.pair', h('span.price', coin(), price(at.lists)), gainChip(at.lists / at.pay - 1)), h('div.pair.quiet', h('span', 'IPO price'), h('b', price(at.pay)))]; };
+const way = (gain) => (gain > 0.005 ? 'up' : gain < -0.005 ? 'down' : 'flat'), ARROW = { up: '▲ ', down: '▼ ', flat: '' };
+const stakeLine = (target, id) => stake(target, id) != null && h('p.stake', h('span', 'You'), yours('b', (el) => { const gain = stake(target, id) ?? 0, dir = way(gain); el.className = `yours ${dir}`; fill(el, ARROW[dir], signed(gain), h('span.sr', ' coins')); }));
+/** A holding's gain or loss so far. */
+export const gainLine = (p) => yours('span', (el) => { const dir = way(p.profit); el.className = `yours move ${dir}`; fill(el, ARROW[dir], signed(p.profit), ' coins'); });
+const listing = (x) => { const at = state.market.depth ? ipoPrices(x.pledged, state.market) : null; return at && [h('span.quiet', 'Projected listing'), h('div.pair', h('span.price', coin(), price(at.lists)), gainChip(x.gain)), h('div.pair.quiet', h('span', 'IPO price'), h('b', price(at.pay)))]; };
 const invested = (x) => h('div.pair.sums', h('span.money', { title: 'Coins invested' }, coin(), coins(x.pledged), h('span.sr', ' coins invested')), investors(x.holders));
 
 const long = (name) => (name.length > 12 ? 'xlong' : name.length > 9 ? 'long' : '');
@@ -93,7 +95,7 @@ export function teamCard(t) {
   return h('article.card.wide',
     h('a.cover', { href: link('team', t.id), 'data-k': `t:${t.id}` }, block('div.top', t.name, h('span.team', t.region), h('h3', { class: long(t.name) }, t.name))),
     h('div.body',
-      t.level == null ? [h('div.pair', h('span.quiet', 'Projected listing gain'), gainChip(gainOf('team', t))), invested(t)] : [h('div.pair', livePrice('team', t.id), liveMove('team', t.id, 'today')), stakeLine('team', t.id)],
+      t.level == null ? [t.gain >= 0.005 && h('div.pair', h('span.quiet', 'Projected listing gain'), gainChip(t.gain)), invested(t)] : [h('div.pair', livePrice('team', t.id), liveMove('team', t.id, 'today')), stakeLine('team', t.id)],
       h('p.names', t.players.map((id) => nameOf('stock', id)).join(' · ')),
       matchFor(t.id)?.on ? h('p.foot', h('span.playing', 'In a match')) : t.level != null && isThin(t) ? h('p.foot', thin(t)) : null,
       can && goButton('team', t, can)));

@@ -157,7 +157,47 @@ export function ipoPrices(pledged, { depth, rules: { floor } }) {
   const x = pledged / depth / floor;
   return { pay: x > 1e-6 ? pledged / depth / Math.log1p(x) : floor, lists: floor * (1 + Math.max(0, x)) };
 }
-export const projected = ({ pay, lists }) => [h('span', 'Projected'), h('span', 'IPO ', h('b', price(pay))), h('span', 'Listing ', h('b', price(lists))), h('span.up', `▲ ${percent(lists / pay - 1)}`)];
-/** A team is its players, with equal coins in each: its gain is the average of theirs. `pledged`: what is in each player. */
-export const teamGain = (pledged, m) => (pledged.length ? pledged.reduce((t, c) => { const { pay, lists } = ipoPrices(c, m); return t + lists / pay - 1; }, 0) / pledged.length : 0);
-export const projectedTeam = (gain) => [h('span', 'Projected'), h('span.up', `▲ ${percent(gain)}`)];
+/**
+ * What the investors holding `stakes` of a player's `pledged` coins gain when it lists: each sells only their own shares, and that pushes
+ * the price back down. So someone alone in a player gains nothing, and a small part of a big crowd nearly the whole step up to the listing price.
+ * Stakes are whole; returns the coins they would come to.
+ */
+export function soldFor(pledged, stakes, m) {
+  const { lists } = ipoPrices(pledged, m), all = m.depth * lists, floor = m.rules.floor;
+  return pledged > 0 ? stakes.reduce((t, c) => t + all * -Math.expm1(Math.log(floor / lists) * (c / pledged)), 0) : 0;
+}
+/** Your own gain: `parts` is [[all coins in the player, yours among them], ...], one for each player you would be in. */
+export function ownGain(parts, m) {
+  const put = parts.reduce((t, [, c]) => t + c, 0);
+  return put > 0 ? Math.max(0, parts.reduce((t, [all, c]) => t + (c > 0 ? soldFor(all, [c], m) : 0), 0) / put - 1) : 0;
+}
+const gained = (gain) => gain >= 0.005 && h('span.up', `▲ ${percent(gain)}`);
+export const projected = ({ pay, lists }, gain) => [h('span', 'Projected'), h('span', 'IPO ', h('b', price(pay))), h('span', 'Listing ', h('b', price(lists))), gained(gain)];
+export const projectedTeam = (gain) => [h('span', 'Projected'), gained(gain)];
+
+/* ---------- what you own, at live prices ---------- */
+/** What closing a holding of this size would give at this price, its own push on the price included, as the server works it out. */
+function closing({ shares: n, price: p, line: [k, F] }, short) { return short ? k * p * Math.expm1(n / k) : Math.min(k * (p - F), -k * p * Math.expm1(-n / k)); }
+/**
+ * Puts new prices ({ stockId: price }) into `me`: each holding's worth and profit, and the total. False when none of them is theirs.
+ * Shares held in one player alone and through teams count together in the total, because they would all be sold into the same price.
+ */
+export function revalue(me, prices) {
+  let mine = false;
+  for (const p of me.positions) for (const q of p.players) if (prices[q.id] != null && prices[q.id] !== q.price) { q.price = prices[q.id]; mine = true; }
+  if (!mine) return false;
+  const all = new Map();
+  me.value = me.cash + me.swapping + me.pledges.reduce((t, p) => t + p.coins, 0);
+  for (const p of me.positions) {
+    const short = p.side === 'short'; p.value = 0;
+    for (const q of p.players) {
+      const cost = q.value - q.profit, key = `${p.side}:${q.id}`;
+      q.value = short ? q.locked - closing(q, true) : closing(q, false); q.profit = q.value - cost;
+      p.value += q.value; me.value += q.locked;
+      if (all.has(key)) all.get(key).shares += q.shares; else all.set(key, { ...q, short });
+    }
+    p.profit = p.value - p.cost;
+  }
+  for (const q of all.values()) me.value += closing(q, q.short) * (q.short ? -1 : 1);
+  return true;
+}

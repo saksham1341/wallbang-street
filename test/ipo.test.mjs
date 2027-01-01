@@ -120,8 +120,12 @@ test('the prices shown during the IPO are the ones it closes at', async () => {
   for (const [id, n] of [['a', 15300], ['b', 63]]) { const at = ipoPrices(n, { depth: m.k, rules: { floor: 10 } }), s = m.stocks.get(id); near(at.pay, s.issuePrice, 0.001); near(at.lists, s.openPrice, 0.001); }
   assert.deepEqual(ipoPrices(0, { depth: 150, rules: { floor: 10 } }), { pay: 10, lists: 10 });
 });
-test('the gain shown on a team is what equal coins in its players would gain', async () => {
-  const { teamGain } = await import('../site/lib.js'), T = ['a', 'b', 'c', 'd', 'e'], m = ipoMarket(T, 6, { T }); pledge(m, 0, 'T', 2500, T0, 'team'); for (let i = 1; i < 6; i++) pledge(m, i, 'a', 2000);
-  closeIpo(m, season.ipoEnd); const shown = teamGain([10500, 500, 500, 500, 500], { depth: m.k, rules: { floor: 10 } });
-  near(shown, T.reduce((t, id) => t + (leg(m, `u0|${id}|T`).n / U) * m.stocks.get(id).openPrice, 0) / 2500 - 1, 0.001); assert.equal(teamGain([], { depth: 150, rules: { floor: 10 } }), 0);
+test('the listing gain shown is what investors get for their own shares: nothing alone, more the smaller the part', async () => {
+  const { ownGain, soldFor } = await import('../site/lib.js'), T = ['a', 'b', 'c', 'd', 'e'], m = ipoMarket([...T, 'solo'], 7, { T }), put = { u0: 2500, u6: 3000 };
+  pledge(m, 0, 'T', 2500, T0, 'team'); for (let i = 1; i < 6; i++) pledge(m, i, 'a', 2000); pledge(m, 6, 'solo', 3000); closeIpo(m, season.ipoEnd); const at = { depth: m.k, rules: { floor: 10 } };
+  const real = (who, ids) => ids.reduce((t, id) => { const s = m.stocks.get(id), l = leg(m, `${who}|${id}|T`) ?? leg(m, `${who}|${id}|`); return t + (l ? sellQuote(s.R, m.k, 10, l.n).coins / U : 0); }, 0);
+  near(ownGain([[10500, 500], [500, 500], [500, 500], [500, 500], [500, 500]], at), real('u0', T) / put.u0 - 1, 0.001);
+  near(ownGain([[10500, 2000]], at), real('u1', ['a']) / 2000 - 1, 0.001); near(ownGain([[3000, 3000]], at), 0, 1e-9); near(real('u6', ['solo']), 3000, 0.01);
+  near(soldFor(10500, [500, 2000, 2000, 2000, 2000, 2000], at), real('u0', ['a']) + 5 * real('u1', ['a']), 0.01);
+  const by = [1, 2, 5, 50].map((n) => ownGain([[10000, 10000 / n]], at)); assert.ok(by.every((x, i) => !i || x > by[i - 1])); assert.equal(ownGain([], at), 0); assert.equal(soldFor(0, [], at), 0);
 });

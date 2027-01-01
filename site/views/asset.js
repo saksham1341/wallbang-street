@@ -1,9 +1,9 @@
 // A player's page and a team's page: price, line, what you hold, what others did.
-import { h, fill, link, api, coins, price, signed, percent, count, calendarTeam, dayTime, resultWords, ipoPrices, projected, teamGain, projectedTeam } from '../lib.js';
+import { h, fill, link, api, coins, price, signed, percent, count, calendarTeam, dayTime, resultWords, ipoPrices, projected, projectedTeam } from '../lib.js';
 import { state, now, thing, nameOf, matchFor } from '../store.js';
 import { get } from '../api.js';
 import { chart } from '../chart.js';
-import { block, live, livePrice, liveMove, moveChip, openFor, actButton, thin, feed, clock, coin, money, note, badge, teamName, emptyState, repaint, loginButton } from '../ui.js';
+import { block, live, livePrice, liveMove, moveChip, yours, gainLine, openFor, actButton, thin, feed, clock, coin, money, note, badge, teamName, emptyState, repaint, loginButton } from '../ui.js';
 
 export const player = (root, { id }) => page(root, 'stock', id);
 export const team = (root, { id }) => page(root, 'team', id);
@@ -28,7 +28,7 @@ function page(root, target, id) {
     const held = state.me?.positions.find((p) => p.target === target && p.id === id), pledge = state.me?.pledges.find((p) => p.target === target && p.id === id), who = isTeam ? 'the team' : x.name;
     const closes = isTeam ? x.players.map((p) => state.stocks.get(p)?.closesAt).find(Boolean) : x.closesAt;
     const big = m.phase === 'soon' ? h('div.now', h('h2', 'Not open yet')) : ipo
-      ? h('div.now', h('span.quiet', 'Invested so far'), h('b.huge', coin(), coins(x.pledged)), h('span.quiet', count(x.holders, 'investor')), m.depth && x.pledged > 0 && h('div.facts', isTeam ? projectedTeam(teamGain(x.players.map((p) => state.stocks.get(p)?.pledged || 0), m)) : projected(ipoPrices(x.pledged, m))))
+      ? h('div.now', h('span.quiet', 'Invested so far'), h('b.huge', coin(), coins(x.pledged)), h('span.quiet', count(x.holders, 'investor')), m.depth && x.pledged > 0 && h('div.facts', isTeam ? x.gain >= 0.005 && projectedTeam(x.gain) : projected(ipoPrices(x.pledged, m), x.gain)))
       : h('div.now', h('span.quiet', isTeam ? 'Team level (started at 100)' : 'Price per share'), livePrice(target, id, 'b.huge'), liveMove(target, id, 'today'));
     const buttons = can === 'pledge' ? actButton(target, x, pledge ? `Change my investment (${coins(pledge.coins)})` : isTeam ? 'Invest in team' : 'Invest', { cls: 'btn big' })
       : can === 'trade' ? (!held ? [actButton(target, x, isTeam ? 'Buy team' : 'Buy', { side: 'buy', cls: 'btn big' }), actButton(target, x, isTeam ? 'Short team' : 'Short', { side: 'short', cls: 'btn big short' })]
@@ -37,7 +37,7 @@ function page(root, target, id) {
     const mixed = !isTeam && can === 'trade' && held?.side !== 'short' ? state.me?.positions.find((p) => p.target === 'team' && p.players.some((q) => q.id === id)) : null;
     repaint(act, h('div.actcard', big, h('div.actions', buttons), why && h('p.quiet', why),
       m.phase === 'live' && ipo && closes && h('div.listing', h('p', h('b', 'New on the market. '), 'IPO open now.'), clock(closes, 'IPO closes in')),
-      held && h('div.held', { class: held.side }, h('span.tagline', held.side === 'long' ? 'You own' : 'Your short'), h('b', money(coins(held.value))), h('span', { class: `move ${held.profit < 0 ? 'down' : held.profit > 0 ? 'up' : 'flat'}` }, `${held.profit < 0 ? '▼' : held.profit > 0 ? '▲' : ''} ${signed(held.profit)} coins`),
+      held && h('div.held', { class: held.side }, h('span.tagline', held.side === 'long' ? 'You own' : 'Your short'), yours('b', (el) => fill(el, money(coins(held.value)))), gainLine(held),
         held.closesAtPrice && h('p.quiet', `Closes by itself if the price hits ${price(held.closesAtPrice)}.`)),
       mixed && h('p.quiet', `You’re also ${mixed.side === 'long' ? 'holding' : 'short on'} ${who} through ${nameOf('team', mixed.id)}.`),
       m.phase === 'live' && !ipo && h('div.facts', h('span', count(x.holders, 'holder')), !isTeam && x.issuePrice && h('span', `IPO price ${price(x.issuePrice)}`), !isTeam && h('span', x.shorted > 0.0005 ? `${percent(x.shorted)} of shares shorted` : 'No haters yet'), thin(x))));

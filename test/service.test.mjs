@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { Service } from '../src/service.mjs';
 import { nodeSql } from '../src/store.mjs';
-import { scalars, TABLES, checkInvariants } from '../src/engine/state.mjs';
+import { scalars, TABLES, checkInvariants, transact } from '../src/engine/state.mjs';
 import { season as S } from '../src/engine/params.mjs';
-import { U } from './helpers.mjs';
+import { U, near, rng } from './helpers.mjs';
+import { revalue } from '../site/lib.js';
+import { playMatch } from '../src/engine/company.mjs';
 
 const HOUR = 36e5, five = (t) => Array.from({ length: 5 }, (_, i) => ({ id: `${t}${i}`, name: `${t}-${i}` }));
 const TEAMS = [{ team: 'A', region: 'EMEA', players: five('a') }, { team: 'B', region: 'China', players: five('b') }];
@@ -95,4 +97,33 @@ test('the money in the market: what is invested during the IPO, what the players
   const o = opened(), was = o.s.market().money; assert.ok(was > 100_000, `${was}`);
   o.s.order('0', buy()); const now = o.s.market().money; assert.ok(now > was + 90 && now <= was + 100, `${now - was}`);
   o.s.flush(); assert.equal(o.sent.findLast((m) => m.type === 'prices').money, now);
+});
+test('the page works out what you own from live prices alone, as the server does (which rounds to cents)', () => {
+  const { s, sent } = opened(), r = rng(7), page = new Map(), targets = [['stock', 'a0'], ['stock', 'a1'], ['stock', 'b0'], ['stock', 'b3'], ['team', 'A'], ['team', 'B']];
+  // two players on a curve of their own, as after matches
+  transact(s.m, () => playMatch(s.m, { a0: { result: 'star', won: true }, a1: { result: 'disaster', won: false }, b0: { result: 'flop', won: false } }));
+  for (const id of ['new1', 'new2']) s.login({ id, name: id });
+  for (const [i, o] of [['1', { target: 'team', id: 'A' }], ['1', {}], ['new1', { target: 'team', id: 'B', side: 'short' }], ['new2', { side: 'short', id: 'b3' }]].entries()) s.order(o[0], buy({ coins: 60, clientId: `s${i}`, ...o[1] }));
+  for (const who of ['new1', 'new2', '1', '2', '3', '4', '5']) page.set(who, structuredClone(s.me(who)));
+  s.flush(); sent.length = 0;
+  let done = 0, updates = 0;
+  for (let i = 0; i < 400; i++) { // people 10 to 29 trade, the others only watch
+    const [target, id] = targets[Math.floor(r() * targets.length)], side = ['buy', 'buy', 'sell', 'short', 'cover'][Math.floor(r() * 5)];
+    try { s.order(`${10 + Math.floor(r() * 20)}`, { target, id, side, clientId: `r${i}`, ...(['buy', 'short'].includes(side) ? { coins: 20 + Math.floor(r() * 700) } : { fraction: r() < 0.5 ? 1 : 0.4 }) }); done++; } catch (e) { assert.ok(e.code, e); }
+    s.flush();
+    for (const m of sent.splice(0)) for (const me of page.values()) if (revalue(me, m.prices)) updates++;
+    for (const [who, me] of page) {
+      const real = s.me(who); near(me.value, real.value, 0.03);
+      assert.equal(me.positions.length, real.positions.length);
+      me.positions.forEach((p, j) => { const q = real.positions[j]; near(p.value, q.value, 0.03); near(p.profit, q.profit, 0.03); p.players.forEach((x, n) => { near(x.value, q.players[n].value, 0.03); near(x.profit, q.players[n].profit, 0.03); }); });
+    }
+  }
+  assert.ok(done > 150 && updates > 1000, `${done} orders, ${updates} updates`);
+  assert.equal(revalue(page.get('1'), { nobody: 5 }), false);
+});
+test('the market shows no listing gain on a player with one investor', () => {
+  const b = boot(), s = b.make(); s.seed(TEAMS); for (const id of ['1', '2', '3']) s.login({ id, name: id });
+  s.pledge('1', { target: 'stock', id: 'a0', coins: 5000 }); s.pledge('2', { target: 'stock', id: 'b0', coins: 5000 }); s.pledge('3', { target: 'stock', id: 'b0', coins: 4000 }); s.pledge('3', { target: 'team', id: 'B', coins: 1000 });
+  const of = (k, id) => s.market()[k].find((x) => x.id === id).gain; b.clock.t += 10_000;
+  assert.equal(of('stocks', 'a0'), 0); assert.equal(of('stocks', 'a1'), 0); assert.equal(of('teams', 'A'), 0); assert.ok(of('stocks', 'b0') > 0.1); assert.ok(of('teams', 'B') > 0.05 && of('teams', 'B') < of('stocks', 'b0')); assert.equal(of('stocks', 'b1'), 0);
 });
