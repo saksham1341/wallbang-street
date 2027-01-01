@@ -311,8 +311,9 @@ export class Service {
     return this.#memo(`market:${this.phase}`, 5000, () => {
       const m = this.m, day = this.store.hour(this.now() - DAY) || { prices: {}, teams: {} }, pledged = new Map(), fans = new Map(), holders = new Map(), backers = new Map();
       const add = (map, k, who) => { if (!map.has(k)) map.set(k, new Set()); map.get(k).add(who); };
-      for (const p of m.pledges.values()) { for (const [s, c] of p.split) { pledged.set(s, (pledged.get(s) || 0) + c); add(fans, s, p.accountId); } if (p.teamId) add(backers, p.teamId, p.accountId); }
-      for (const l of m.legs.values()) if (l.side === 'long') { add(holders, l.stockId, l.accountId); if (l.teamId) add(backers, l.teamId, l.accountId); }
+      const into = (s, who) => { const t = m.stocks.get(s).teamId; if (t) add(backers, t, who); }; // a team's are everyone in any of its players
+      for (const p of m.pledges.values()) { for (const [s, c] of p.split) { pledged.set(s, (pledged.get(s) || 0) + c); add(fans, s, p.accountId); into(s, p.accountId); } }
+      for (const l of m.legs.values()) if (l.side === 'long') { add(holders, l.stockId, l.accountId); into(l.stockId, l.accountId); }
       const stocks = [...m.stocks.values()].map((s) => {
         const p = this.#price(s), was = day.prices[s.id] ?? s.openPrice;
         return { id: s.id, name: s.label || s.name, team: s.teamId, region: m.teams.get(s.teamId)?.region ?? null, status: s.status, frozen: s.frozen, price: s.status === 'live' ? p : null, openPrice: s.openPrice || null, change24h: s.status === 'live' && was ? p / was - 1 : null,

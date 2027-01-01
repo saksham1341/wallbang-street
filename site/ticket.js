@@ -28,6 +28,7 @@ function shell(...kids) {
 }
 const head = (target, x, sub) => block('header.head', target === 'team' ? x.name : teamName(x), h('span.team', target === 'team' ? count(x.players.length, 'player') : teamName(x) || 'No team'), h('h2', { id: 'slip-title' }, x.name), h('p', sub));
 
+const inOf = (pledges) => { const stocks = new Set(pledges.flatMap((p) => (p.target === 'team' ? playersOf(p.id) : [p.id]))); return { stocks, teams: new Set([...stocks].map((id) => state.stocks.get(id)?.team).filter(Boolean)) }; };
 export function openTicket({ target, id, side }) {
   const x = thing(target, id);
   if (!x) return;
@@ -218,7 +219,8 @@ function pledgeForm(target, x) {
       const r = await post('/api/pledge', { target, id: x.id, coins: c }); // sets the total, so sending it twice is harmless
       x.pledged += c - was;
       if (target === 'team') for (const id of players) { const s = state.stocks.get(id); if (s) s.pledged += (c - was) / players.length; } else { const t = state.teams.get(x.team); if (t) t.pledged += c - was; }
-      if (!was && c) { x.holders += 1; if (target === 'team') for (const id of players) { const s = state.stocks.get(id); if (s && !me.pledges.some((p) => (p.target === 'stock' ? p.id === id : playersOf(p.id).includes(id)))) s.holders += 1; } }
+      const had = inOf(me.pledges), has = inOf(r.pledges); // whoever is in a player counts once for them and once for their team
+      for (const [map, a, b] of [[state.stocks, had.stocks, has.stocks], [state.teams, had.teams, has.teams]]) for (const id of new Set([...a, ...b])) { const y = map.get(id); if (y) y.holders += b.has(id) - a.has(id); }
       setMe(r);
       shell(head(target, x, `${coins(x.pledged)} invested so far`), h('div.form.done', { role: 'status' }, h('p.stamp.buy', c ? 'Invested' : 'Taken back'), h('p', c ? `${coins(c)} coins are riding on ${x.name}. ${cash(r.cash)} left to spend.` : `Your coins are back: ${cash(r.cash)} to spend.`),
         h('div.actions', h('button.btn.big', { type: 'button', onclick: () => dialog.close() }, 'Done'), h('a.btn.ghost', { href: link('portfolio'), onclick: () => dialog.close() }, 'See my investments'))));

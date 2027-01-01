@@ -171,3 +171,10 @@ test('until the IPO closes a team investment follows the lineup; money on a play
   const n = b.s.events({}).events.length; b.s.setRosters(l); assert.equal(b.s.events({}).events.length, n, 'nothing more to do'); assert.equal(b.s.admin('verify').same, true);
   b.clock.t = S.ipoEnd; b.s.tick(); assert.equal(b.s.me('1').positions.find((p) => p.target === 'team').players.length, 6);
 });
+test('a team counts everyone with coins in it or in any of its players, each once; those who left it no longer count for it', () => {
+  const b = boot(), T1 = (x = b.s.market()) => x.teams.find((t) => t.id === 'T1'); b.s.setRosters(copy()); b.clock.t = S.ipoStart + HOUR; for (const id of ['1', '2', '3', '4']) b.s.login({ id, name: `x${id}` });
+  const [p, q] = T1().players; b.s.pledge('1', { target: 'team', id: 'T1', coins: 500 }); b.s.pledge('1', { target: 'stock', id: p, coins: 50 }); b.s.pledge('2', { target: 'stock', id: p, coins: 50 }); b.s.pledge('2', { target: 'stock', id: q, coins: 50 }); b.s.pledge('3', { target: 'team', id: 'LOUD', coins: 50 });
+  b.clock.t += 6000; assert.equal(T1().holders, 2); const on = (id) => b.s.market().stocks.find((x) => x.id === id).holders; assert.deepEqual([on(p), on(q), on(T1().players[2])], [2, 2, 1], 'players count those who came through the team, once');
+  assert.ok(Array.isArray(b.s.pledge('3', { target: 'team', id: 'LOUD', coins: 60 }).pledges)); b.clock.t = S.ipoEnd; b.s.tick(); b.clock.t = S.open; b.s.tick(); assert.equal(T1().holders, 2);
+  b.s.order('4', { target: 'stock', id: q, side: 'buy', coins: 100, clientId: 'c1' }); b.clock.t += 6000; assert.equal(T1().holders, 3);
+});
