@@ -127,3 +127,9 @@ test('the market shows no listing gain on a player with one investor', () => {
   const of = (k, id) => s.market()[k].find((x) => x.id === id).gain; b.clock.t += 10_000;
   assert.equal(of('stocks', 'a0'), 0); assert.equal(of('stocks', 'a1'), 0); assert.equal(of('teams', 'A'), 0); assert.ok(of('stocks', 'b0') > 0.1); assert.ok(of('teams', 'B') > 0.05 && of('teams', 'B') < of('stocks', 'b0')); assert.equal(of('stocks', 'b1'), 0);
 });
+test('the check against the log minds what is there, not in which order, and finds a single millionth', () => {
+  const { s } = opened(); s.order('0', buy()); assert.equal(s.admin('verify').same, true);
+  s.m.params = Object.fromEntries(Object.entries(s.m.params).reverse()); assert.equal(s.admin('verify').same, true);
+  const a = s.m.accounts.get('0'); a.cash += 1; assert.equal(s.admin('verify').same, false); a.cash -= 1; assert.equal(s.admin('verify').same, true);
+  s.m.params = { ...s.m.params, fee: 0.02 }; assert.equal(s.admin('verify').same, false);
+});
