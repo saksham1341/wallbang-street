@@ -1,20 +1,19 @@
 // The questions on /how. The page shows them and the server describes them to search engines, from this one list.
 import { NAME } from './config.js';
-import { coins, percent, price, ipoPrices, ownGain } from './lib.js';
+import { coins, percent, price, ipoPrices, ownGain, matchEffect, effectText } from './lib.js';
 
 const utc = (t) => `${new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
 export function questions({ rules: r, depth, dates: d, checkpoints, season, google }) {
   const start = coins(r.startCash);
-  const up = (x) => `+${coins(x / 2)} coins, price +${coins(x / 2)}`, down = (x) => `Price −${percent(x)} or worse`;
+  const does = (result, won) => { const { pays, moves } = matchEffect({ result, won }, r); return effectText(pays, moves) || 'Nothing'; };
   return [
     { id: 'what', q: `What is ${NAME}?`, a: [`${NAME} is a free fan game: a stock market for Valorant esports, played with play money. You get ${start} coins, buy the pros and teams you believe in, and short the ones you don’t.`, 'It’s a fan project, not affiliated with Riot Games.'] },
     { id: 'money', q: 'Is any real money involved?', a: ['No. The coins are play money: you can’t buy them, cash them out or win prizes with them.'] },
-    { id: 'price', q: 'What makes a player’s price go up or down?', a: ['Buying pushes it up. Selling and shorting push it down.', 'Match results move it too: wins and big games send it up, a bad game in a loss crashes it.'] },
-    { id: 'results', q: 'What do match results do?', a: ['Team wins: you get paid for every share of its players.', 'Player pops off: you get paid big, even if the team loses.', 'Bad game in a loss: the price crashes.'],
+    { id: 'price', q: 'What makes a player’s price go up or down?', a: ['Buying pushes it up. Selling and shorting push it down.', 'Match results move it too: wins and good games send it up, bad games drop it.'] },
+    { id: 'results', q: 'What do match results do?', a: ['The player’s own game counts, win or lose. A team win pays extra on top.'],
       tables: [
-        { title: 'What you get per share', head: ['', 'Team won', 'Team lost'], rows: [
-          ['Popped off', up(r.earnStar + r.earnWin), up(r.earnStar)], ['Normal game', up(r.earnWin), 'Nothing'], ['Flop', up(r.earnWin), down(r.sellFlop)], ['Disaster', up(r.earnWin), down(r.sellDisaster)]],
-        notes: ['Flops and disasters hit expensive players harder.'] },
+        { title: 'What a match does', head: ['', 'Team won', 'Team lost'], rows: [['Popped off', 'star'], ['Normal game', 'quiet'], ['Flop', 'flop'], ['Disaster', 'disaster']].map(([name, k]) => [name, does(k, true), does(k, false)]),
+          notes: ['Price: against the price before the match. Wallet: what you’re paid, as a part of what your shares were worth.'] },
         r.marks && { title: 'K/D and ACS it takes', head: ['', 'Popped off', 'Flop', 'Disaster'],
           rows: Object.entries(r.marks).map(([role, m]) => [role[0].toUpperCase() + role.slice(1), ...['star', 'flop', 'disaster'].map((k) => `${m[k][0].toFixed(2)} / ${m[k][1]}`)]),
           notes: ['Popped off: both or higher. Flop and Disaster: both or lower. If one misses, the other can make up for it.', 'Counted over the whole match, for the role they played most. No stats on Liquipedia: only the win counts.'] },

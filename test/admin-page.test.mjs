@@ -68,15 +68,15 @@ test('a lock by hand: its own, over the schedule, off, and back; the source does
 const flat = (r) => [...TEAMS[0].players, ...TEAMS[1].players].map((p, i) => ({ id: p.id, result: r[i] ?? 'quiet' })), stats = (p) => ({ id: p.id, name: p.name, kills: 50, deaths: 25, acs: 290, agents: ['Sova'], won: true });
 test('a result by hand pays once, and the source does not pay it again', () => {
   const { s, clock, said } = boot(); s.setMatches([match()]); clock.t = S.open + 6 * HOUR; s.setMatches([match()]); s.admin('lock-match', { id: 'M1', ...why }); const was = picture(s.m), a0 = s.market().stocks[0].price;
-  s.admin('set-result', { id: 'M1', players: flat(['star']), score: [2, 1], ...why }); near(s.market().stocks[0].price, a0 + 22.5, 0.01); assert.deepEqual(s.market().matches, []); assert.equal(s.m.held, undefined); buy(s, '100', 'a1', 10); assert.ok(said.some((l) => /2:1/.test(l)));
+  s.admin('set-result', { id: 'M1', players: flat(['star']), score: [2, 1], ...why }); near(s.market().stocks[0].price, a0 * 1.3, 0.01); assert.deepEqual(s.market().matches, []); assert.equal(s.m.held, undefined); buy(s, '100', 'a1', 10); assert.ok(said.some((l) => /2:1/.test(l)));
   const r = s.stock('a0').results[0]; assert.equal(r.result, 'star'); assert.equal(r.won, true); assert.equal(s.stock('b0').results[0].won, false);
   const n = s.lastSeq; s.setMatches([match({ over: true, score: [2, 0], players: [...TEAMS[0].players.map(stats)] })]); assert.equal(s.lastSeq, n, 'not paid twice'); assert.throws(() => s.admin('set-result', { id: 'M1', players: flat([]), ...why }), /already/);
   s.admin('fix', { void: [n], ...why }); sound(s); assert.ok(was);
   const c = boot(), before = picture(c.s.m); c.s.admin('set-result', { teams: ['A', 'B'], players: flat(['disaster']), ...why }); sound(c.s, 1, before);
 });
 test('a wrong result corrected: the old one is undone, the new one counts, the source stays out of it', () => {
-  const { s, clock } = boot(); clock.t = S.open + 7 * HOUR; const before = s.market().stocks[0].price, over = match({ over: true, score: [2, 0], players: TEAMS[0].players.map(stats) }); s.setMatches([over]); const seq = s.lastSeq; near(s.market().stocks[0].price, before + 22.5, 0.01);
-  s.admin('set-result', { void: seq, players: flat(['flop']).slice(0, 5), score: [0, 2], ...why }); assert.ok(s.market().stocks[0].price < before); assert.ok(s.voids.has(seq)); assert.equal(s.stock('a0').results.length, 1); assert.equal(s.stock('a0').results[0].kills, 50);
+  const { s, clock } = boot(); clock.t = S.open + 7 * HOUR; const before = s.market().stocks[0].price, over = match({ over: true, score: [2, 0], players: TEAMS[0].players.map(stats) }); s.setMatches([over]); const seq = s.lastSeq; near(s.market().stocks[0].price, before * 1.3, 0.01);
+  s.admin('set-result', { void: seq, players: flat(['disaster']).slice(0, 5), score: [0, 2], ...why }); assert.ok(s.market().stocks[0].price < before); assert.ok(s.voids.has(seq)); assert.equal(s.stock('a0').results.length, 1); assert.equal(s.stock('a0').results[0].kills, 50);
   const n = s.lastSeq; s.setMatches([over]); assert.equal(s.lastSeq, n); sound(s);
   for (const b of [{ void: seq, players: flat([]) }, { void: 1, players: flat([]) }, { teams: ['A', 'B'], players: [{ id: 'zz', result: 'star' }] }, { teams: ['A', 'B'], players: [{ id: 'a0', result: 'great' }] }, { teams: ['A'], players: flat([]) }, { teams: ['A', 'B'], players: [] }, { teams: ['A', 'B'], players: flat([]), score: [1, 'x'] }]) assert.throws(() => s.admin('set-result', { ...b, ...why }), code('bad_request'));
 });
@@ -121,7 +121,7 @@ test('the IPO’s end, the start of trading and checkpoints move, to a time to c
 });
 test('every rule can change, within what the market can bear', () => {
   const { s } = boot(), r = s.desk('season').rules; assert.deepEqual(r.map((x) => x.key), RULES); for (const x of r) { assert.ok(Number.isFinite(x.value) && x.usual === params[x.key], x.key); assert.ok(x.usual >= x.least && x.usual <= x.most, x.key); assert.notDeepEqual(limitsOf(x.key), [0, 1e9], `${x.key} has limits`); }
-  for (const [key, value] of [['fee', 2], ['swapMaxTeams', -1], ['swapMaxTeams', 2.5], ['maintenance', 0.5], ['sellDisaster', 1], ['nope', 1], ['fee', -1]]) assert.throws(() => s.admin('set-rule', { key, value }), code('bad_request'), key);
+  for (const [key, value] of [['fee', 2], ['swapMaxTeams', -1], ['swapMaxTeams', 2.5], ['maintenance', 0.5], ['dropDisaster', 1], ['nope', 1], ['fee', -1]]) assert.throws(() => s.admin('set-rule', { key, value }), code('bad_request'), key);
   s.admin('set-rule', { key: 'fee', value: 0.02, ...why }); assert.equal(s.desk('season').rules.find((x) => x.key === 'fee').value, 0.02); sound(s, 1); assert.equal(s.m.params.fee, 0.01);
 });
 

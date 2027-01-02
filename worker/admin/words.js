@@ -9,17 +9,17 @@ export const KINDS = [
   ['halt-set,account-coins,account-frozen,account-excluded,stock-frozen,match-held,player-added,player-placed,player-named,player-relabelled,team-changed-by-hand,team-roster-held,roster-change-approved,swaps-paused,swaps-resumed,rule-changed,checkpoint-moved,season-moved,corrected,posted', 'Done by admins'],
   ['corrected', 'Fixes'], ['season-started,players-listed,ipo-closed,trading-opened,checkpoint-closed,checkpoint-moved,season-moved,season-ended,rule-changed', 'Season and rules'],
 ];
-export const RESULT = { star: 'Popped off', quiet: 'Quiet', flop: 'Flop', disaster: 'Disaster' };
+export const RESULT = { star: 'Popped off', quiet: 'Normal', flop: 'Flop', disaster: 'Disaster' };
 export const DATE = { ipoEnd: 'IPO closes', open: 'Trading opens', kickoff: 'Kickoff', seoul: 'Masters Seoul', cup1: 'Cup 1', valencia: 'Masters València', cup2: 'Cup 2', champions: 'Champions' };
 /** [name, unit]. '%' ones are kept as a part of 1. */
 export const RULE = {
   fee: ['Fee on a trade', '%'], maxMove: ['Most one buy or short moves a price', '%'], slippage: ['Price slip allowed', '%'], minOrder: ['Smallest order per player', 'coins'], capShares: ['Most of a player per person', '%'], alwaysAllowed: ['Position always allowed', 'coins'],
   maintenance: ['Short closes below, × cost', '×'], shortLimit: ['Most shorts, of shares held', '%'], shortDepth: ['Most shorts, of depth', '%'], maxShortLegs: ['Open shorts per person and player', ''], recallLimit: ['Shorts called back above', '%'],
-  earnStar: ['Popped off pays per share', 'coins'], earnWin: ['Team win pays per share', 'coins'], sellFlop: ['Flop, new shares', '%'], sellDisaster: ['Disaster, new shares', '%'], lockHours: ['Match lock ends after', 'hours'],
+  earnStar: ['Popped off, wallet and price', '%'], earnNormal: ['Normal game, wallet and price', '%'], earnWin: ['Team win adds, wallet and price', '%'], dropFlop: ['Flop, off the price', '%'], dropDisaster: ['Disaster, off the price', '%'], lockHours: ['Match lock ends after', 'hours'],
   listingHours: ['IPO of a new player', 'hours'], listingLockHours: ['Only adding before it ends', 'hours'], swapHoldHours: ['Roster change waits', 'hours'], swapMaxTeams: ['Teams changing a day before a pause', ''], swapMaxQualifiers: ['Qualifier teams a day before a pause', ''],
   leastDepth: ['Least depth', ''], coinsPerDepth: ['Coins per depth', 'coins'],
 };
-export const RULE_GROUPS = [['Trades', ['fee', 'maxMove', 'slippage', 'minOrder', 'capShares', 'alwaysAllowed']], ['Matches', ['earnStar', 'earnWin', 'sellFlop', 'sellDisaster', 'lockHours']], ['Shorts', ['maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'recallLimit']], ['Roster changes', ['swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'listingHours', 'listingLockHours']], ['IPO', ['leastDepth', 'coinsPerDepth']]];
+export const RULE_GROUPS = [['Trades', ['fee', 'maxMove', 'slippage', 'minOrder', 'capShares', 'alwaysAllowed']], ['Matches', ['earnStar', 'earnNormal', 'earnWin', 'dropFlop', 'dropDisaster', 'lockHours']], ['Shorts', ['maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'recallLimit']], ['Roster changes', ['swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'listingHours', 'listingLockHours']], ['IPO', ['leastDepth', 'coinsPerDepth']]];
 const round = (x) => Number(x.toPrecision(10));
 export const shown = (key, v) => (RULE[key]?.[1] === '%' ? round(v * 100) : v), kept = (key, v) => (RULE[key]?.[1] === '%' ? round(v / 100) : v);
 export const ruleText = (key, v) => { const unit = RULE[key]?.[1] ?? ''; return `${shown(key, v).toLocaleString('en-US', { maximumFractionDigits: 4 })}${unit === '%' ? '%' : unit ? ` ${v === 1 ? unit.replace(/s$/, '') : unit}` : ''}`; };
@@ -41,7 +41,7 @@ export function say(e) {
     case 'joined': return [by, ' joined'];
     case 'profile-changed': return [by, ` is now called ${d.name}`];
     case 'recap-shared': return [by, d.on ? ' shared a recap' : ' hid a recap'];
-    case 'match-played': { const r = d.players.filter((p) => p.result !== 'quiet'); return [teamLink(d.teams[0]), ` ${d.score ? d.score.join(':') : 'v'} `, teamLink(d.teams[1]), r.length ? ' · ' : ' · all quiet', list(r, (p) => [playerLink(p.id), ` ${RESULT[p.result] ?? p.result}`]), o?.income ? ` · ${plural(o.income.people, 'person', 'people')} paid ${coins(o.income.coins)} coins` : '']; }
+    case 'match-played': { const r = d.players.filter((p) => p.result && p.result !== 'quiet'); return [teamLink(d.teams[0]), ` ${d.score ? d.score.join(':') : 'v'} `, teamLink(d.teams[1]), r.length ? ' · ' : ' · all normal', list(r, (p) => [playerLink(p.id), ` ${RESULT[p.result] ?? p.result}`]), o?.income ? ` · ${plural(o.income.people, 'person', 'people')} paid ${coins(o.income.coins)} coins` : '']; }
     case 'match-held': return d.on ? [list(d.teams, teamLink), ` locked until ${when(d.until)}`] : [`Match ${d.id}: `, d.on === false ? 'lock off' : 'back to the schedule'];
     case 'matches-set': return [`${plural(d.count, 'match', 'matches')} scheduled`];
     case 'halt-set': return [d.what === 'trading' ? 'All trading ' : 'All investing ', d.on ? 'paused' : 'open again'];

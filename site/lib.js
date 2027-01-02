@@ -142,10 +142,16 @@ export const search = (q) => { const want = flat(q).trim(); return (...texts) =>
 export const lettersOf = (team) => (team ? teamLook(team).mono : '');
 /** Orders teams whose letters are exactly what was typed before the rest: TH is Team Heretics, not everyone with a "th". */
 export const lettersFirst = (q) => { const want = flat(q).trim(), is = (team) => Boolean(want) && flat(lettersOf(team)) === want; return (a, b) => is(b) - is(a); };
+/** What a match does, in parts of the price: the player's own game and the team's win added up, as in src/engine/company.mjs. */
+export function matchEffect({ result, won }, r) {
+  const pays = (won ? r.earnWin : 0) + ({ star: r.earnStar, quiet: r.earnNormal }[result] || 0), moves = pays - ({ flop: r.dropFlop, disaster: r.dropDisaster }[result] || 0);
+  return { pays, moves: Math.abs(moves) < 1e-9 ? 0 : moves };
+}
+export const effectText = (pays, moves) => [moves && `Price ${moves > 0 ? '+' : '−'}${percent(Math.abs(moves))}`, pays > 0 && `${moves ? 'wallet' : 'Wallet'} +${percent(pays)}`].filter(Boolean).join(', ');
 /** How a match went for a player, and what that did. */
 export function resultWords({ result, won }, r) {
-  const paid = ((won ? r.earnWin : 0) + (result === 'star' ? r.earnStar : 0)) / 2;
-  return [{ star: 'Popped off', flop: 'Flop', disaster: 'Disaster' }[result] ?? (won ? 'Won' : 'Quiet'), paid ? `+${coins(paid)} coins a share` : { flop: 'Price dropped', disaster: 'Price crashed' }[result] ?? ''];
+  const { pays, moves } = matchEffect({ result, won }, r);
+  return [{ star: 'Popped off', quiet: 'Normal game', flop: 'Flop', disaster: 'Disaster' }[result] ?? (won ? 'Won' : 'No stats'), effectText(pays, moves)];
 }
 /** The most one pledge may be set to. */
 export function pledgeMax({ cash, pledges, target, id }) {

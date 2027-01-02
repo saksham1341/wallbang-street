@@ -22,7 +22,7 @@ export function headlines(m, e, was) {
   switch (e.type) {
     case 'match-played': {
       const { teams, score, players } = e.data, of = (r) => players.filter((p) => p.result === r && m.stocks.has(p.id)).map((p) => player(p.id)).join(', ');
-      if (!players.some((p) => p.result !== 'quiet')) return [];
+      if (!players.some((p) => p.result && p.result !== 'quiet')) return [];
       return [`**${team(teams[0])} ${score ? score.join(':') : 'v'} ${team(teams[1])}**`, ...[['star', 'Popped off'], ['flop', 'Flop'], ['disaster', 'Disaster']].filter(([r]) => of(r)).map(([r, label]) => `${label}: ${of(r)}`)];
     }
     case 'roster-followed': return cut(e.data.teams.flatMap((t) => {

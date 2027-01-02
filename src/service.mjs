@@ -20,7 +20,7 @@ import { locks } from './engine/company.mjs';
 import { desk } from './overview.mjs';
 import { validateLaunch, oddities, okId, withoutOddQualifiers, okColours, okTag } from './rosters.mjs';
 
-const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 7, TOP = 100;
+const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 8, TOP = 100;
 const coins = (x) => Math.round(x / 1e4) / 100; // millionths to coins with cents
 const bad = (msg) => { throw new OrderError('bad_request', msg); };
 /** The whole state as text, for comparing two markets. */
@@ -30,7 +30,7 @@ const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]
 /** What an event's outcome keeps in the log. */
 const PART = 25; // lines in one stored piece of a wallet's history
 const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}), ...(r.income?.length ? { income: r.income } : {}) } : null);
-export const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'earnStar', 'earnWin', 'sellFlop', 'sellDisaster', 'lockHours', 'leastDepth', 'coinsPerDepth'];
+export const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'earnStar', 'earnNormal', 'earnWin', 'dropFlop', 'dropDisaster', 'lockHours', 'leastDepth', 'coinsPerDepth'];
 
 /** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */
 const swapKey = (team, out, into) => (out && into ? ['swap', team, out, into] : out ? ['leave', team, out] : ['join', team, into]).join('|');
@@ -396,7 +396,7 @@ export class Service {
       const P = m.params;
       return { season: S.id, now: this.now(), phase: this.phase, dates: { ipoStart: S.ipoStart, pledgesLock: dateOf(m, 'ipoEnd') - P.ipoLockHours * HOUR, ipoEnd: dateOf(m, 'ipoEnd'), open: dateOf(m, 'open'), end: this.#checkpoints().at(-1).closesAt },
         checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: m.accounts.size, money: this.#money(), depth,
-        rules: { startCash: P.startCash, fee: P.fee, maxShares: P.capShares, earnStar: P.earnStar, earnWin: P.earnWin, sellFlop: P.sellFlop, sellDisaster: P.sellDisaster, marks: marks(), maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
+        rules: { startCash: P.startCash, fee: P.fee, maxShares: P.capShares, earnStar: P.earnStar, earnNormal: P.earnNormal, earnWin: P.earnWin, dropFlop: P.dropFlop, dropDisaster: P.dropDisaster, marks: marks(), maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
         ...(m.halt && { paused: m.halt }), matches: locks(m).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)),
         swaps: [...m.swaps.values()].filter((w) => w.status === 'running').map((w) => ({ team: w.teamId, out: w.outId, in: w.inId, done: w.done / w.slices.length })) };
     });

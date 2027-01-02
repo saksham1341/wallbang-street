@@ -17,9 +17,9 @@ export const FIXED = new Set(['season-started', 'players-listed', 'joined', 'ipo
 
 /** What each rule may be: [least, most, whole numbers only]. Outside of it the market would break, not just change. */
 const LIMITS = {
-  fee: [0, 0.5], maxMove: [0.001, 10], slippage: [0, 1], maintenance: [1, 2], shortLimit: [0, 1], shortDepth: [0, 1], recallLimit: [0, 1], capShares: [0, 1], sellFlop: [0, 0.95], sellDisaster: [0, 0.95],
+  fee: [0, 0.5], maxMove: [0.001, 10], slippage: [0, 1], maintenance: [1, 2], shortLimit: [0, 1], shortDepth: [0, 1], recallLimit: [0, 1], capShares: [0, 1], dropFlop: [0, 0.95], dropDisaster: [0, 0.95],
   maxShortLegs: [0, 100, true], minOrder: [0.01, 1e4], alwaysAllowed: [0, 1e7], listingHours: [1, 240], listingLockHours: [0, 240], swapHoldHours: [0, 240], swapMaxTeams: [0, 1000, true], swapMaxQualifiers: [0, 1000, true],
-  earnStar: [0, 1000], earnWin: [0, 1000], lockHours: [0.25, 168], leastDepth: [1, 1e6], coinsPerDepth: [1, 1e7],
+  earnStar: [0, 5], earnNormal: [0, 5], earnWin: [0, 5], lockHours: [0.25, 168], leastDepth: [1, 1e6], coinsPerDepth: [1, 1e7],
 };
 export const limitsOf = (key) => LIMITS[key] ?? [0, 1e9];
 export function checkRule(key, value) { const [least, most, whole] = limitsOf(key); if (value < least || value > most || (whole && !Number.isInteger(value))) bad(`${key} must be ${whole ? 'a whole number ' : ''}from ${least} to ${most}.`); }
@@ -77,7 +77,7 @@ const ACTIONS = {
     if (!old && s.store.events({ type: 'match-played', limit: 400 }).some((e) => e.data.id === id && !s.voids.has(e.seq))) bad('This match has a result already. Correct that one.');
     if (!Array.isArray(teams) || teams.length !== 2 || teams[0] === teams[1] || !teams.every(okId) || !teams.some((t) => m.teams.has(t))) bad('Needs two teams.');
     const score = b.score == null ? null : Array.isArray(b.score) && b.score.length === 2 && b.score.every((x) => Number.isInteger(x) && x >= 0 && x < 100) ? b.score : bad('The score needs two whole numbers.');
-    if (!Array.isArray(b.players) || !b.players.length || b.players.length > 20 || new Set(b.players.map((p) => p?.id)).size !== b.players.length || !b.players.every((p) => m.stocks.has(p?.id) && RESULTS.includes(p.result))) bad(`Needs players: each once, with a result (${RESULTS.join(', ')}).`);
+    if (!Array.isArray(b.players) || !b.players.length || b.players.length > 20 || new Set(b.players.map((p) => p?.id)).size !== b.players.length || !b.players.every((p) => m.stocks.has(p?.id) && (p.result === null || RESULTS.includes(p.result)))) bad(`Needs players: each once, with a result (${RESULTS.join(', ')}).`);
     const was = new Map(old?.data.players.map((p) => [p.id, p])), side = (p) => teams.indexOf(m.stocks.get(p.id).teamId), won = (p) => (!score || score[0] === score[1] || side(p) < 0 ? null : score[side(p)] > score[1 - side(p)]);
     const players = b.players.map((p) => { const x = was.get(p.id); return { id: p.id, result: p.result, kills: x?.kills ?? null, deaths: x?.deaths ?? null, acs: x?.acs ?? null, won: score ? won(p) : x?.won ?? null }; });
     if (old) s.admin('fix', { void: [old.seq], note }, by);

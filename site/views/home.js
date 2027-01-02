@@ -67,7 +67,7 @@ function closed() {
 function liveTop() {
   const m = state.market, c = m.checkpoints.find((x) => !x.closed), me = state.me, i = m.checkpoints.indexOf(c), fresh = me && m.checkpoints.findLast((x) => x.closed && now() - x.closesAt < 7 * 864e5 && me.recaps?.includes(x.id));
   const side = c && until(`${c.name} ends in`, c.closesAt, [`Biggest gain ${i ? `since ${m.checkpoints[i - 1].name}` : 'since the start'} wins it. `, h('a', { href: link('boards') }, 'See the leaderboard')]);
-  if (!me) return hero('Buy your pros. Short the hype.', '10,000 free coins. Wins pay you, flops crash the price.', [pitch(), howLink()], side);
+  if (!me) return hero('Buy your pros. Short the hype.', '10,000 free coins. Wins pay you, disasters crash the price.', [pitch(), howLink()], side);
   return hero(['You’re worth ', yours('span.nowrap', (el) => fill(el, coins(me.value)))], [`${cash(me.cash)} coins to spend.`, me.rank ? ` You’re #${me.rank} of ${coins(m.accounts)} this season.` : ''], [h('a.btn.big', { href: link('portfolio') }, 'Portfolio'), fresh ? h('a.btn.ghost', { href: link('recap', `${fresh.id}-${me.id}`) }, `${fresh.name} recap`) : me.positions.length ? null : howLink()], side);
 }
 let finale = null;
