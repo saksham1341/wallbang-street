@@ -19,7 +19,7 @@ export const FIXED = new Set(['season-started', 'players-listed', 'joined', 'ipo
 const LIMITS = {
   fee: [0, 0.5], maxMove: [0.001, 10], slippage: [0, 1], maintenance: [1, 2], shortLimit: [0, 1], shortDepth: [0, 1], recallLimit: [0, 1], capShares: [0, 1],
   maxShortLegs: [0, 100, true], minOrder: [0.01, 1e4], alwaysAllowed: [0, 1e7], listingHours: [1, 240], listingLockHours: [0, 240], swapHoldHours: [0, 240], swapMaxTeams: [0, 1000, true], swapMaxQualifiers: [0, 1000, true],
-  pot: [0, 0.9], potWin: [0, 1], weightStar: [0, 100], weightQuiet: [0, 100], weightFlop: [0, 100], weightDisaster: [0, 100], salary: [0, 1e5], ownCoins: [0, 1e5],
+  pot: [0, 0.9], potWin: [0, 1], weightStar: [0, 100], weightQuiet: [0, 100], weightFlop: [0, 100], weightDisaster: [0, 100], salary: [0, 1e5],
   ...Object.fromEntries(RESULTS.flatMap((k) => ['Won', 'Lost'].map((w) => [`pay${k[0].toUpperCase()}${k.slice(1)}${w}`, [-1, 1]]))),
   lockHours: [0.25, 168], leastDepth: [1, 1e6], coinsPerDepth: [1, 1e7],
 };

@@ -1,6 +1,37 @@
-# Tuning results, 2026-12-31
+# Tuning results
 
-From before matches moved prices. The rules of now: `superpowers/specs/2027-01-01-company-game-design.md`.
+## Match pot, 2027-01-02: the fun score
+
+Nine parts of a season, each scored from 0 to 1 and multiplied (a weighted geometric mean, times 100), so a zero in one can't hide behind the rest:
+
+`fun = 100 x (thrill^2 x clarity^2 x upsets^1.5 x heartbreak^1.5 x race^1.5 x skill x shorts x fair x alive)^(1/12.5)`
+
+| Part | Full marks when |
+|---|---|
+| Thrill | the typical move in a match is 20 to 35% |
+| Clarity | the four levels are 12 points apart, a win is worth 20 points, and under 10% of winners fall |
+| Upsets | the typical winner from the cheaper team gains 25%, the best tenth 80% |
+| Heartbreak | the typical person is 30 to 50% down from their best at some point, and 15 to 35% of players drop 20% in a match |
+| Race | the lead changes 5 times, 3 of the top 10 were outside it at half-time, latecomers break even |
+| Skill | buying good players cheaply earns 1.3 to 2.5 times what random buying does |
+| Shorts | the typical short loses under 2%, the best tenth make 35% |
+| Fair | no recipe (holding and shorting the same player, all favourites, all underdogs) makes more than 0.9 of the typical result |
+| Alive | under 10% of players lose 90% of their price, and the dearest grows under 100 times |
+
+What counts as fun is a judgement. About 4,000 simulated seasons on China's 2026 results, with invented traders:
+
+| Pot | Winners' part | Weights | Fun |
+|---:|---:|---|---:|
+| 40% | 30% | 6 / 4 / 2 / 0 | 95.0 |
+| 43% | 34% | 6.9 / 4 / 2.5 / 1.1 | 96.7 |
+| **40%** | **35%** | **7 / 4 / 2 / 0** | **96.4** |
+
+The pot matters most: under 35% it gets dull, and at 50% backing every underdog beats playing normally. 27 to 42% for the winners and 5 to 12 for
+a pop-off are all close to the best. Leaving out any one part barely moves the peak, except "fair": without it the pot goes to 50%.
+
+## Before matches moved prices, 2026-12-31
+
+The rules of now: `superpowers/specs/2027-01-01-company-game-design.md`.
 
 From `node sim/sim.mjs <users>` and the comparison runs behind it. Simulated people chase news, short, back teams and trade at random. They are only a stand-in for real ones.
 

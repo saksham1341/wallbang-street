@@ -5,13 +5,12 @@ export const params = {
   fee: 0.01,             // of each buy, sell, short and cover; forced closes are free
   leastDepth: 150,
   coinsPerDepth: 1_700,  // the depth is the coins invested in the IPO over this, and at least the one above
-  ownCoins: 500,         // what every player puts into themselves before anyone else; nobody can take it out
   salary: 500,           // coins for everyone, every week that trading is open
-  // a match. Every player puts `pot` of the coins behind them in, and it is all paid back out: `potWin` of it to the winning team, the
-  // rest by how each of them played, in these weights
-  pot: 0.30,
-  potWin: 0.30,
-  weightStar: 6, weightQuiet: 4, weightFlop: 2, weightDisaster: 0,
+  // a match. Every player puts `pot` of their price in, and it is all paid back out: `potWin` of it to the winning team, the rest by how
+  // each of them played, in these weights. Tuned on simulated seasons (docs/tuning.md)
+  pot: 0.40,
+  potWin: 0.35,
+  weightStar: 7, weightQuiet: 4, weightFlop: 2, weightDisaster: 0,
   // new coins for people's wallets, in parts of what they put in: above 0 for holders, below 0 for shorts. Team won, team lost
   payStarWon: 0.10, payStarLost: 0.06,
   payQuietWon: 0.04, payQuietLost: -0.02,

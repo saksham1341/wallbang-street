@@ -7,8 +7,8 @@ import { season } from '../src/engine/params.mjs';
 import { U, near, code, liveMarket, NOW } from './helpers.mjs';
 
 const T0 = season.ipoStart + 36e5, HOUR = 36e5;
-function ipoMarket(stocks, users, teams = {}, more = {}) { // without the players' own coins, to keep the sums simple
-  const m = newMarket({ season: 2027, params: { leastDepth: 300, coinsPerDepth: 180, ownCoins: 0, ...more } });
+function ipoMarket(stocks, users, teams = {}) {
+  const m = newMarket({ season: 2027, params: { leastDepth: 300, coinsPerDepth: 180 } });
   transact(m, () => {
     stocks.forEach((id) => addStock(m, { id, name: id }));
     Object.entries(teams).forEach(([id, members]) => addTeam(m, { id, name: id, members }));
@@ -75,7 +75,7 @@ test('a later listing runs its own 24 hours with the season depth', () => {
   p(2000, NOW); assert.throws(() => p(1000, NOW + 22 * HOUR + 1), code('phase'));
   assert.deepEqual(closeListings(m, NOW + 23 * HOUR), []);
   assert.deepEqual(closeListings(m, NOW + 24 * HOUR), ['new']);
-  assert.equal(m.stocks.get('new').status, 'live'); near(open(m, 'new'), 12.5); near(leg(m, 'u|new|').n / U, 1000 * Math.log(12.5 / 10.5)); near(m.stocks.get('new').issuePrice, 2000 / (1000 * Math.log(12.5 / 10.5)), 0.01); // their own 500 went in first
+  assert.equal(m.stocks.get('new').status, 'live'); near(open(m, 'new'), 12); near(leg(m, 'u|new|').n / U, 1000 * Math.log(1.2)); near(m.stocks.get('new').issuePrice, 10.97, 0.01);
   assert.equal(m.k, 1000);
   checkInvariants(m);
 });

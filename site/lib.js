@@ -132,7 +132,7 @@ export function tradeWords(t) {
   if (t.reason === 'liquidated') return { verb: 'had a short closed on', note: 'the price climbed too high' };
   if (t.reason === 'recalled') return { verb: 'had a short closed on', note: 'too few shares left to borrow' };
   if (t.reason === 'swap') return { verb: t.side === 'sell' || t.side === 'cover' ? 'moved out of' : 'moved into', note: 'roster change' };
-  if (t.reason === 'match') return { verb: t.side === 'buy' ? 'put coins into' : 'took coins out of', note: '' };
+  if (t.reason === 'match') return { verb: t.side === 'buy' ? 'raised' : 'lowered', note: '' };
   return { verb: VERB[t.side] || t.side, note: '' };
 }
 const flat = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -153,9 +153,9 @@ export function pledgeMax({ cash, pledges, target, id }) {
   return Math.max(0, Math.floor(cash + was));
 }
 /** What an IPO comes to with this many coins in it: everyone pays `pay`, the average on the way up, and it lists at `lists`. */
-export function ipoPrices(pledged, { depth, rules: { floor, ownCoins = 0 } }) {
-  const from = floor + ownCoins / depth, x = pledged / depth / from; // the player's own coins are in before anyone's
-  return { pay: x > 1e-6 ? pledged / depth / Math.log1p(x) : from, lists: from * (1 + Math.max(0, x)) };
+export function ipoPrices(pledged, { depth, rules: { floor } }) {
+  const x = pledged / depth / floor;
+  return { pay: x > 1e-6 ? pledged / depth / Math.log1p(x) : floor, lists: floor * (1 + Math.max(0, x)) };
 }
 /**
  * What the investors holding `stakes` of a player's `pledged` coins gain when it lists: each sells only their own shares, and that pushes
@@ -163,8 +163,8 @@ export function ipoPrices(pledged, { depth, rules: { floor, ownCoins = 0 } }) {
  * Stakes are whole; returns the coins they would come to.
  */
 export function soldFor(pledged, stakes, m) {
-  const { lists } = ipoPrices(pledged, m), all = m.depth * lists, { pay: from } = ipoPrices(0, m);
-  return pledged > 0 ? stakes.reduce((t, c) => t + all * -Math.expm1(Math.log(from / lists) * (c / pledged)), 0) : 0;
+  const { lists } = ipoPrices(pledged, m), all = m.depth * lists, floor = m.rules.floor;
+  return pledged > 0 ? stakes.reduce((t, c) => t + all * -Math.expm1(Math.log(floor / lists) * (c / pledged)), 0) : 0;
 }
 /** Your own gain: `parts` is [[all coins in the player, yours among them], ...], one for each player you would be in. */
 export function ownGain(parts, m) {

@@ -1,7 +1,7 @@
-// What a match does: coins move between the pools of the players in it, and whoever was right about them is paid. Nobody's number of shares
+// What a match does: the players in it win and lose price to each other, and whoever was right about them is paid. Nobody's number of shares
 // changes: the player's own curve does (`scale`).
-import { U, lineOf, priceOf, buyQuote, sellQuote, sharesFor } from './curve.mjs';
-import { ln1p } from './math.mjs';
+import { U, lineOf, priceOf } from './curve.mjs';
+import { ln1p, expm1 } from './math.mjs';
 import { edit, stockLegs } from './state.mjs';
 import { settle } from './trade.mjs';
 
@@ -31,27 +31,24 @@ export function matchOf(m, stockId, now) {
   return null;
 }
 
-/** Shares a pool could pay for from the floor up. A match moves the player's whole curve so that this stays as it is, and so everyone can still get out. */
-const backed = (s, k, F) => U * k * ln1p(s.R / U / k / F);
-/** Coins won go into the player's pool, and the price goes up. */
-function gain(s, k, F, coins) {
-  const held = backed(s, k, F), q = buyQuote(s.R, k, F, coins); s.R = q.R;
-  if (held >= 1) s.scale = (s.scale ?? 1) * (1 + q.n / held); // an empty pool has no shares to lift: the coins alone move the price
-  return q.n;
-}
-/** Up to `coins` are taken out, and the price goes down. */
-function lose(s, k, F, coins, lowest) {
-  const held = backed(s, k, F), was = s.scale ?? 1, least = Math.min(was, lowest / (F / was)), n = Math.min(sharesFor(s.R, k, F, coins), Math.floor(held * (1 - least / was)));
-  if (n <= 0) return { n: 0, coins: 0 };
-  const q = sellQuote(s.R, k, F, n); s.R = q.R; s.scale = was * (1 - n / held);
-  return { n, coins: q.coins };
+/**
+ * Move a player's whole price by `times` without touching anyone's shares: the curve they sit on is stretched (`scale`), and the pool gets
+ * what it takes to still pay for every share, or gives back what is too much. Returns the coins that took (below 0: gave back).
+ */
+function move(m, s, times) {
+  const { k, F } = lineOf(m, s), was = s.R, h = ln1p(was / U / k / F), want = h + Math.log(times); // h: shares the pool could pay for, in depths
+  let lo = Math.min(1, times) / 2, hi = Math.max(1, times); for (let i = 0; i < 64; i++) { const y = (lo + hi) / 2; if (y * h + Math.log(y) > want) hi = y; else lo = y; }
+  const y = Math.max((lo + hi) / 2, Math.min(1, m.params.lowest / F));
+  s.scale = (s.scale ?? 1) * y; if (was) s.R = Math.ceil(U * k * F * expm1(h * y)); // depth shrinks as the floor grows, so k x F stays
+  return s.R - was;
 }
 
 /**
  * A match is over. results: { stockId: { result: 'star' | 'quiet' | 'flop' | 'disaster' | null (no numbers), won: true | false | null } }.
- * First the winnings, new coins for the wallets of whoever was right. Then the pot, which only moves coins between the players: each takes
- * from everyone who got a smaller share than they did and pays everyone who got a bigger one, always out of the payer's own coins. With the
- * same coins behind everyone that is exactly the pot split by shares(); with different ones a small team wins big, and nobody loses more than `pot`.
+ * First the winnings, new coins for the wallets of whoever was right. Then the pot, which moves prices: each player takes from everyone who
+ * got a smaller share than they did and pays everyone who got a bigger one, always out of the payer's own price. With ten equal prices that is
+ * exactly the pot split by shares(); with different ones a cheap team wins big, and nobody loses more than `pot` of their price. The prices
+ * add up to what they were. The coins behind them need not: what a match frees goes to the reserve, and what it lacks comes from there.
  * Returns { fills, forced, income: [[account, stock, team, coins, 'short' for shorts]] }.
  */
 export function playMatch(m, results) {
@@ -64,13 +61,14 @@ export function playMatch(m, results) {
       income.push([l.accountId, id, l.teamId, c, ...(l.side === 'short' ? ['short'] : [])]);
     }
   }
-  const part = shares(P, ids.map((id) => results[id])), pool = ids.map((id) => m.stocks.get(id).R), moved = (id, side, n, coins, before) => { if (coins) fills.push({ accountId: `company:${id}`, stockId: id, teamId: null, side, n, coins, fee: 0, priceBefore: before, priceAfter: priceOf(m, m.stocks.get(id)), reason: 'match' }); };
-  const net = ids.map((_, i) => Math.trunc(ids.reduce((t, __, j) => { const more = part[i] - part[j]; return t + P.pot * more * (more > 0 ? pool[j] : pool[i]); }, 0)));
-  let paid = 0; const won = net.reduce((t, c) => t + Math.max(0, c), 0);
-  ids.forEach((id, i) => { if (net[i] < 0) { const s = edit(m, 'stocks', id), { k, F } = lineOf(m, s), before = priceOf(m, s), x = lose(s, k, F, -net[i], P.lowest); paid += x.coins; moved(id, 'sell', x.n, x.coins, before); } });
-  let left = paid;
-  ids.forEach((id, i) => { if (net[i] > 0) { const c = Math.min(left, Math.floor(paid * (net[i] / won))); if (!c) return; const s = edit(m, 'stocks', id), { k, F } = lineOf(m, s), before = priceOf(m, s); left -= c; moved(id, 'buy', gain(s, k, F, c), c, before); } });
-  m.reserve += left; // what rounding left over
+  const part = shares(P, ids.map((id) => results[id])), at = ids.map((id) => priceOf(m, m.stocks.get(id)));
+  const net = ids.map((_, i) => ids.reduce((t, __, j) => { const more = part[i] - part[j]; return t + P.pot * more * (more > 0 ? at[j] : at[i]); }, 0));
+  ids.forEach((id, i) => {
+    if (Math.abs(net[i]) < 1e-9 * at[i]) return;
+    const s = edit(m, 'stocks', id), coins = move(m, s, 1 + net[i] / at[i]); m.reserve -= coins;
+    fills.push({ accountId: `company:${id}`, stockId: id, teamId: null, side: net[i] > 0 ? 'buy' : 'sell', n: 0, coins: Math.abs(coins), fee: 0, priceBefore: at[i], priceAfter: priceOf(m, s), reason: 'match' });
+  });
+  if (m.reserve < 0) { m.minted -= m.reserve; m.reserve = 0; }
   for (const id of ids) forced.push(...settle(m, id));
   return { fills, forced, income };
 }

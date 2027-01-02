@@ -125,7 +125,7 @@ export function feed(trades, { hideWhat = false, you = false } = {}) {
       h('p', you ? h('b', 'You') : t.who?.name ?? 'Someone', ` ${w.verb} `,
         hideWhat && target === hideWhat ? 'this' : h('a', { href: link(target === 'team' ? 'team' : 'player', id) }, nameOf(target, id)),
         w.note && h('small', ` (${w.note})`)),
-      h('span.when', money(coins(t.coins)), h('small', ago(now() - t.at))));
+      h('span.when', t.moved === undefined ? money(coins(t.coins)) : `${t.moved < 0 ? '−' : '+'}${percent(Math.abs(t.moved))}`, h('small', ago(now() - t.at))));
   }));
 }
 

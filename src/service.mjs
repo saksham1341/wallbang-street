@@ -20,7 +20,7 @@ import { locks, levels } from './engine/company.mjs';
 import { desk } from './overview.mjs';
 import { validateLaunch, oddities, okId, withoutOddQualifiers, okColours, okTag } from './rosters.mjs';
 
-const HOUR = 36e5, DAY = 864e5, WEEK = 7 * DAY, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 10, TOP = 100;
+const HOUR = 36e5, DAY = 864e5, WEEK = 7 * DAY, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 11, TOP = 100;
 const coins = (x) => Math.round(x / 1e4) / 100; // millionths to coins with cents
 const bad = (msg) => { throw new OrderError('bad_request', msg); };
 /** The whole state as text, for comparing two markets. */
@@ -30,7 +30,7 @@ const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]
 /** What an event's outcome keeps in the log. */
 const PART = 25; // lines in one stored piece of a wallet's history
 const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}), ...(r.income?.length ? { income: r.income } : {}) } : null);
-export const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'pot', 'potWin', 'weightStar', 'weightQuiet', 'weightFlop', 'weightDisaster', 'payStarWon', 'payStarLost', 'payQuietWon', 'payQuietLost', 'payFlopWon', 'payFlopLost', 'payDisasterWon', 'payDisasterLost', 'salary', 'ownCoins', 'lockHours', 'leastDepth', 'coinsPerDepth'];
+export const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'pot', 'potWin', 'weightStar', 'weightQuiet', 'weightFlop', 'weightDisaster', 'payStarWon', 'payStarLost', 'payQuietWon', 'payQuietLost', 'payFlopWon', 'payFlopLost', 'payDisasterWon', 'payDisasterLost', 'salary', 'lockHours', 'leastDepth', 'coinsPerDepth'];
 
 /** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */
 const swapKey = (team, out, into) => (out && into ? ['swap', team, out, into] : out ? ['leave', team, out] : ['join', team, into]).join('|');
@@ -376,7 +376,7 @@ export class Service {
   #who(id, m = this.m) { if (id.startsWith('company:')) return { id: null, name: 'Match result', avatar: null }; if (id.startsWith('team:')) return { id: null, name: `${id.slice(5)} roster change`, avatar: null }; const a = m.accounts.get(id); return { id, name: a?.name ?? 'someone', avatar: a?.avatar ?? null }; }
   #rows(b, m = this.m) { return b.slice(0, TOP).map((r) => ({ rank: r.rank, ...this.#who(r.accountId, m), score: score(1 + r.gain, 1) })); }
   /** For everyone to see, so without who it was; only roster changes are named. */
-  #trade(t) { return { at: t.at, who: /^(team|company):/.test(t.accountId) ? this.#who(t.accountId) : null, stockId: t.stockId, teamId: t.teamId, side: t.side, shares: t.n / U, coins: coins(t.coins), price: t.priceAfter, reason: t.reason }; }
+  #trade(t) { return { at: t.at, who: /^(team|company):/.test(t.accountId) ? this.#who(t.accountId) : null, stockId: t.stockId, teamId: t.teamId, side: t.side, shares: t.n / U, coins: coins(t.coins), price: t.priceAfter, reason: t.reason, ...(t.reason === 'match' && { moved: t.priceAfter / t.priceBefore - 1 }) }; }
 
   market() {
     return this.#memo(`market:${this.phase}`, 5000, () => {
@@ -401,7 +401,7 @@ export class Service {
       const P = m.params;
       return { season: S.id, now: this.now(), phase: this.phase, dates: { ipoStart: S.ipoStart, pledgesLock: dateOf(m, 'ipoEnd') - P.ipoLockHours * HOUR, ipoEnd: dateOf(m, 'ipoEnd'), open: dateOf(m, 'open'), end: this.#checkpoints().at(-1).closesAt },
         checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: m.accounts.size, money: this.#money(), depth,
-        rules: { startCash: P.startCash, fee: P.fee, maxShares: P.capShares, salary: P.salary, ownCoins: P.ownCoins, pot: P.pot, potWin: P.potWin, levels: levels(P), marks: marks(), maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
+        rules: { startCash: P.startCash, fee: P.fee, maxShares: P.capShares, salary: P.salary, pot: P.pot, potWin: P.potWin, levels: levels(P), marks: marks(), maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
         ...(m.halt && { paused: m.halt }), matches: locks(m).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)),
         swaps: [...m.swaps.values()].filter((w) => w.status === 'running').map((w) => ({ team: w.teamId, out: w.outId, in: w.inId, done: w.done / w.slices.length })) };
     });

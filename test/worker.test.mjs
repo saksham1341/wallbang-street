@@ -10,7 +10,7 @@ registerHooks({
 });
 const { default: worker } = await import('../worker/index.js');
 
-const NOW = Date.now(), MARKET = { season: 2027, now: NOW, phase: 'live', accounts: 1, dates: { ipoStart: NOW, pledgesLock: NOW, ipoEnd: NOW, open: NOW, end: NOW + 9e9 }, checkpoints: [], rules: { startCash: 10000, fee: 0.01, maxShares: 0.1, salary: 500, ownCoins: 500, pot: 0.3, potWin: 0.3, levels: levels(params), maxMove: 0.15, minOrder: 1, floor: 10 }, stocks: [], teams: [], swaps: [] };
+const NOW = Date.now(), MARKET = { season: 2027, now: NOW, phase: 'live', accounts: 1, dates: { ipoStart: NOW, pledgesLock: NOW, ipoEnd: NOW, open: NOW, end: NOW + 9e9 }, checkpoints: [], rules: { startCash: 10000, fee: 0.01, maxShares: 0.1, salary: 500, pot: 0.4, potWin: 0.35, levels: levels(params), maxMove: 0.15, minOrder: 1, floor: 10 }, stocks: [], teams: [], swaps: [] };
 const RECAP = { id: '1', name: 'Fan One', avatar: null, checkpoint: { id: 'kickoff', name: 'Kickoff', closedAt: NOW }, rank: 1, of: 2, gain: 0.1, start: 1, value: 2, trades: 1, picks: [] };
 function setup() {
   const kept = new Map(), world = { shared: true, painted: 0 };

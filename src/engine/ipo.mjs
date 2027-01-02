@@ -48,8 +48,8 @@ export function followTeams(m, teams) {
   for (const p of astray(m)) if (teams.includes(p.targetId)) put(m, 'pledges', { ...p, split: split(m.teams.get(p.targetId).members, p.coins) });
 }
 
-/** Turn the pledges on these players into shares. Each player's own coins go in first. The fans' then buy their way up from there as one
- *  purchase, and everyone in it pays its average price; the player opens where it ends. The gap is the listing gain: the pool covers it, no coins are made. */
+/** Turn the pledges on these players into shares. A player's coins buy their way up from the floor as one purchase, and everyone in it
+ *  pays its average price; the player opens where it ends. The gap is the listing gain: the pool covers it, no coins are made. */
 function openStocks(m, ids) {
   const set = new Set(ids), parts = [];
   for (const p of [...m.pledges.values()].sort((a, b) => (a.id < b.id ? -1 : 1))) {
@@ -59,21 +59,19 @@ function openStocks(m, ids) {
     const rest = p.split.filter(([s]) => !set.has(s));
     if (rest.length) put(m, 'pledges', { ...p, split: rest, coins: rest.reduce((t, [, c]) => t + c, 0) }); else drop(m, 'pledges', p.id);
   }
-  const fans = {}; for (const x of parts) fans[x.stockId] = (fans[x.stockId] || 0) + x.coins;
+  for (const x of parts) edit(m, 'stocks', x.stockId).R += x.coins;
   if (m.phase === 'ipo') {
     const total = parts.reduce((t, x) => t + x.coins, 0) / U;
     m.k = Math.max(total / m.params.coinsPerDepth, m.params.leastDepth);
   }
   const sold = {};
   for (const id of ids) {
-    const s = edit(m, 'stocks', id), { k, F } = lineOf(m, s), own = Math.round(m.params.ownCoins * U), into = fans[id] || 0;
-    s.own = own ? buyQuote(0, k, F, own).n : 0; s.longs += s.own; m.minted += own; s.R = own;
-    sold[id] = into ? buyQuote(own, k, F, into).n : 0; s.R += into;
-    s.status = 'live'; s.closesAt = null; s.openPrice = priceOf(m, s); s.issuePrice = sold[id] ? into / sold[id] : s.openPrice;
+    const s = edit(m, 'stocks', id), { k, F } = lineOf(m, s); s.status = 'live'; s.closesAt = null; s.openPrice = priceOf(m, s);
+    sold[id] = buyQuote(0, k, F, s.R).n; s.issuePrice = sold[id] ? s.R / sold[id] : s.openPrice;
   }
   parts.sort((a, b) => (a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0));
   for (const x of parts) {
-    const s = edit(m, 'stocks', x.stockId), n = Math.max(0, Math.floor(sold[x.stockId] * (x.coins / fans[x.stockId]) * (1 - 1e-14)) - 1), id = `${x.accountId}|${x.stockId}|${x.teamId || ''}`;
+    const s = edit(m, 'stocks', x.stockId), n = Math.max(0, Math.floor(sold[x.stockId] * (x.coins / s.R) * (1 - 1e-14)) - 1), id = `${x.accountId}|${x.stockId}|${x.teamId || ''}`;
     if (!n) continue;
     if (m.legs.has(id)) { const l = edit(m, 'legs', id); l.n += n; l.cost += x.coins; } else put(m, 'legs', { id, accountId: x.accountId, stockId: x.stockId, teamId: x.teamId, side: 'long', n, locked: 0, cost: x.coins, seq: ++m.seq });
     s.longs += n;

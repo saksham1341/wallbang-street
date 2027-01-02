@@ -97,7 +97,7 @@ export function checkInvariants(m) {
   }
   for (const s of m.stocks.values()) {
     if (!(Number.isSafeInteger(s.R) && s.R >= 0)) throw new Error(`pool of ${s.id}: ${s.R}`);
-    if ((sum.long.get(s.id) || 0) + (s.own || 0) !== s.longs) throw new Error(`longs of ${s.id}`);
+    if ((sum.long.get(s.id) || 0) !== s.longs) throw new Error(`longs of ${s.id}`);
     if ((sum.short.get(s.id) || 0) !== s.shorts) throw new Error(`shorts of ${s.id}`);
   }
   for (const a of m.accounts.values()) if (!(Number.isSafeInteger(a.cash) && a.cash >= 0)) throw new Error(`cash of ${a.id}: ${a.cash}`);
