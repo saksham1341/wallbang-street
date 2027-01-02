@@ -13,7 +13,7 @@ const bad = (msg) => { throw new OrderError('bad_request', msg); };
 export const noteOf = (b) => String(b?.note ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
 
 /** Events that hold up the whole season: these can't be taken out. */
-export const FIXED = new Set(['season-started', 'players-listed', 'joined', 'ipo-closed', 'trading-opened', 'corrected', 'hour-passed']);
+export const FIXED = new Set(['season-started', 'players-listed', 'joined', 'ipo-closed', 'trading-opened', 'corrected', 'hour-passed', 'account-copied']);
 
 /** What each rule may be: [least, most, whole numbers only]. Outside of it the market would break, not just change. */
 const LIMITS = {

@@ -209,19 +209,29 @@ test('the owner can copy what an account has invested in during the IPO, also on
   for (const [id, to] of [['900', '100'], ['100', '999'], ['100', '100']]) assert.throws(() => copy(id, to), (e) => Boolean(e.code) && !/note/.test(e.message));
   copy('100', '900'); const at = s.lastSeq, now = s.me('900'); assert.deepEqual(now.pledges, was.pledges); assert.equal(now.cash, was.cash); assert.deepEqual(s.me('100').pledges, was.pledges); assert.equal(s.market().money, money + 5000); checkInvariants(s.m);
   assert.equal(s.desk('log', { type: 'account-copied' }).events[0].people['900'], 'fresh'); assert.deepEqual(s.wallet('900').lines.map((l) => l.kind).sort(), ['invest', 'invest', 'start']); assert.equal(s.admin('verify').same, true);
-  s.admin('fix', { void: [at], note: 'undo' }); assert.equal(s.me('900').cash, 10_000); assert.equal(s.market().money, money); copy('100', '900');
+  assert.throws(() => s.admin('fix', { void: [at], note: 'undo' }), (e) => Boolean(e.code), 'a copy stays'); assert.equal(s.market().money, money + 5000);
   copy('100', '101'); assert.equal(s.me('101').pledges.reduce((t, p) => t + p.coins, 0), 10_000); copy('100', '101'); const more = s.me('101'); assert.equal(more.cash, 0); assert.equal(more.given, 15_000, 'what it lacked was given'); checkInvariants(s.m);
   clock.t = S.ipoEnd; s.tick(); assert.ok(Math.abs(s.me('900').value - s.me('100').value) < 0.02); copy('102', '900'); checkInvariants(s.m); clock.t = S.open; s.tick(); assert.equal(s.admin('verify').same, true);
 });
-test('and while trading is open: longs, shorts and teams, past every limit, with books that add up', () => {
+test('and while trading is open: the same shares at the same buy-in, past every limit, with books that add up', () => {
   const { s, sql, clock } = boot(), copy = copying(s), P = (id) => s.market().stocks.find((x) => x.id === id).price; s.login({ id: '900', name: 'fresh' });
   s.order('100', { target: 'stock', id: 'a3', side: 'short', coins: 50, clientId: 'sh' }); const was = s.me('100'), price = P('a0'), sum = (x) => x.positions.reduce((t, p) => t + p.value, 0);
   s.admin('freeze-account', { id: '900', on: true, note: 'x' }); s.admin('halt', { what: 'trading', on: true, note: 'x' }); copy('100', '900'); const at = s.lastSeq, now = s.me('900'); checkInvariants(s.m);
-  assert.deepEqual(now.positions.map((p) => [p.target, p.id, p.side]).sort(), was.positions.map((p) => [p.target, p.id, p.side]).sort()); assert.ok(Math.abs(now.value - now.given) < 1, `${now.value} of ${now.given}`); assert.ok(sum(now) > sum(was) * 0.98); assert.ok(P('a0') > price); assert.ok(s.profile('900').score <= 0.1);
-  assert.equal(s.me('100').positions.length, was.positions.length); const w = s.wallet('900').lines; assert.ok(Math.abs(w.at(-1).left - now.cash) < 0.01 || Math.abs(w[0].left - now.cash) < 0.01); assert.ok(w.some((l) => l.kind === 'short') && w.some((l) => l.kind === 'buy'));
+  const same = (x) => x.positions.map((p) => [p.target, p.id, p.side, p.shares?.toFixed(3), p.value.toFixed(0), p.profit.toFixed(0)].join()).sort(); assert.deepEqual(same(now), same(s.me('100'))); assert.ok(Math.abs(P('a0') / price - 1) < 1e-6, 'no price moves'); assert.ok(s.profile('900'));
+  assert.ok(sum(now) >= sum(was) && sum(now) < sum(was) * 1.1, 'a little more: a deeper market'); const w = s.wallet('900').lines; assert.ok(Math.abs(w.at(-1).left - now.cash) < 0.01 || Math.abs(w[0].left - now.cash) < 0.01); assert.ok(w.some((l) => l.kind === 'short') && w.some((l) => l.kind === 'buy'));
   for (let i = 0; i < 4; i++) copy('100', '900'); checkInvariants(s.m); copy('900', '100'); checkInvariants(s.m); assert.equal(s.admin('verify').same, true); assert.equal(JSON.stringify(new Service({ sql, now: () => clock.t }).me('900')), JSON.stringify(s.me('900')));
-  const all = []; for (let q = at; q <= s.lastSeq; q++) if (s.store.event(q)?.type === 'account-copied') all.push(q); s.admin('fix', { void: all, note: 'undo' }); assert.ok(Math.abs(s.me('100').value - was.value) < 0.01); assert.equal(s.me('900').positions.length, 0); assert.equal(s.admin('verify').same, true);
+  assert.throws(() => s.admin('fix', { void: [at], note: 'undo' }), (e) => Boolean(e.code), 'a copy stays');
 });
 test('a login that holds something can take over another account; its own stays behind', () => {
   const { s } = boot(), v = s.me('101').value; s.admin('move-account', { id: '100', to: '101', note: 'x' }); assert.equal(s.me('101').value, v); assert.equal(s.m.accounts.get('101').excluded, true); checkInvariants(s.m); assert.equal(s.admin('verify').same, true);
+});
+test('a copied account can sell everything and gets what the original would', () => {
+  const { s, clock } = boot(), copy = copying(s); s.login({ id: '900', name: 'fresh' }); copy('100', '900'); clock.t += 1000; const out = (who) => { for (const p of s.me(who).positions) s.order(who, { target: p.target, id: p.id, side: 'sell', fraction: 1, clientId: `${who}${p.target}${p.id}` }); return s.me(who).value; };
+  for (const a of [...s.m.accounts.keys()]) out(a); checkInvariants(s.m); for (const x of s.m.stocks.values()) assert.ok(x.longs === 0 && x.R >= 0, x.id); assert.equal(s.admin('verify').same, true);
+});
+test('after a copy the two accounts are on their own', () => {
+  const { s, clock } = boot(), copy = copying(s), held = (id) => JSON.stringify([s.me(id).cash, s.me(id).positions.map((p) => [p.target, p.id, p.side, p.shares])]); s.login({ id: '900', name: 'fresh' }); copy('100', '900'); clock.t += 1000;
+  const sell = (id) => { const p = s.me(id).positions[0]; s.order(id, { target: p.target, id: p.id, side: 'sell', fraction: 1, clientId: `x${id}` }); };
+  let other = held('100'); sell('900'); assert.equal(held('100'), other); other = held('900'); sell('100'); assert.equal(held('900'), other);
+  s.admin('freeze-account', { id: '100', on: true, note: 'x' }); assert.equal(s.me('900').frozen, false); checkInvariants(s.m); assert.equal(s.admin('verify').same, true);
 });

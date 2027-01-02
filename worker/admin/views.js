@@ -107,7 +107,7 @@ function moveAccount(p) {
 }
 function copyAccount(p) {
   const to = picker({ label: 'Into', find: async (q) => (await findPeople(q)).filter((x) => x.id !== p.id) });
-  confirm({ title: `Copy the investments of ${p.name}`, what: ['The other account invests the same, on top of what it has', 'Coins it lacks are added', 'Prices move as with any investment'], fields: [to], go: 'Copy', run: (note) => { if (!to.picked) throw wrong('Choose an account.'); return send('copy-account', { id: p.id, to: to.picked.id, note }); }, done: 'Copied.' });
+  confirm({ title: `Copy the investments of ${p.name}`, what: ['Same picks, same size, same profit so far', 'On top of what the other account has', 'It pays what they paid, and coins it lacks are added', 'Can’t be taken back'], fields: [to], go: 'Copy', run: (note) => { if (!to.picked) throw wrong('Choose an account.'); return send('copy-account', { id: p.id, to: to.picked.id, note }); }, done: 'Copied.' });
 }
 function onePerson(root, id) {
   const top = h('div.view'), hist = log(h('div'), '', { person: id });

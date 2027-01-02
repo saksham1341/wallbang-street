@@ -51,7 +51,7 @@ These are events too (`src/engine/owner.mjs`, checked in `src/owner.mjs`), need 
 |---|---|
 | `halt` (everyone; matches, roster changes and the clock go on) | `{ what: 'trading' or 'investing', on }` |
 | `give-coins` (negative takes; never below 0 cash) | `{ id, coins }` |
-| `copy-account`: the account `to` invests what each pick of `id` is worth now, on top of what it has. No limits, locks or fees; coins it lacks are added and count as given, not gained. Not after the season | `{ id, to }` |
+| `copy-account`: the account `to` gets exactly what `id` has invested in, on top of what it has: same shares, same buy-in, no price moves. It pays what `id` paid; coins it lacks are added and count as given, not gained. No limits, locks or fees. Not after the season. The one action here that can't be taken back | `{ id, to }` |
 | `move-account`: the account `id` opens with the login `to` from now on, which has logged in once. What that one's own account holds stays behind, off the leaderboard | `{ id, to }` |
 | `lock-match`, `unlock-match`, `follow-schedule` | `{ id }` or `{ teams }`, with `hours` to lock |
 | `set-result` (enter, or correct with `void`) | `{ id, teams or void, players: [{ id, result }], score }` |
