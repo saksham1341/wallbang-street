@@ -15,7 +15,7 @@ export const DATE = { ipoEnd: 'IPO closes', open: 'Trading opens', kickoff: 'Kic
 export const RULE = {
   fee: ['Fee on a trade', '%'], maxMove: ['Most one buy or short moves a price', '%'], slippage: ['Price slip allowed', '%'], minOrder: ['Smallest order per player', 'coins'], capShares: ['Most of a player per person', '%'], alwaysAllowed: ['Position always allowed', 'coins'],
   maintenance: ['Short closes below, × cost', '×'], shortLimit: ['Most shorts, of shares held', '%'], shortDepth: ['Most shorts, of depth', '%'], maxShortLegs: ['Open shorts per person and player', ''], recallLimit: ['Shorts called back above', '%'],
-  earnStar: ['Popped off, wallet and price', '%'], earnNormal: ['Normal game, wallet and price', '%'], earnWin: ['Team win adds, wallet and price', '%'], dropFlop: ['Flop, off the price', '%'], dropDisaster: ['Disaster, off the price', '%'], lockHours: ['Match lock ends after', 'hours'],
+  earnStar: ['Popped off, wallet and price', '%'], earnNormal: ['Normal game in a win, wallet and price', '%'], earnWin: ['Team win adds, wallet and price', '%'], dropFlop: ['Flop, off the price', '%'], dropDisaster: ['Disaster, off the price', '%'], lockHours: ['Match lock ends after', 'hours'],
   listingHours: ['IPO of a new player', 'hours'], listingLockHours: ['Only adding before it ends', 'hours'], swapHoldHours: ['Roster change waits', 'hours'], swapMaxTeams: ['Teams changing a day before a pause', ''], swapMaxQualifiers: ['Qualifier teams a day before a pause', ''],
   leastDepth: ['Least depth', ''], coinsPerDepth: ['Coins per depth', 'coins'],
 };

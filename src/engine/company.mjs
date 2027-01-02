@@ -5,8 +5,8 @@ import { edit, stockLegs } from './state.mjs';
 import { settle } from './trade.mjs';
 
 const HOUR = 36e5;
-/** What a match means for one player, in parts of the price: their own game, and the team's win on top. `pays` goes to holders; `moves` is the price. */
-export const outcome = (P, { result, won }) => { const pays = (won === true ? P.earnWin : 0) + ({ star: P.earnStar, quiet: P.earnNormal }[result] || 0), moves = pays - ({ flop: P.dropFlop, disaster: P.dropDisaster }[result] || 0); return { pays, moves: Math.abs(moves) < 1e-9 ? 0 : moves }; };
+/** What a match means for one player, in parts of the price: their own game, and the team's win on top. A normal game only counts in a win. `pays` goes to holders; `moves` is the price. */
+export const outcome = (P, { result, won }) => { const pays = (won === true ? P.earnWin : 0) + ({ star: P.earnStar, quiet: won === true ? P.earnNormal : 0 }[result] || 0), moves = pays - ({ flop: P.dropFlop, disaster: P.dropDisaster }[result] || 0); return { pays, moves: Math.abs(moves) < 1e-9 ? 0 : moves }; };
 export const RESULTS = ['star', 'quiet', 'flop', 'disaster'];
 
 /** Every match that stops trading, or will: the schedule's, and the owner's own locks (owner.mjs), which win. [{ id, at, teams, until }] */

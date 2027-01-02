@@ -24,7 +24,7 @@ test('popping off: a fifth of the price is paid on every share, and the price go
   assert.equal(r.fills[0].reason, 'buyback'); assert.equal(r.income.length, 1); checkInvariants(m);
 });
 test('each result moves the price by exactly its part and pays its part, at any price, with the win on top', () => {
-  for (const pool of [20, 2000, 20000, 90000]) for (const [result, won, price, pays] of [['star', true, 0.3, 0.3], ['star', false, 0.2, 0.2], ['quiet', true, 0.15, 0.15], ['quiet', false, 0.05, 0.05], ['quiet', null, 0.05, 0.05], ['flop', true, 0, 0.1], ['flop', false, -0.1, 0], ['disaster', true, -0.2, 0.1], ['disaster', false, -0.3, 0], [null, true, 0.1, 0.1], [null, false, 0, 0]]) {
+  for (const pool of [20, 2000, 20000, 90000]) for (const [result, won, price, pays] of [['star', true, 0.3, 0.3], ['star', false, 0.2, 0.2], ['quiet', true, 0.15, 0.15], ['quiet', false, 0, 0], ['quiet', null, 0, 0], ['flop', true, 0, 0.1], ['flop', false, -0.1, 0], ['disaster', true, -0.2, 0.1], ['disaster', false, -0.3, 0], [null, true, 0.1, 0.1], [null, false, 0, 0]]) {
     const m = liveMarket({ pool }), b = P(m, 'a'), n = m.legs.get('whale|a|').n, c = m.accounts.get('whale').cash; transact(m, () => playMatch(m, { a: { result, won } })); checkInvariants(m);
     near(P(m, 'a') / b, 1 + price, 1e-4); near((m.accounts.get('whale').cash - c) / n / b, pays, 1e-4);
   }
@@ -54,7 +54,7 @@ test('a team pays its holders for every player in it, and its index moves with t
   const m = based(liveMarket({ stocks: five, teams: { T: five } })); trade(m, order('u', 'buy', 1000, 'T', 'team'), NOW);
   const cash = m.accounts.get('u').cash, level = indexLevel(m, 'T'), was = five.map((x) => P(m, x)), n = five.map((x) => m.legs.get(`u|${x}|T`).n);
   const r = play(m, { a: 'star', b: 'win', c: 'quiet', d: 'flop', e: 'quiet' });
-  near((m.accounts.get('u').cash - cash) / U, five.reduce((t, x, i) => t + [0.2, 0.15, 0.05, 0, 0.05][i] * was[i] * n[i], 0) / U, 0.01); assert.ok(r.income.filter(([a]) => a === 'u').every(([, , t]) => t === 'T'));
+  near((m.accounts.get('u').cash - cash) / U, five.reduce((t, x, i) => t + [0.2, 0.15, 0, 0, 0][i] * was[i] * n[i], 0) / U, 0.01); assert.ok(r.income.filter(([a]) => a === 'u').every(([, , t]) => t === 'T'));
   assert.ok(Math.abs(indexLevel(m, 'T') - level) > 0.1); checkInvariants(m);
   trade(m, order('u', 'sell', 1, 'T', 'team'), NOW); assert.ok(!m.legs.has('u|a|T'));
 });

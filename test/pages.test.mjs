@@ -86,6 +86,6 @@ test('the shell links the Discord server in the menu and the footer', async () =
 });
 test('what a match did for a player says both parts', async () => {
   const { resultWords } = await import('../site/lib.js'), r = { earnStar: 0.2, earnNormal: 0.05, earnWin: 0.1, dropFlop: 0.1, dropDisaster: 0.3 }, say = (result, won) => resultWords({ result, won }, r).join(': ');
-  for (const [result, won, text] of [['star', true, 'Popped off: Price +30%, wallet +30%'], ['star', false, 'Popped off: Price +20%, wallet +20%'], ['quiet', true, 'Normal game: Price +15%, wallet +15%'], ['quiet', false, 'Normal game: Price +5%, wallet +5%'], ['flop', true, 'Flop: Wallet +10%'], ['flop', false, 'Flop: Price −10%'],
+  for (const [result, won, text] of [['star', true, 'Popped off: Price +30%, wallet +30%'], ['star', false, 'Popped off: Price +20%, wallet +20%'], ['quiet', true, 'Normal game: Price +15%, wallet +15%'], ['quiet', false, 'Normal game: '], ['flop', true, 'Flop: Wallet +10%'], ['flop', false, 'Flop: Price −10%'],
     ['disaster', true, 'Disaster: Price −20%, wallet +10%'], ['disaster', false, 'Disaster: Price −30%'], [null, true, 'Won: Price +10%, wallet +10%'], [null, false, 'No stats: ']]) assert.equal(say(result, won), text);
 });

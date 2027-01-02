@@ -7,7 +7,7 @@ export const params = {
   coinsPerDepth: 1_700,  // the depth is the coins invested in the IPO over this, and at least the one above
   // a match, in parts of the player's price before it. What a player earns goes to both the holders' wallets and the price
   earnStar: 0.20,        // popped off
-  earnNormal: 0.05,      // a normal game
+  earnNormal: 0.05,      // a normal game, only when the team wins
   earnWin: 0.10,         // on top, whatever the game was, when the team wins
   dropFlop: 0.10,        // off the price after a flop: a win makes up for exactly that
   dropDisaster: 0.30,    // ...and after a disaster
