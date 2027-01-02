@@ -84,7 +84,7 @@ export async function handleAuth(req, env, { login, known, nameTaken, fetch: get
     if (!me?.ok) return page(502, 'Discord did not answer', 'Please try again in a minute.');
     const u = await me.json(), opens = discordCreatedAt(u.id) + params.minDiscordAgeDays * DAY;
     if (opens > now()) return page(403, 'Your Discord account is too new', `To keep things fair, accounts must be ${params.minDiscordAgeDays} days old. You can join on ${new Date(opens).toISOString().slice(0, 10)}.`);
-    await login({ id: u.id, name: (u.global_name || u.username || 'player').slice(0, 32), avatar: u.avatar || null });
+    if ((await login({ id: u.id, name: (u.global_name || u.username || 'player').slice(0, 32), avatar: u.avatar || null })) === false) return page(403, 'This account has moved', 'It opens with another Discord account now.');
     return redirect('/valorant', [setCookie('session', await signSession(u.id, env, now()), SESSION_DAYS * 86400), setCookie('login', '', 0)]);
   }
   if (url.pathname === '/auth/logout' && req.method === 'POST' && sameOrigin(req)) return redirect('/', [setCookie('session', '', 0)]);

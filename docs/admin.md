@@ -51,6 +51,8 @@ These are events too (`src/engine/owner.mjs`, checked in `src/owner.mjs`), need 
 |---|---|
 | `halt` (everyone; matches, roster changes and the clock go on) | `{ what: 'trading' or 'investing', on }` |
 | `give-coins` (negative takes; never below 0 cash) | `{ id, coins }` |
+| `copy-account`, during the IPO: the account `to`, which has invested in nothing, invests what `id` has, with its own coins | `{ id, to }` |
+| `move-account`: the account `id` opens with the login `to` from now on, which has logged in once and holds nothing | `{ id, to }` |
 | `lock-match`, `unlock-match`, `follow-schedule` | `{ id }` or `{ teams }`, with `hours` to lock |
 | `set-result` (enter, or correct with `void`) | `{ id, teams or void, players: [{ id, result }], score }` |
 | `add-player`, `rename-player` (`name: null`: the wiki's again) | `{ id, name }` |

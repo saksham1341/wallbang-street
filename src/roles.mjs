@@ -1,9 +1,11 @@
 // Discord roles from the market. Only what may be public: that someone plays, never what they hold.
+import { accountOf } from './engine/state.mjs';
+
 const ROLES = ['investor', 'ipo'], AT_ONCE = 15, GONE = 10007; // Discord's code for "not in this server"
 
-/** The roles an account should have now. `ipo` can be lost until the IPO ends, then it is settled for good. */
-export function wanted(m, id) {
-  const a = m.accounts.get(id); if (!a || a.excluded) return [];
+/** The roles the person with this login should have now. `ipo` can be lost until the IPO ends, then it is settled for good. */
+export function wanted(m, login) {
+  const id = accountOf(m, login), a = m.accounts.get(id); if (!a || a.excluded) return [];
   const pledged = Boolean(m.pledgesOf.get(id)?.size), ipo = m.phase === 'ipo' ? pledged : Boolean(a.ipo);
   return ROLES.filter((r) => (r === 'investor' ? pledged || Boolean(m.legsOf.get(id)?.size) : ipo));
 }

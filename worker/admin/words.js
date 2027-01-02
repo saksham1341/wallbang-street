@@ -6,7 +6,7 @@ import { playerLink, teamLink, personLink, playerName, teamName, plural, when } 
 export const KINDS = [
   ['', 'Everything'], ['order', 'Orders'], ['pledged', 'Investments'], ['joined,profile-changed,recap-shared', 'People joining'], ['match-played,match-held', 'Matches'],
   ['swap-started,swap-sliced,swap-cancelled,swaps-paused,swaps-resumed,roster-followed,team-pledges-followed,team-listed,listings-opened,player-moved,player-renamed,team-changed,roster-change-seen,roster-change-gone,roster-change-approved', 'Roster changes'],
-  ['halt-set,account-coins,account-frozen,account-excluded,stock-frozen,match-held,player-added,player-placed,player-named,player-relabelled,team-changed-by-hand,team-roster-held,roster-change-approved,swaps-paused,swaps-resumed,rule-changed,checkpoint-moved,season-moved,corrected,posted', 'Done by admins'],
+  ['halt-set,account-coins,account-moved,account-copied,account-frozen,account-excluded,stock-frozen,match-held,player-added,player-placed,player-named,player-relabelled,team-changed-by-hand,team-roster-held,roster-change-approved,swaps-paused,swaps-resumed,rule-changed,checkpoint-moved,season-moved,corrected,posted', 'Done by admins'],
   ['corrected', 'Fixes'], ['season-started,players-listed,ipo-closed,trading-opened,salary-paid,checkpoint-closed,checkpoint-moved,season-moved,season-ended,rule-changed', 'Season and rules'],
 ];
 export const RESULT = { star: 'Popped off', quiet: 'Normal', flop: 'Flop', disaster: 'Disaster' };
@@ -47,6 +47,8 @@ export function say(e) {
     case 'match-held': return d.on ? [list(d.teams, teamLink), ` locked until ${when(d.until)}`] : [`Match ${d.id}: `, d.on === false ? 'lock off' : 'back to the schedule'];
     case 'matches-set': return [`${plural(d.count, 'match', 'matches')} scheduled`];
     case 'halt-set': return [d.what === 'trading' ? 'All trading ' : 'All investing ', d.on ? 'paused' : 'open again'];
+    case 'account-copied': return ['The investments of ', who(d.id), ' copied to ', who(d.to)];
+    case 'account-moved': return [who(d.id), ' opens with another login, ', d.to];
     case 'account-coins': return [who(d.id), d.coins > 0 ? ' was given ' : ' lost ', `${coins(Math.abs(d.coins) / 1e6)} coins`];
     case 'account-frozen': return [who(d.id), d.on ? ' frozen' : ' unfrozen'];
     case 'account-excluded': return [who(d.id), d.on ? ' taken off the leaderboard' : ' back on the leaderboard'];

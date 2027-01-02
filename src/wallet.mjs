@@ -3,11 +3,12 @@
 const to = (teamId, stockId) => (teamId ? { target: 'team', id: teamId } : { target: 'stock', id: stockId });
 /** The lines one event adds to one wallet that changed by `c` millionths; `left` is what is in it now. */
 export function walletLines(e, account, c, left) {
-  const lines = new Map(), out = e.out || {};
+  const lines = new Map(), out = e.out || {}, d = e.data;
   const add = (kind, what, n, more) => { const key = `${kind}:${what.target}:${what.id}`, l = lines.get(key); if (l) l.c += n; else lines.set(key, { kind, ...what, ...more, c: n }); };
   for (const [id, stock, team, n] of out.income || []) if (id === account) add('match', to(team, stock), n, { teams: e.data.teams });
+  if (e.type === 'account-copied' && d.to === account) for (const [target, id, n] of out.copied) add('invest', { target, id }, -n);
   for (const f of out.forced || []) if (!f.paidTo && f.accountId === account && f.back) add('closed', to(f.teamId, f.stockId), f.back);
-  const rest = c - [...lines.values()].reduce((t, l) => t + l.c, 0), mine = e.by === account, d = e.data;
+  const rest = c - [...lines.values()].reduce((t, l) => t + l.c, 0), mine = e.by === account;
   if (rest) {
     if (e.type === 'joined') add('start', {}, rest);
     else if (e.type === 'salary-paid') add('salary', {}, rest);

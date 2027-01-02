@@ -93,12 +93,12 @@ export const HANDLERS = {
   'checkpoint-moved': (m, e) => { m.closes = { ...m.closes, [e.data.id]: e.data.closesAt }; },
 };
 
-/** Apply one event: { fills, forced, fee, paid, expect, changes }. Throws OrderError, changing nothing, if it can't happen. `live`: checks for the moment itself, not kept. */
+/** Apply one event: { fills, forced, fee, paid, copied, expect, changes }. Throws OrderError, changing nothing, if it can't happen. `live`: checks for the moment itself, not kept. */
 export function apply(m, e, live) {
   const handler = HANDLERS[e.type];
   if (!handler) throw new Error(`unknown event ${e.type}`);
   const { result, changes } = transact(m, () => handler(m, e, live));
-  return { fills: result?.fills || [], forced: result?.forced || [], fee: result?.fee || 0, paid: result?.paid || 0, income: result?.income || [], expect: result?.expect || null, changes };
+  return { fills: result?.fills || [], forced: result?.forced || [], fee: result?.fee || 0, paid: result?.paid || 0, copied: result?.copied || null, income: result?.income || [], expect: result?.expect || null, changes };
 }
 
 /**

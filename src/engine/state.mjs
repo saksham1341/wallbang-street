@@ -68,6 +68,11 @@ export function reindex(m) { m.legsOf.clear(); m.legsIn.clear(); m.pledgesOf.cle
 
 export const addStock = (m, s) => put(m, 'stocks', { teamId: null, label: null, status: 'ipo', frozen: false, R: 0, longs: 0, shorts: 0, openPrice: 0, closesAt: null, ...s });
 export const addTeam = (m, t) => put(m, 'teams', { region: null, tier: 'vct', colours: null, level: 100, basePrices: null, ...t });
+/** The account a login opens: its own, the one it was moved to, or null once its account was moved to another login. A login nobody has seen opens itself. */
+export function accountOf(m, login) {
+  const own = m.accounts.get(login); if (!own) return login;
+  const id = own.movedTo ?? login; return (m.accounts.get(id).login ?? id) === login ? id : null;
+}
 export const addAccount = (m, a) => put(m, 'accounts', { cash: m.params.startCash * U, frozen: false, excluded: false, ...a });
 
 // always oldest first, whatever order storage returned them in: rounding depends on it, and a replay must agree

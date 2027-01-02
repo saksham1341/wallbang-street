@@ -115,7 +115,7 @@ function attention(s, feeders) {
 // ---- the log
 const big = { 'players-listed': (d) => ({ count: d.teams.length }), 'matches-set': (d) => ({ count: Object.keys(d.matches).length }), 'roster-followed': (d) => ({ count: d.teams.length, teams: d.teams.slice(0, 8).map((t) => ({ team: t.team, players: t.players.map((p) => p.id) })) }), 'season-started': () => ({}), 'swap-started': ({ slices, ...d }) => d };
 function row(s, e) {
-  const { m } = s, o = e.out, ids = new Set([e.by]); if (/^account-/.test(e.type)) ids.add(e.data.id);
+  const { m } = s, o = e.out, ids = new Set([e.by]); if (/^account-/.test(e.type)) { ids.add(e.data.id); if (e.data.to) ids.add(e.data.to); }
   const fill = (f) => { const id = f.paidTo || f.accountId; if (m.accounts.has(id)) ids.add(id); return { who: m.accounts.has(id) ? id : null, stock: f.stockId, team: f.teamId, side: f.side, coins: coins(f.coins), reason: f.reason }; };
   const out = o && { paid: o.paid ? coins(o.paid) : undefined, fee: o.fee ? coins(o.fee) : undefined, fills: o.fills?.slice(0, 12).map(fill), coins: o.fills?.length ? coins(o.fills.reduce((t, f) => t + f.coins, 0)) : undefined, forced: o.forced?.slice(0, 12).map(fill), income: o.income?.length ? { people: new Set(o.income.map(([a]) => a)).size, coins: coins(o.income.reduce((t, x) => t + x[3], 0)) } : undefined };
   const data = (big[e.type] ?? ((d) => d))(e.data); ids.delete(null);
@@ -148,7 +148,7 @@ const PAGES = {
   /** q: q (name or id), show (frozen, excluded, feeding), sort, dir, offset, limit. */
   people(s, q) {
     const { m } = s, act = activity(s), feed = feeding(m, act), values = sampleValues(m), flat = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), want = flat(text(q, 'q'));
-    const rows = [...m.accounts.values()].map((a) => { const x = act.by[a.id], f = feed.get(a.id); return { id: a.id, name: a.name, avatar: a.avatar ?? null, joined: a.createdAt, last: x?.[2] || a.createdAt, value: coins(values.get(a.id)), cash: coins(a.cash), orders: x?.[0] ?? 0, investments: x?.[1] ?? 0, frozen: a.frozen, excluded: a.excluded, feeding: f ? { ...f, striking: striking(f) } : null }; });
+    const rows = [...m.accounts.values()].map((a) => { const x = act.by[a.id], f = feed.get(a.id); return { id: a.id, name: a.name, avatar: a.avatar ?? null, moved: Boolean(a.movedTo), joined: a.createdAt, last: x?.[2] || a.createdAt, value: coins(values.get(a.id)), cash: coins(a.cash), orders: x?.[0] ?? 0, investments: x?.[1] ?? 0, frozen: a.frozen, excluded: a.excluded, feeding: f ? { ...f, striking: striking(f) } : null }; });
     const show = { frozen: (r) => r.frozen, excluded: (r) => r.excluded, feeding: (r) => Boolean(r.feeding?.striking) }, found = rows.filter((r) => (!want || flat(r.name).includes(want) || r.id === want) && (show[q.show]?.(r) ?? true));
     const key = { name: (r) => flat(r.name), joined: (r) => r.joined, last: (r) => r.last, value: (r) => r.value, cash: (r) => r.cash, orders: (r) => r.orders + r.investments, feeding: (r) => (r.feeding ? r.feeding.buys / r.feeding.of : 0) }[q.sort] ?? ((r) => r.value), sign = q.dir === 'up' ? 1 : -1;
     found.sort((a, b) => { const [x, y] = [key(a), key(b)]; return (x < y ? -sign : x > y ? sign : 0) || (a.id < b.id ? -1 : 1); });
@@ -157,7 +157,7 @@ const PAGES = {
   },
   person(s, q) {
     const { m } = s, id = text(q, 'id'), me = s.me(id), a = m.accounts.get(id), act = activity(s), x = act.by[id], feed = feeding(m, act), f = feed.get(id);
-    return { ...who(m, id), value: me.value, cash: me.cash, earned: me.earned, rank: me.rank, frozen: a.frozen, excluded: a.excluded, joined: a.createdAt, last: x?.[2] || a.createdAt, orders: x?.[0] ?? 0, investments: x?.[1] ?? 0, positions: me.positions.map(({ players, ...p }) => p), pledges: me.pledges,
+    return { ...who(m, id), value: me.value, cash: me.cash, earned: me.earned, rank: me.rank, movedTo: a.movedTo ? who(m, a.movedTo) : null, login: a.login ?? null, frozen: a.frozen, excluded: a.excluded, joined: a.createdAt, last: x?.[2] || a.createdAt, orders: x?.[0] ?? 0, investments: x?.[1] ?? 0, positions: me.positions.map(({ players, ...p }) => p), pledges: me.pledges,
       feeding: f ? { ...f, to: who(m, f.to), striking: striking(f) } : null, fedBy: [...feed].filter(([, y]) => y.to === id).sort((p, r) => r[1].buys - p[1].buys).slice(0, 10).map(([from, y]) => ({ from: who(m, from), ...y, to: undefined, striking: striking(y) })) };
   },
   log, rosters,

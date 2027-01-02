@@ -85,7 +85,7 @@ export function people(root, id) {
     fill(filters, choices('Show', [['', `All ${r.total}`], ['frozen', `Frozen ${r.counts.frozen}`], ['excluded', `Off the leaderboard ${r.counts.excluded}`], ['feeding', `Same top holder ${r.counts.feeding}`]], q.show, (v) => change({ show: v })));
     if ([...sorter.options].some((o) => o.value === `${q.sort} ${q.dir}`)) sorter.value = `${q.sort} ${q.dir}`; else sorter.selectedIndex = -1;
     return [table([
-      ['Person', (p) => h('span.who', face(p), h('span', personLink(p.id, p.name), p.frozen && flag('Frozen', 'bad'), p.excluded && flag('Off the leaderboard'))), { main: true, sort: 'name' }],
+      ['Person', (p) => h('span.who', face(p), h('span', personLink(p.id, p.name), p.frozen && flag('Frozen', 'bad'), p.moved ? flag('Moved') : p.excluded && flag('Off the leaderboard'))), { main: true, sort: 'name' }],
       ['Value', (p) => money(p.value), { num: true, sort: 'value' }], ['Cash', (p) => coins(p.cash), { num: true, sort: 'cash' }],
       ['Biggest holdings', (p) => (p.picks.length ? p.picks.map((x, i) => [i ? ', ' : '', picked(x)]) : '–')], ['Orders · investments', (p) => `${p.orders} · ${p.investments}`, { num: true, sort: 'orders' }],
       ['Same top holder', (p) => (p.feeding ? [h('span', { class: p.feeding.striking ? 'thin' : 'quiet' }, feedText(p.feeding)), ' ', personLink(p.feeding.to.id, p.feeding.to.name)] : '–'), { sort: 'feeding' }],
@@ -101,15 +101,23 @@ function giveCoins(p) {
   draw(); tell(); input.addEventListener('input', tell);
   confirm({ title: `Coins of ${p.name}`, what: ['Counts for their value and rank at once'], fields: [pick, h('label', { for: 'sum' }, 'Coins'), input, says], go: 'Change coins', run: (note) => { if (!(sum() > 0)) throw wrong('Enter an amount.'); return send('give-coins', { id: p.id, coins: way * sum(), note }); }, done: 'Coins changed.' });
 }
+function moveAccount(p) {
+  const to = picker({ label: 'Their new account', placeholder: 'They log in with it once first', find: async (q) => (await findPeople(q)).filter((x) => x.id !== p.id) });
+  confirm({ title: `Move ${p.name} to another login`, what: ['The new login opens this account, with everything in it', 'The old login stops working at once', 'The new one must not hold anything yet'], fields: [to], go: 'Move it', run: (note) => { if (!to.picked) throw wrong('Choose their new account.'); return send('move-account', { id: p.id, to: to.picked.id, note }); }, done: 'Moved.' });
+}
+function copyAccount(p) {
+  const to = picker({ label: 'Into', find: async (q) => (await findPeople(q)).filter((x) => x.id !== p.id) });
+  confirm({ title: `Copy the investments of ${p.name}`, what: ['The other account invests the same, with its own coins', 'Prices move as with any investment', 'Both accounts stay open'], fields: [to], go: 'Copy', run: (note) => { if (!to.picked) throw wrong('Choose an account.'); return send('copy-account', { id: p.id, to: to.picked.id, note }); }, done: 'Copied.' });
+}
 function onePerson(root, id) {
   const top = h('div.view'), hist = log(h('div'), '', { person: id });
   const paint = () => load(top, () => read('person', { id }), (p) => {
     const act = (action, on, title, what, go) => confirm({ title, what, go, calm: !on, run: (note) => send(action, { id, on, note }) });
     const holding = [...p.positions.map((x) => [x, x.value, x.profit]), ...p.pledges.map((x) => [{ ...x, side: 'long' }, x.coins, null])].sort((a, b) => b[1] - a[1]);
     return [
-      h('header.person', face(p, 'span.face.xl'), h('div', h('h1', p.name), h('p.quiet', `Id ${p.id}`, p.frozen && flag('Frozen', 'bad'), p.excluded && flag('Off the leaderboard'))),
+      h('header.person', face(p, 'span.face.xl'), h('div', h('h1', p.name), h('p.quiet', `Id ${p.id}`, p.login && ` · opens with ${p.login}`, p.frozen && flag('Frozen', 'bad'), p.movedTo ? [flag('Moved to'), ' ', person(p.movedTo)] : p.excluded && flag('Off the leaderboard'))),
         h('div.actions', p.frozen ? button('Unfreeze…', () => act('freeze-account', false, `Unfreeze ${p.name}`, ['They can trade and invest again'], 'Unfreeze')) : button('Freeze…', () => act('freeze-account', true, `Freeze ${p.name}`, ['They can’t trade or invest', 'They see “Your account is frozen”', 'Their holdings stay as they are'], 'Freeze')),
-          p.excluded ? button('Back on the leaderboard…', () => act('exclude', false, `${p.name} on the leaderboard`, ['They get a rank again'], 'Put back')) : button('Off the leaderboard…', () => act('exclude', true, `${p.name} off the leaderboard`, ['They get no rank and can’t win a checkpoint', 'They can still trade'], 'Take off')), button('Coins…', () => giveCoins(p)), h('a.mini', { href: `/valorant/profile/${encodeURIComponent(id)}`, target: '_blank', rel: 'noopener' }, 'Public page ↗'))),
+          p.excluded ? button('Back on the leaderboard…', () => act('exclude', false, `${p.name} on the leaderboard`, ['They get a rank again'], 'Put back')) : button('Off the leaderboard…', () => act('exclude', true, `${p.name} off the leaderboard`, ['They get no rank and can’t win a checkpoint', 'They can still trade'], 'Take off')), button('Coins…', () => giveCoins(p)), !p.movedTo && p.pledges.length > 0 && button('Copy…', () => copyAccount(p)), !p.movedTo && button('Move…', () => moveAccount(p)), h('a.mini', { href: `/valorant/profile/${encodeURIComponent(id)}`, target: '_blank', rel: 'noopener' }, 'Public page ↗'))),
       h('dl.figures', [['Value', coins(p.value)], ['Cash', coins(p.cash)], ['Rank', p.rank ? `#${p.rank}` : '–'], ['Orders', p.orders], ['Investments', p.investments]].map(([k, v]) => h('div', h('dt', k), h('dd', v)))),
       facts(['Joined', time(p.joined, whenFull(p.joined))], ['Last active', time(p.last, whenFull(p.last))], p.earned > 0 && ['Earned from matches', money(p.earned)]),
       panel('Holdings', table([['Player or team', ([x]) => picked(x), { main: true }], ['Worth', ([, v]) => money(v), { num: true }], ['Profit', ([, , g]) => (g == null ? '–' : gain(g)), { num: true }]], holding, { label: 'Holdings', empty: 'Nothing held.' })),

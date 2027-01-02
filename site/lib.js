@@ -50,7 +50,8 @@ export const pathOf = ({ page, id }) => (page === 'front' ? '/' : page === 'home
 export const oldHash = (hash) => (/^#\/(?!\/)/.test(hash) ? `${GAME}${hash.slice(1)}`.replace(/\/$/, '') : null);
 export const api = (path, id) => `/api/${path}${id == null ? '' : `?id=${encodeURIComponent(id)}`}`;
 export const calendarTeam = (season, name) => `https://vct.sxm.li/#${season}/team/${encodeURIComponent(name)}`;
-export const avatarUrl = (who) => (who?.avatar && /^\d+$/.test(who.id) && /^\w+$/.test(who.avatar) ? `https://cdn.discordapp.com/avatars/${who.id}/${who.avatar}.png?size=64` : null);
+/** An avatar is Discord's name for the picture, after `login/` where the account opens with another login than its id. */
+export const avatarUrl = (who) => { const [, login, picture] = /^(?:(\d+)\/)?(\w+)$/.exec(who?.avatar ?? '') ?? [], id = login ?? who?.id; return picture && /^\d+$/.test(id) ? `https://cdn.discordapp.com/avatars/${id}/${picture}.png?size=64` : null; };
 
 /* ---------- numbers ---------- */
 const num = (x, digits, min = digits) => new Intl.NumberFormat('en-US', { maximumFractionDigits: digits, minimumFractionDigits: min }).format(x);

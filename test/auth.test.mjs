@@ -76,3 +76,7 @@ test('answers meant for another app, stale ones, other sites and made-up newcome
   const s = await signSession('42', genv, NOW); assert.equal((await pick(`newcomer=${s}`, 'Fine', w)).status, 400);
   assert.equal((await handleAuth(req('/auth/google/callback?code=c&state=nope'), genv, w)).status, 400); assert.equal((await handleAuth(req('/auth/google'), env, w)).status, 404);
 });
+test('a login whose account was moved away gets no session', async () => {
+  const { u, cookie } = await start(), r = await handleAuth(req(`/auth/callback?code=c&state=${u.searchParams.get('state')}`, { headers: { cookie } }), env, { fetch: discord({ id: idMadeAt(NOW - 900 * 864e5), username: 'x' }), now: () => NOW, login: () => false });
+  assert.equal(r.status, 403); assert.equal(r.headers.get('set-cookie'), null);
+});

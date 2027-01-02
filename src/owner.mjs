@@ -57,6 +57,21 @@ const ACTIONS = {
     if (a.cash + c < 0) bad(`They have only ${Math.floor(a.cash / U).toLocaleString('en')} coins in cash.`);
     emit('account-coins', { id: a.id, coins: c });
   },
+  'copy-account'(s, b, emit) {
+    const { m } = s, a = m.accounts.get(b.id) || bad('No such account.'), to = m.accounts.get(b.to) || bad('Nobody has logged in with that one yet.');
+    if (m.phase !== 'ipo') bad('Only during the IPO.');
+    if (a === to || a.movedTo || to.movedTo) bad('Needs another account.');
+    if (!m.pledgesOf.get(a.id)?.size) bad(`${a.name} has invested in nothing.`);
+    if (m.pledgesOf.get(to.id)?.size) bad(`${to.name} has invested already.`);
+    emit('account-copied', { id: a.id, to: to.id });
+  },
+  'move-account'(s, b, emit) {
+    const { m } = s, a = m.accounts.get(b.id) || bad('No such account.'), to = m.accounts.get(b.to) || bad('Nobody has logged in with that one yet.');
+    if (a === to) bad('Needs another login.');
+    if (a.movedTo || to.movedTo || to.login) bad('One of them was moved already.');
+    if (m.legsOf.get(to.id)?.size || m.pledgesOf.get(to.id)?.size) bad(`${to.name} holds something. They have to sell it first.`);
+    emit('account-moved', { id: a.id, to: to.id });
+  },
   'lock-match'(s, b, emit) {
     const now = s.now(), known = b.id ? s.m.matches[b.id] ?? s.m.held?.[b.id] : null, teams = [...new Set(b.teams || known?.teams || [])], long = Number(b.hours ?? s.m.params.lockHours) * HOUR;
     if (b.id && !known) bad('No such match.');

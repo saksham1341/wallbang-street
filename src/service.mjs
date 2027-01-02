@@ -3,7 +3,7 @@
 import { walletLines } from './wallet.mjs';
 import { soldFor } from '../site/lib.js';
 import { U, lineOf, priceOf, sellQuote, coverCost } from './engine/curve.mjs';
-import { accountLegs, accountPledges, stockLegs, scalars, TABLES, OrderError } from './engine/state.mjs';
+import { accountLegs, accountPledges, stockLegs, scalars, accountOf, TABLES, OrderError } from './engine/state.mjs';
 import { quote, liquidationPrice, shortCloses } from './engine/trade.mjs';
 import { pledgeId, astray } from './engine/ipo.mjs';
 import { indexLevel } from './engine/basket.mjs';
@@ -29,7 +29,7 @@ const ordered = (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Obj
 const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]].sort((a, b) => (a[0] < b[0] ? -1 : 1)))], ordered);
 /** What an event's outcome keeps in the log. */
 const PART = 25; // lines in one stored piece of a wallet's history
-const outOf = (r) => (r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}), ...(r.income?.length ? { income: r.income } : {}) } : null);
+const outOf = (r) => (r.copied ? { copied: r.copied } : r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}), ...(r.income?.length ? { income: r.income } : {}) } : null);
 export const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'pot', 'potWin', 'weightStar', 'weightQuiet', 'weightFlop', 'weightDisaster', 'payStarWon', 'payStarLost', 'payQuietWon', 'payQuietLost', 'payFlopWon', 'payFlopLost', 'payDisasterWon', 'payDisasterLost', 'salary', 'lockHours', 'leastDepth', 'coinsPerDepth'];
 
 /** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */
@@ -132,6 +132,7 @@ export class Service {
     const add = (id, key, c) => { if (!flows.has(id)) flows.set(id, { orders: 0, by: {} }); const f = flows.get(id); if (key) f.by[key] = (f.by[key] || 0) + c; return f; };
     if (e.type === 'order') add(e.by).orders++;
     if (e.out.paid) add(e.by, `${e.data.target}:${e.data.id}:long`, -e.out.paid);
+    for (const [target, id, c] of e.out.copied || []) add(e.data.to, `${target}:${id}:long`, -c);
     for (const f of [...(e.out.fills || []), ...(e.out.forced || [])]) {
       const id = f.paidTo || f.accountId; if (/^(team|company):/.test(id)) continue; // coins that stay inside the team, or are a company's own
       add(id, `${f.teamId ? `team:${f.teamId}` : `stock:${f.stockId}`}:${f.side === 'buy' || f.side === 'sell' ? 'long' : 'short'}`, { buy: -f.coins, sell: f.coins - f.fee, short: -f.coins - f.fee, cover: f.back }[f.side]);
@@ -182,9 +183,11 @@ export class Service {
   // ---- who and what
   /** The launch list: teams with their players. */
   seed(teams) { this.#emit('players-listed', { teams: teams.map(({ team, region, tier, players, colours, tag }) => ({ team, ...(okTag(tag) && { tag }), region: region ?? null, tier: tier || 'vct', colours: okColours(colours), players: players.map(({ id, name }) => ({ id, name })) })) }); }
-  login({ id, name, avatar = null }) {
-    const a = this.m.accounts.get(id);
+  /** False when this login's account was moved to another one. */
+  login({ id: login, name, avatar: picture = null }) {
+    const id = accountOf(this.m, login), a = this.m.accounts.get(id), avatar = picture && id !== login ? `${login}/${picture}` : picture; if (id === null) return false;
     if (!a) this.#emit('joined', { name, avatar }, id); else if (a.name !== name || a.avatar !== avatar) this.#emit('profile-changed', { name, avatar }, id);
+    return true;
   }
   /** The source's current rosters (when they change, and every 15 minutes). First time: the launch list. During the IPO they apply at once, later as swaps. */
   setRosters(source, again = false) {
@@ -400,7 +403,7 @@ export class Service {
       });
       const P = m.params;
       return { season: S.id, now: this.now(), phase: this.phase, dates: { ipoStart: S.ipoStart, pledgesLock: dateOf(m, 'ipoEnd') - P.ipoLockHours * HOUR, ipoEnd: dateOf(m, 'ipoEnd'), open: dateOf(m, 'open'), end: this.#checkpoints().at(-1).closesAt },
-        checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: m.accounts.size, money: this.#money(), depth,
+        checkpoints: this.#checkpoints().map((c) => ({ ...c, closed: this.closed.some((x) => x.id === c.id) })), accounts: [...m.accounts.values()].filter((a) => !a.movedTo).length, money: this.#money(), depth,
         rules: { startCash: P.startCash, fee: P.fee, maxShares: P.capShares, salary: P.salary, pot: P.pot, potWin: P.potWin, levels: levels(P), marks: marks(), maxMove: P.maxMove, minOrder: P.minOrder, floor: P.floor }, stocks, teams,
         ...(m.halt && { paused: m.halt }), matches: locks(m).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)),
         swaps: [...m.swaps.values()].filter((w) => w.status === 'running').map((w) => ({ team: w.teamId, out: w.outId, in: w.inId, done: w.done / w.slices.length })) };

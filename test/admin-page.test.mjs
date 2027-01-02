@@ -190,3 +190,25 @@ test('a person with the same name as a player stays out of that player’s histo
   assert.ok(s.desk('log', { person: 'fan' }).events.some((e) => e.type === 'joined'));
   s.admin('relabel', { id: 'c1', label: 'Player 9' }); assert.equal(s.m.accounts.get('fan').name, 'c1'); assert.equal(s.admin('verify').same, true);
 });
+test('an account moves to another login with everything in it, and the move can be taken back', async () => {
+  const { s, sql, clock } = boot(), { accountOf } = await import('../src/engine/state.mjs'), { wanted } = await import('../src/roles.mjs'), { avatarUrl } = await import('../site/lib.js');
+  const strip = ({ name, avatar, ...x }) => x, was = strip(s.me('100')), n = s.market().accounts; s.login({ id: '900', name: 'fresh', avatar: 'pic' }); assert.equal(s.market().accounts, n + 1);
+  for (const [id, to] of [['100', '999'], ['100', '100'], ['100', '101'], ['nobody', '900']]) assert.throws(() => s.admin('move-account', { id, to, note: 'x' }), (e) => Boolean(e.code) && !/note/.test(e.message), `${id} ${to}`);
+  s.admin('move-account', { id: '100', to: '900', note: 'asked from both' }); const at = s.lastSeq; clock.t += 1000;
+  assert.equal(accountOf(s.m, '900'), '100'); assert.equal(accountOf(s.m, '100'), null); assert.equal(accountOf(s.m, '101'), '101'); assert.equal(accountOf(s.m, 'new'), 'new'); assert.deepEqual(strip(s.me('100')), was); assert.equal(s.market().accounts, n, 'counted once');
+  assert.ok(avatarUrl(s.me('100')).includes('/900/pic.png')); assert.equal(s.login({ id: '100', name: 'old', avatar: null }), false); assert.equal(s.me('100').name, 'fresh'); assert.equal(s.login({ id: '900', name: 'renamed', avatar: 'two' }), true); assert.equal(s.me('100').name, 'renamed'); assert.ok(avatarUrl(s.me('100')).includes('/900/two.png'));
+  assert.deepEqual(wanted(s.m, '900'), ['investor', 'ipo']); assert.deepEqual(wanted(s.m, '100'), []); assert.ok(!s.boards().season?.some((r) => r.id === '900'));
+  assert.throws(() => s.admin('move-account', { id: '900', to: '101', note: 'x' }), (e) => Boolean(e.code)); assert.equal(s.desk('person', { id: '900' }).movedTo.id, '100');
+  s.login({ id: '901', name: 'third' }); s.admin('move-account', { id: '100', to: '901', note: 'again' }); assert.equal(accountOf(s.m, '901'), '100'); assert.equal(accountOf(s.m, '900'), null); assert.equal(accountOf(s.m, '100'), null); const last = s.lastSeq;
+  assert.equal(s.admin('verify').same, true); assert.equal(accountOf(new Service({ sql, now: () => clock.t }).m, '901'), '100');
+  s.admin('fix', { void: [last, at], note: 'wrong person' }); assert.equal(accountOf(s.m, '100'), '100'); assert.equal(accountOf(s.m, '900'), '900'); assert.equal(s.admin('verify').same, true);
+});
+test('during the IPO one account’s investments can be copied to another, with its own coins', () => {
+  const { s, clock } = boot('ipo'), copy = (id, to) => s.admin('copy-account', { id, to, note: 'asked' }), money = s.market().money, was = s.me('100'); s.login({ id: '900', name: 'fresh' });
+  for (const [id, to] of [['100', '101'], ['900', '100'], ['100', '999'], ['100', '100']]) assert.throws(() => copy(id, to), (e) => Boolean(e.code) && !/note/.test(e.message));
+  copy('100', '900'); const at = s.lastSeq, now = s.me('900'); assert.deepEqual(now.pledges, was.pledges); assert.equal(now.cash, was.cash); assert.deepEqual(s.me('100').pledges, was.pledges); assert.equal(s.market().money, money + 5000); checkInvariants(s.m);
+  assert.equal(s.desk('log', { type: 'account-copied' }).events[0].people['900'], 'fresh');
+  const lines = s.wallet('900').lines; assert.deepEqual(lines.map((l) => l.kind).sort(), ['invest', 'invest', 'start']); assert.equal(s.admin('verify').same, true);
+  s.admin('fix', { void: [at], note: 'undo' }); assert.equal(s.me('900').cash, 10_000); assert.equal(s.market().money, money); copy('100', '900');
+  clock.t = S.ipoEnd; s.tick(); clock.t = S.open; s.tick(); assert.ok(Math.abs(s.me('900').value - s.me('100').value) < 0.02); assert.throws(() => copy('100', '101')); assert.equal(s.admin('verify').same, true);
+});
