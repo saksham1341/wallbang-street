@@ -29,7 +29,7 @@ const ordered = (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Obj
 const picture = (m) => JSON.stringify([scalars(m), ...TABLES.map((t) => [...m[t]].sort((a, b) => (a[0] < b[0] ? -1 : 1)))], ordered);
 /** What an event's outcome keeps in the log. */
 const PART = 25; // lines in one stored piece of a wallet's history
-const outOf = (r) => (r.copied ? { copied: r.copied } : r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}), ...(r.income?.length ? { income: r.income } : {}) } : null);
+const outOf = (r) => (r.copied ? { copied: r.copied, fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}) } : r.paid ? { paid: r.paid } : r.fills.length || r.forced.length ? { fills: r.fills, ...(r.forced.length ? { forced: r.forced } : {}), ...(r.fee ? { fee: r.fee } : {}), ...(r.expect ? { expect: r.expect } : {}), ...(r.income?.length ? { income: r.income } : {}) } : null);
 export const RULES = ['fee', 'maxMove', 'slippage', 'maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'minOrder', 'recallLimit', 'capShares', 'alwaysAllowed', 'listingHours', 'listingLockHours', 'swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'pot', 'potWin', 'weightStar', 'weightQuiet', 'weightFlop', 'weightDisaster', 'payStarWon', 'payStarLost', 'payQuietWon', 'payQuietLost', 'payFlopWon', 'payFlopLost', 'payDisasterWon', 'payDisasterLost', 'salary', 'lockHours', 'leastDepth', 'coinsPerDepth'];
 
 /** A change to a whole team, named with its exact players: another line-up is another change, to be waited for and approved anew. */

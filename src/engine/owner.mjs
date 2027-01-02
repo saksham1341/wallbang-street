@@ -2,8 +2,9 @@
 // depend on nothing but the market and the event. What they add to a market is absent until it is used and again once it is
 // taken back, so a log without them gives the same market as before they existed.
 import { U } from './curve.mjs';
-import { edit, addStock, accountPledges, OrderError } from './state.mjs';
-import { followTeams, setPledge } from './ipo.mjs';
+import { edit, addStock, OrderError } from './state.mjs';
+import { followTeams } from './ipo.mjs';
+import { copyAccount } from './copy.mjs';
 
 const HOUR = 36e5;
 const need = (m, t, id) => m[t].get(id) || (() => { throw new OrderError('gone', `No such ${t.slice(0, -1)}.`); })();
@@ -28,21 +29,15 @@ export const OWNER = {
     if (a.cash + c < 0) throw new OrderError('cash', `They have only ${Math.floor(a.cash / U)} coins in cash.`);
     edit(m, 'accounts', a.id).cash += c; m.minted += c;
   },
-  /** An account opens with another login from now on: { id, to }. Everything in it stays where it is; `to`'s own account, which must be unused, is left aside. */
+  /** An account opens with another login from now on: { id, to }. Everything in it stays where it is; `to`'s own account is left aside with what it holds. */
   'account-moved': (m, e) => {
     const { id, to } = e.data; need(m, 'accounts', id); const spare = need(m, 'accounts', to);
     if (id === to || m.accounts.get(id).movedTo || spare.movedTo || spare.login) throw new OrderError('gone', 'That login is taken.');
-    if (m.legsOf.get(to)?.size || m.pledgesOf.get(to)?.size) throw new OrderError('gone', 'That account holds something.');
     Object.assign(edit(m, 'accounts', id), { login: to, name: spare.name, avatar: spare.avatar && `${to}/${spare.avatar}` });
     Object.assign(edit(m, 'accounts', to), { movedTo: id, excluded: true });
   },
-  /** During the IPO, the same investments for another account, paid with its own coins: { id, to }. */
-  'account-copied': (m, e) => {
-    const { id, to } = e.data; need(m, 'accounts', id); need(m, 'accounts', to); if (m.pledgesOf.get(to)?.size) throw new OrderError('gone', 'That account holds something.');
-    const copied = accountPledges(m, id).map((p) => [p.target, p.targetId, p.coins]).sort((a, b) => (a.join() < b.join() ? -1 : 1));
-    for (const [target, of, coins] of copied) setPledge(m, { accountId: to, target, id: of, coins }, e.at);
-    return { copied };
-  },
+  /** What one account has invested in, for another one too: { id, to }. */
+  'account-copied': (m, e) => { need(m, 'accounts', e.data.id); need(m, 'accounts', e.data.to); return copyAccount(m, e.data.id, e.data.to); },
   /** A lock by hand: { id, on: true, teams, at, until }. on: false keeps the schedule's lock off; null goes back to the schedule. */
   'match-held': (m, e) => {
     const { id, on, teams, at, until } = e.data;

@@ -6,7 +6,10 @@ export function walletLines(e, account, c, left) {
   const lines = new Map(), out = e.out || {}, d = e.data;
   const add = (kind, what, n, more) => { const key = `${kind}:${what.target}:${what.id}`, l = lines.get(key); if (l) l.c += n; else lines.set(key, { kind, ...what, ...more, c: n }); };
   for (const [id, stock, team, n] of out.income || []) if (id === account) add('match', to(team, stock), n, { teams: e.data.teams });
-  if (e.type === 'account-copied' && d.to === account) for (const [target, id, n] of out.copied) add('invest', { target, id }, -n);
+  if (e.type === 'account-copied' && d.to === account) {
+    for (const [target, id, n] of out.copied) add('invest', { target, id }, -n);
+    for (const f of out.fills) add(f.side, to(f.teamId, f.stockId), -f.coins);
+  }
   for (const f of out.forced || []) if (!f.paidTo && f.accountId === account && f.back) add('closed', to(f.teamId, f.stockId), f.back);
   const rest = c - [...lines.values()].reduce((t, l) => t + l.c, 0), mine = e.by === account;
   if (rest) {
