@@ -8,7 +8,7 @@ import { rng } from './helpers.mjs';
 
 const HOUR = 36e5, five = (t) => Array.from({ length: 5 }, (_, i) => ({ id: `${t}${i}`, name: `${t}-${i}` }));
 const TEAMS = ['A', 'B', 'C'].map((t) => ({ team: t, region: 'EMEA', players: five(t.toLowerCase()) }));
-const K = S.checkpoints[0], M = S.checkpoints[1];
+const K = S.checkpoints[0], M = S.checkpoints[1], weeks = (c) => Math.floor((c.closesAt - S.open) / (7 * 864e5));
 const refused = (fn, c = 'gone') => assert.throws(fn, (e) => e.code === c);
 function opened(users = 12) {
   const clock = { t: S.ipoStart + HOUR }, sql = nodeSql(new DatabaseSync(':memory:')), make = () => new Service({ sql, now: () => clock.t }), s = make();
@@ -48,7 +48,7 @@ test('picks add up when a roster change moves longs and shorts, and in a newcome
 test('the next recap starts where the last one ended, also after a restart, a rebuild and a restored backup', () => {
   const b = opened(); b.go(1, 'buy', 'a1', 300); b.close(K); b.go(1, 'sell', 'a1', 1); b.go(2, 'short', 'c0', 200);
   const again = b.make(); b.close(M, again);
-  const first = again.mine('1', 'kickoff'), x = again.mine('1', 'seoul'); assert.equal(x.start, first.value); assert.ok(Math.abs(sum(x) - (x.value - x.start)) < 0.1); assert.equal(x.trades, 1);
+  const first = again.mine('1', 'kickoff'), x = again.mine('1', 'seoul'); assert.ok(Math.abs(x.start - first.value - again.me('1').given + 10_000 + 500 * weeks(K)) < 0.02); assert.ok(Math.abs(sum(x) - (x.value - x.start)) < 0.1); assert.equal(x.trades, 1);
   assert.deepEqual(again.me('1').recaps, ['kickoff', 'seoul']);
   const all = () => ['0', '1', '2'].flatMap((i) => ['kickoff', 'seoul'].map((c) => again.mine(i, c))), was = structuredClone(all()), closed = structuredClone(again.boards().closed);
   again.admin('rebuild'); assert.deepEqual(all(), was); assert.deepEqual(again.boards().closed, closed);
@@ -74,7 +74,7 @@ test('a recap is private until its owner shares it, and again after they stop', 
 });
 test('someone who joined midway gets a recap from their first coins, with a rank', () => {
   const b = opened(); b.clock.t += HOUR; b.s.login({ id: '99', name: 'late' }); b.go(99, 'buy', 'a0', 100); b.close(K);
-  const x = b.s.mine('99', 'kickoff'); assert.ok(x.rank >= 1 && x.rank <= x.of); assert.equal(x.start, 10_000); assert.ok(Math.abs(sum(x) - (x.value - x.start)) < 0.1);
+  const x = b.s.mine('99', 'kickoff'); assert.ok(x.rank >= 1 && x.rank <= x.of); assert.equal(x.start, 10_000 + 500 * weeks(K)); assert.ok(Math.abs(sum(x) - (x.value - x.start)) < 0.1);
   b.s.login({ id: '98', name: 'idle' }); refused(() => b.s.mine('98', 'kickoff'));
 });
 test('a trade does not show up in anyone’s public worth until the hour, and then only roughly', () => {

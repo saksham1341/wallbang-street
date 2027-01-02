@@ -1,6 +1,8 @@
 // The Worker in front of the market: what it may keep in the shared cache.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { levels } from '../src/engine/company.mjs';
+import { params } from '../src/engine/params.mjs';
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 registerHooks({
@@ -8,7 +10,7 @@ registerHooks({
 });
 const { default: worker } = await import('../worker/index.js');
 
-const NOW = Date.now(), MARKET = { season: 2027, now: NOW, phase: 'live', accounts: 1, dates: { ipoStart: NOW, pledgesLock: NOW, ipoEnd: NOW, open: NOW, end: NOW + 9e9 }, checkpoints: [], rules: { startCash: 10000, fee: 0.01, maxShares: 0.1, earnStar: 0.2, earnNormal: 0, earnWin: 0.15, dropFlop: 0.15, dropDisaster: 0.3, maxMove: 0.15, minOrder: 1, floor: 10 }, stocks: [], teams: [], swaps: [] };
+const NOW = Date.now(), MARKET = { season: 2027, now: NOW, phase: 'live', accounts: 1, dates: { ipoStart: NOW, pledgesLock: NOW, ipoEnd: NOW, open: NOW, end: NOW + 9e9 }, checkpoints: [], rules: { startCash: 10000, fee: 0.01, maxShares: 0.1, salary: 500, ownCoins: 500, pot: 0.3, potWin: 0.3, levels: levels(params), maxMove: 0.15, minOrder: 1, floor: 10 }, stocks: [], teams: [], swaps: [] };
 const RECAP = { id: '1', name: 'Fan One', avatar: null, checkpoint: { id: 'kickoff', name: 'Kickoff', closedAt: NOW }, rank: 1, of: 2, gain: 0.1, start: 1, value: 2, trades: 1, picks: [] };
 function setup() {
   const kept = new Map(), world = { shared: true, painted: 0 };

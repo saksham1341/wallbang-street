@@ -36,6 +36,7 @@ export function headlines(m, e, was) {
     case 'listings-opened': return was.length ? cut(was.map((id) => `Now trading: **${player(id)}**`)) : [];
     case 'ipo-closed': return [`**The IPO is closed.** Trading opens ${at(dateOf(m, 'open'))}.`];
     case 'trading-opened': return [`**Trading is open.** <${SITE}>`];
+    case 'salary-paid': return e.data.coins > 0 ? [`**Payday:** ${num(e.data.coins)} coins for everyone.`] : [];
     case 'season-ended': return [`**The season is over.** <${SITE}/boards>`];
     default: return [];
   }

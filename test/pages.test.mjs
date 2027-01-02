@@ -1,6 +1,8 @@
 // What crawlers and chat apps get: heads, structured data, sitemap and image drawings, with hostile names in them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { levels } from '../src/engine/company.mjs';
+import { params } from '../src/engine/params.mjs';
 import fs from 'node:fs';
 import { GAME, NAME } from '../site/config.js';
 import { parseRoute, link } from '../site/lib.js';
@@ -11,7 +13,7 @@ import { assetImage, homeImage, boardsImage, frontImage, recapImage, say } from 
 const EVIL = '</script><script>alert(1)</script>"\'&$&$1]]>\u0000', ORIGIN = 'https://site.example', DAY = 864e5, NOW = Date.UTC(2027, 0, 20);
 const shell = fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
 const stock = (id, x) => ({ id, name: id, team: 'T1', region: 'Pacific', status: 'live', price: 12.5, openPrice: 10, change24h: 0.05, holders: 4, shorted: 0.1, pledged: 900, ...x });
-const market = (phase = 'live') => ({ season: 2027, now: NOW, phase, accounts: 3, dates: { ipoStart: NOW + DAY, pledgesLock: NOW + 2 * DAY, ipoEnd: NOW + 3 * DAY, open: NOW + 4 * DAY, end: NOW + 90 * DAY }, checkpoints: [{ id: 'k', name: 'Kickoff', closesAt: NOW + 9 * DAY, closed: false }], rules: { startCash: 10000, fee: 0.01, maxShares: 0.1, earnStar: 0.2, earnNormal: 0, earnWin: 0.15, dropFlop: 0.15, dropDisaster: 0.3, maxMove: 0.15, minOrder: 1, floor: 10 },
+const market = (phase = 'live') => ({ season: 2027, now: NOW, phase, accounts: 3, dates: { ipoStart: NOW + DAY, pledgesLock: NOW + 2 * DAY, ipoEnd: NOW + 3 * DAY, open: NOW + 4 * DAY, end: NOW + 90 * DAY }, checkpoints: [{ id: 'k', name: 'Kickoff', closesAt: NOW + 9 * DAY, closed: false }], rules: { startCash: 10000, fee: 0.01, maxShares: 0.1, salary: 500, ownCoins: 500, pot: 0.3, potWin: 0.3, levels: LEVELS, maxMove: 0.15, minOrder: 1, floor: 10 },
   stocks: [stock('a'), stock('b', { change24h: -0.1 }), stock(EVIL, { team: EVIL, change24h: 0.2 })].map((s) => (phase === 'soon' || phase === 'ipo' ? { ...s, price: null, change24h: null } : s)), teams: [{ id: 'T1', name: 'T1', region: 'Pacific', players: ['a', 'b'], level: 104, change24h: 0.01, holders: 2, pledged: 5 }, { id: EVIL, name: EVIL, region: 'EMEA', players: [EVIL], level: 90, change24h: 0, holders: 0, pledged: 0 }], swaps: [] });
 const boards = { season: [], closed: [], checkpoint: { id: 'k', name: 'Kickoff', closesAt: NOW + DAY, rows: [{ rank: 1, id: '1', name: EVIL, score: 0.1 }, { rank: 2, id: '2', name: 'b', score: -0.1 }, { rank: 3, id: '3', name: '日本🙂', score: 0 }] } };
 const html = (path, m = market()) => { const route = parseRoute(path), page = describe(route, { market: m, boards, profile: { id: '1', name: EVIL, score: 0.1, rank: 1 }, recap: route.id === 'k-1' ? RECAP : null }); return { page, html: render(shell, route, page, ORIGIN, NOW) }; };
@@ -25,6 +27,7 @@ function wellFormed(xml) {
   assert.equal(open.length, 0); assert.doesNotMatch(xml, /&(?!#\d+;|amp;|lt;|gt;|quot;)/); assert.doesNotMatch(xml, /[\u0000-\u0008]/);
 }
 
+const LEVELS = levels(params);
 test('every page has a full, single, absolute head in every phase', () => {
   for (const phase of ['soon', 'ipo', 'closed', 'live', 'ended']) for (const path of PATHS) {
     const { html: s, page } = html(path, market(phase)), at = `${phase} ${path}`;
@@ -84,8 +87,7 @@ test('the shell links the Discord server in the menu and the footer', async () =
   const { readFileSync } = await import('node:fs'), { dress } = await import('../worker/pages.js'), { DISCORD } = await import('../site/config.js');
   const html = dress(readFileSync(new URL('../site/index.html', import.meta.url), 'utf8')); assert.match(DISCORD, /^https:\/\/discord\.gg\/\w+$/); assert.equal(html.split(`href="${DISCORD}"`).length, 3); assert.ok(!html.includes('%DISCORD%'));
 });
-test('what a match did for a player says both parts', async () => {
-  const { resultWords } = await import('../site/lib.js'), r = { earnStar: 0.2, earnNormal: 0, earnWin: 0.15, dropFlop: 0.15, dropDisaster: 0.3 }, say = (result, won) => resultWords({ result, won }, r).join(': ');
-  for (const [result, won, text] of [['star', true, 'Popped off: Price +35%, wallet +35%'], ['star', false, 'Popped off: Price +20%, wallet +20%'], ['quiet', true, 'Normal game: Price +15%, wallet +15%'], ['quiet', false, 'Normal game: '], ['flop', true, 'Flop: Wallet +15%'], ['flop', false, 'Flop: Price −15%'],
-    ['disaster', true, 'Disaster: Price −15%, wallet +15%'], ['disaster', false, 'Disaster: Price −30%'], [null, true, 'Won: Price +15%, wallet +15%'], [null, false, 'No stats: ']]) assert.equal(say(result, won), text);
+test('what a match did for a player says how the price moved and who was paid', async () => {
+  const { resultWords } = await import('../site/lib.js'), say = (result, won, moved) => resultWords({ result, won, moved }, { levels: LEVELS }).join(': ');
+  for (const [result, won, moved, text] of [['star', true, 0.383, 'Popped off: Price +38%, holders +10%'], ['quiet', false, -0.02, 'Normal game: Price −2%, shorts +2%'], ['flop', true, 0, 'Flop: Holders +2%'], ['disaster', false, -0.35, 'Disaster: Price −35%, shorts +10%'], [null, true, 0.2, 'Won: Price +20%, holders +4%'], ['star', null, 0.1, 'Popped off: Price +10%']]) assert.equal(say(result, won, moved), text);
 });

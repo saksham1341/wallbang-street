@@ -10,6 +10,7 @@ export function walletLines(e, account, c, left) {
   const rest = c - [...lines.values()].reduce((t, l) => t + l.c, 0), mine = e.by === account, d = e.data;
   if (rest) {
     if (e.type === 'joined') add('start', {}, rest);
+    else if (e.type === 'salary-paid') add('salary', {}, rest);
     else if (e.type === 'pledged' && mine) add(rest < 0 ? 'invest' : 'back', { target: d.target, id: d.id }, rest);
     else if (e.type === 'order' && mine) add(d.side, { target: d.target, id: d.id }, rest, out.fee && { fee: out.fee });
     else if (/^(swap|roster|team)-/.test(e.type)) add('roster', d.teamId ? { target: 'team', id: d.teamId } : {}, rest);

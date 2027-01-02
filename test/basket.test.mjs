@@ -30,7 +30,7 @@ test('selling half sells half of each; direct shares stay', () => {
 test('a team short is five shorts, and one can be closed out alone', () => {
   const m = mk(); m.params.capShares = 1; trade(m, T('short', 2000), NOW); assert.equal(legs(m).length, 5);
   transact(m, () => { edit(m, 'accounts', 'v').cash += 1e6 * U; m.minted += 1e6 * U; });
-  for (let i = 0; i < 6 && legs(m).length === 5; i++) trade(m, S('a', 'buy', 12_000, 'v'), NOW);
+  for (let i = 0; i < 12 && legs(m).length === 5; i++) trade(m, S('a', 'buy', 12_000, 'v'), NOW);
   assert.equal(legs(m).length, 4); checkInvariants(m);
   trade(m, T('cover', 1), NOW); assert.equal(legs(m).length, 0); checkInvariants(m);
 });

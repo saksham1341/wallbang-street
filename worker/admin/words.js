@@ -7,7 +7,7 @@ export const KINDS = [
   ['', 'Everything'], ['order', 'Orders'], ['pledged', 'Investments'], ['joined,profile-changed,recap-shared', 'People joining'], ['match-played,match-held', 'Matches'],
   ['swap-started,swap-sliced,swap-cancelled,swaps-paused,swaps-resumed,roster-followed,team-pledges-followed,team-listed,listings-opened,player-moved,player-renamed,team-changed,roster-change-seen,roster-change-gone,roster-change-approved', 'Roster changes'],
   ['halt-set,account-coins,account-frozen,account-excluded,stock-frozen,match-held,player-added,player-placed,player-named,player-relabelled,team-changed-by-hand,team-roster-held,roster-change-approved,swaps-paused,swaps-resumed,rule-changed,checkpoint-moved,season-moved,corrected,posted', 'Done by admins'],
-  ['corrected', 'Fixes'], ['season-started,players-listed,ipo-closed,trading-opened,checkpoint-closed,checkpoint-moved,season-moved,season-ended,rule-changed', 'Season and rules'],
+  ['corrected', 'Fixes'], ['season-started,players-listed,ipo-closed,trading-opened,salary-paid,checkpoint-closed,checkpoint-moved,season-moved,season-ended,rule-changed', 'Season and rules'],
 ];
 export const RESULT = { star: 'Popped off', quiet: 'Normal', flop: 'Flop', disaster: 'Disaster' };
 export const DATE = { ipoEnd: 'IPO closes', open: 'Trading opens', kickoff: 'Kickoff', seoul: 'Masters Seoul', cup1: 'Cup 1', valencia: 'Masters València', cup2: 'Cup 2', champions: 'Champions' };
@@ -15,11 +15,13 @@ export const DATE = { ipoEnd: 'IPO closes', open: 'Trading opens', kickoff: 'Kic
 export const RULE = {
   fee: ['Fee on a trade', '%'], maxMove: ['Most one buy or short moves a price', '%'], slippage: ['Price slip allowed', '%'], minOrder: ['Smallest order per player', 'coins'], capShares: ['Most of a player per person', '%'], alwaysAllowed: ['Position always allowed', 'coins'],
   maintenance: ['Short closes below, × cost', '×'], shortLimit: ['Most shorts, of shares held', '%'], shortDepth: ['Most shorts, of depth', '%'], maxShortLegs: ['Open shorts per person and player', ''], recallLimit: ['Shorts called back above', '%'],
-  earnStar: ['Popped off, wallet and price', '%'], earnNormal: ['Normal game, wallet and price', '%'], earnWin: ['Team win adds, wallet and price', '%'], dropFlop: ['Flop, off the price', '%'], dropDisaster: ['Disaster, off the price', '%'], lockHours: ['Match lock ends after', 'hours'],
+  pot: ['Put into the match pot', '%'], potWin: ['Of the pot, to the winning team', '%'], weightStar: ['Pot weight, popped off', ''], weightQuiet: ['Pot weight, normal', ''], weightFlop: ['Pot weight, flop', ''], weightDisaster: ['Pot weight, disaster', ''],
+  payStarWon: ['Popped off, won', '%'], payStarLost: ['Popped off, lost', '%'], payQuietWon: ['Normal, won', '%'], payQuietLost: ['Normal, lost', '%'], payFlopWon: ['Flop, won', '%'], payFlopLost: ['Flop, lost', '%'], payDisasterWon: ['Disaster, won', '%'], payDisasterLost: ['Disaster, lost', '%'],
+  salary: ['Coins for everyone, a week', 'coins'], ownCoins: ['A new player’s own coins', 'coins'], lockHours: ['Match lock ends after', 'hours'],
   listingHours: ['IPO of a new player', 'hours'], listingLockHours: ['Only adding before it ends', 'hours'], swapHoldHours: ['Roster change waits', 'hours'], swapMaxTeams: ['Teams changing a day before a pause', ''], swapMaxQualifiers: ['Qualifier teams a day before a pause', ''],
   leastDepth: ['Least depth', ''], coinsPerDepth: ['Coins per depth', 'coins'],
 };
-export const RULE_GROUPS = [['Trades', ['fee', 'maxMove', 'slippage', 'minOrder', 'capShares', 'alwaysAllowed']], ['Matches', ['earnStar', 'earnNormal', 'earnWin', 'dropFlop', 'dropDisaster', 'lockHours']], ['Shorts', ['maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'recallLimit']], ['Roster changes', ['swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'listingHours', 'listingLockHours']], ['IPO', ['leastDepth', 'coinsPerDepth']]];
+export const RULE_GROUPS = [['Trades', ['fee', 'maxMove', 'slippage', 'minOrder', 'capShares', 'alwaysAllowed']], ['Match pot', ['pot', 'potWin', 'weightStar', 'weightQuiet', 'weightFlop', 'weightDisaster', 'lockHours']], ['Winnings: + holders, − shorts', ['payStarWon', 'payStarLost', 'payQuietWon', 'payQuietLost', 'payFlopWon', 'payFlopLost', 'payDisasterWon', 'payDisasterLost']], ['Coins', ['salary', 'ownCoins']], ['Shorts', ['maintenance', 'shortLimit', 'shortDepth', 'maxShortLegs', 'recallLimit']], ['Roster changes', ['swapHoldHours', 'swapMaxTeams', 'swapMaxQualifiers', 'listingHours', 'listingLockHours']], ['IPO', ['leastDepth', 'coinsPerDepth']]];
 const round = (x) => Number(x.toPrecision(10));
 export const shown = (key, v) => (RULE[key]?.[1] === '%' ? round(v * 100) : v), kept = (key, v) => (RULE[key]?.[1] === '%' ? round(v / 100) : v);
 export const ruleText = (key, v) => { const unit = RULE[key]?.[1] ?? ''; return `${shown(key, v).toLocaleString('en-US', { maximumFractionDigits: 4 })}${unit === '%' ? '%' : unit ? ` ${v === 1 ? unit.replace(/s$/, '') : unit}` : ''}`; };
@@ -30,7 +32,7 @@ const moved = (out, into, team) => [team && [teamLink(team), ': '], out && [play
 export const changeWords = (c) => (c.players ? [teamLink(c.team), c.kind === 'team' ? ' is new: ' : ' becomes: ', list(c.players, playerLink)] : moved(c.out, c.in, c.team));
 export const changeText = (c) => (c.players ? `${teamName(c.team)}${c.kind === 'team' ? ' is new' : ' becomes'}: ${c.players.map(playerName).join(', ')}` : `${teamName(c.team)}: ${[c.out && `${playerName(c.out)} out`, c.in && `${playerName(c.in)} in`].filter(Boolean).join(', ')}`);
 const SIDE = { buy: 'bought', sell: 'sold', short: 'shorted', cover: 'closed a short on' };
-const TAG = { 'players-listed': 'Season', order: 'Order', pledged: 'Investment', joined: 'Joined', 'profile-changed': 'Profile', 'recap-shared': 'Recap', 'match-played': 'Result', 'match-held': 'Match lock', corrected: 'Fix', posted: '#market', 'rule-changed': 'Rule', 'halt-set': 'Pause', 'season-moved': 'Date', 'checkpoint-moved': 'Date', 'checkpoint-closed': 'Checkpoint' };
+const TAG = { 'players-listed': 'Season', order: 'Order', pledged: 'Investment', joined: 'Joined', 'profile-changed': 'Profile', 'recap-shared': 'Recap', 'match-played': 'Result', 'match-held': 'Match lock', corrected: 'Fix', posted: '#market', 'rule-changed': 'Rule', 'halt-set': 'Pause', 'season-moved': 'Date', 'salary-paid': 'Salary', 'checkpoint-moved': 'Date', 'checkpoint-closed': 'Checkpoint' };
 export const tagOf = (type) => TAG[type] ?? (/^account/.test(type) ? 'Account' : /^(swap|roster)/.test(type) ? 'Roster' : /^(player|stock|listings)/.test(type) ? 'Player' : /^team/.test(type) ? 'Team' : 'Season');
 /** One event from the log as the server sends it. */
 export function say(e) {
@@ -66,6 +68,7 @@ export function say(e) {
     case 'swap-cancelled': return [`Roster change ${d.id} stopped`];
     case 'swaps-paused': return ['Roster changes paused'];
     case 'swaps-resumed': return [`Roster changes resumed, ${plural(d.allow.length, 'change')} let through`];
+    case 'salary-paid': return [`Week ${d.week}: ${coins(d.coins)} coins for everyone`];
     case 'listings-opened': return ['New players now trading'];
     case 'rule-changed': return [`${RULE[d.key]?.[0] ?? d.key}: ${ruleText(d.key, d.value)}`];
     case 'season-moved': return [`${DATE[d.id] ?? d.id}: ${when(d.at)}`];

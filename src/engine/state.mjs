@@ -3,14 +3,14 @@ import { params as defaults } from './params.mjs';
 import { U } from './curve.mjs';
 
 export const TABLES = ['stocks', 'teams', 'accounts', 'legs', 'pledges', 'swaps'];
-const SCALARS = ['season', 'phase', 'k', 'reserve', 'minted', 'seq', 'params', 'closes', 'roster', 'matches', 'halt', 'held']; // the last two only while in use (owner.mjs)
+const SCALARS = ['season', 'phase', 'k', 'reserve', 'minted', 'seq', 'params', 'closes', 'roster', 'matches', 'weeks', 'halt', 'held']; // the last two only while in use (owner.mjs)
 
 export class OrderError extends Error {
   constructor(code, message, extra = {}) { super(message); this.code = code; Object.assign(this, extra); }
 }
 
 export function newMarket({ season, params = {} } = {}) {
-  const m = { season, phase: 'ipo', k: 0, reserve: 0, minted: 0, seq: 0, params: { ...defaults, ...params }, closes: {}, matches: {}, halt: undefined, held: undefined, roster: { pending: {}, started: {}, allow: [], paused: false, same: {} }, tx: null };
+  const m = { season, phase: 'ipo', k: 0, reserve: 0, minted: 0, seq: 0, params: { ...defaults, ...params }, closes: {}, matches: {}, weeks: 0, halt: undefined, held: undefined, roster: { pending: {}, started: {}, allow: [], paused: false, same: {} }, tx: null };
   for (const t of TABLES) m[t] = new Map();
   m.legsOf = new Map(); // account id -> Set of leg ids
   m.legsIn = new Map(); // stock id -> Set of leg ids
@@ -97,7 +97,7 @@ export function checkInvariants(m) {
   }
   for (const s of m.stocks.values()) {
     if (!(Number.isSafeInteger(s.R) && s.R >= 0)) throw new Error(`pool of ${s.id}: ${s.R}`);
-    if ((sum.long.get(s.id) || 0) !== s.longs) throw new Error(`longs of ${s.id}`);
+    if ((sum.long.get(s.id) || 0) + (s.own || 0) !== s.longs) throw new Error(`longs of ${s.id}`);
     if ((sum.short.get(s.id) || 0) !== s.shorts) throw new Error(`shorts of ${s.id}`);
   }
   for (const a of m.accounts.values()) if (!(Number.isSafeInteger(a.cash) && a.cash >= 0)) throw new Error(`cash of ${a.id}: ${a.cash}`);

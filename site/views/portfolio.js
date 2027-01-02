@@ -5,7 +5,7 @@ import { state, nameOf, thing, loadMe } from '../store.js';
 import { block, coin, money, moveChip, openFor, actButton, live, yours, gainLine, loginButton, emptyState, loadingState, teamName, repaint, badge } from '../ui.js';
 
 const SORTS = { big: ['Biggest', (a, b) => size(b) - size(a)], small: ['Smallest', (a, b) => size(a) - size(b)], up: ['Best profit', (a, b) => (b.profit || 0) - (a.profit || 0)], down: ['Worst profit', (a, b) => (a.profit || 0) - (b.profit || 0)], name: ['A to Z', (a, b) => nameOf(a.target, a.id).localeCompare(nameOf(b.target, b.id))] };
-const WORDS = { start: ['Starting coins'], invest: ['Invested in'], back: ['Took back from'], buy: ['Bought'], sell: ['Sold'], short: ['Shorted'], cover: ['Closed short on'], match: ['Match payout:'], closed: ['Short closed:'], roster: ['Roster change:'], correction: ['Correction'] };
+const WORDS = { start: ['Starting coins'], invest: ['Invested in'], back: ['Took back from'], buy: ['Bought'], sell: ['Sold'], short: ['Shorted'], cover: ['Closed short on'], match: ['Match winnings:'], salary: ['Weekly coins'], closed: ['Short closed:'], roster: ['Roster change:'], correction: ['Correction'] };
 const PAGE = 24; // lines of the wallet history to begin with
 const size = (p) => p.value ?? p.coins;
 let sorted = 'big'; // kept while you look at a player and come back
@@ -22,9 +22,9 @@ export default function portfolio(root) {
     const me = state.me, m = state.market;
     if (!state.meKnown) { fill(el, loadingState(4)); return; }
     if (!me) { fill(el, emptyState('Your portfolio lives here', `Log in for ${coins(m.rules.startCash)} free coins.`, loginButton(), h('a.btn.ghost', { href: link() }, 'Just looking'))); return; }
-    const start = m.rules.startCash, before = !['live', 'ended'].includes(m.phase), order = SORTS[sorted][1], long = me.positions.filter((p) => p.side === 'long').sort(order), short = me.positions.filter((p) => p.side === 'short').sort(order), pledged = [...me.pledges].sort(SORTS[me.positions.length || !['up', 'down'].includes(sorted) ? sorted : 'big'][1]);
+    const before = !['live', 'ended'].includes(m.phase), order = SORTS[sorted][1], long = me.positions.filter((p) => p.side === 'long').sort(order), short = me.positions.filter((p) => p.side === 'short').sort(order), pledged = [...me.pledges].sort(SORTS[me.positions.length || !['up', 'down'].includes(sorted) ? sorted : 'big'][1]);
     repaint(el,
-      h('section.worth', h('div', h('h1', m.phase === 'ended' ? 'You finished with' : 'You’re worth'), yours('b.huge', (x) => fill(x, coin(), coins(me.value))), before ? null : yours('span', (x) => fill(x, moveChip(me.value / start - 1, 'this season')))),
+      h('section.worth', h('div', h('h1', m.phase === 'ended' ? 'You finished with' : 'You’re worth'), yours('b.huge', (x) => fill(x, coin(), coins(me.value))), before ? null : yours('span', (x) => fill(x, moveChip(me.value / me.given - 1, 'this season')))),
         h('dl', h('div', h('dt', 'Wallet'), h('dd', cash(me.cash))), me.earned > 0 && h('div', h('dt', 'Earned from matches'), h('dd', coins(me.earned))), !before && me.rank && h('div', h('dt', 'Season rank'), h('dd', `#${me.rank}`)))),
       me.pledges.length + me.positions.length > 1 ? h('div.tools.apart', h('div.toolrow', sortBox(me.positions.length > 0))) : null,
       me.pledges.length ? h('section', h('h2.section', 'My investments'), h('div.grid', pledged.map(pledgeCard))) : null,

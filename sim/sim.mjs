@@ -62,7 +62,7 @@ export function simulate({ users, orders, seed, params = {} }) {
   }
   let invariantOk = true; try { checkInvariants(m); } catch { invariantOk = false; }
   const vals = [...m.accounts.keys()].map((id) => accountValue(m, id) / U).sort((a, b) => a - b);
-  return { invariantOk, filled, minted: m.minted / U, k: m.k, opens: [median(opened), Math.max(...opened)], medianDailyMove: median(moves), topDailyMove: median(tops), worstDailyMove: worst, liquidated, recalled, reserve: m.reserve / U, values: [vals[0], median(vals), vals.at(-1)] };
+  return { invariantOk, filled, minted: m.minted / U, own: m.stocks.size * m.params.ownCoins, k: m.k, opens: [median(opened), Math.max(...opened)], medianDailyMove: median(moves), topDailyMove: median(tops), worstDailyMove: worst, liquidated, recalled, reserve: m.reserve / U, values: [vals[0], median(vals), vals.at(-1)] };
 }
 
 /**

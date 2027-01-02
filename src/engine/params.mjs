@@ -5,23 +5,28 @@ export const params = {
   fee: 0.01,             // of each buy, sell, short and cover; forced closes are free
   leastDepth: 150,
   coinsPerDepth: 1_700,  // the depth is the coins invested in the IPO over this, and at least the one above
-  // a match, in parts of the player's price before it. What a player earns goes to both the holders' wallets and the price
-  earnStar: 0.20,        // popped off
-  earnNormal: 0,         // a normal game
-  earnWin: 0.15,         // on top, whatever the game was, when the team wins
-  dropFlop: 0.15,        // off the price after a flop: a win makes up for exactly that
-  dropDisaster: 0.30,    // ...and after a disaster
-  lowest: 0.01,          // share sales never push the floor of a price below this
+  ownCoins: 500,         // what every player puts into themselves before anyone else; nobody can take it out
+  salary: 500,           // coins for everyone, every week that trading is open
+  // a match. Every player puts `pot` of the coins behind them in, and it is all paid back out: `potWin` of it to the winning team, the
+  // rest by how each of them played, in these weights
+  pot: 0.30,
+  potWin: 0.30,
+  weightStar: 6, weightQuiet: 4, weightFlop: 2, weightDisaster: 0,
+  // new coins for people's wallets, in parts of what they put in: above 0 for holders, below 0 for shorts. Team won, team lost
+  payStarWon: 0.10, payStarLost: 0.06,
+  payQuietWon: 0.04, payQuietLost: -0.02,
+  payFlopWon: 0.02, payFlopLost: -0.04,
+  payDisasterWon: -0.06, payDisasterLost: -0.10,
+  lowest: 0.01,          // bad matches never push the floor of a price below this
   lockHours: 12,         // without a result, a match stops blocking trades after this long
   maxMove: 0.15,         // one buy, short or cover moves a stock at most this much; selling what you own has no limit
   slippage: 0.02,        // how much worse than its quote an order may fill
-  maintenance: 1.30,     // a short closes when its locked coins fall below this times the cost to buy back
+  maintenance: 1,        // a short closes when its locked coins fall below this times the cost to buy back: when its stake is gone
   shortLimit: 0.50,      // no new shorts past this share of what holders own
-  shortDepth: 0.10,      // nor past this times the depth: 1.15 (one order) x e^0.10 (every short bought back) < 1.30, so
-                         // collateral always covers a chain of forced closes
+  shortDepth: 0.10,      // nor past this times the depth, which bounds what the game pays when a price jumps past a short's stake
   maxShortLegs: 10,      // open shorts one account may have in one player
   minOrder: 1,           // coins per player
-  recallLimit: 0.60,     // past this, the newest shorts are closed
+  recallLimit: 1,        // of what holders own: past this the borrowed shares no longer exist, and the newest shorts are closed
   capShares: 0.10,       // of a player's shares, for one account
   alwaysAllowed: 1_000,  // a position this small ignores the cap
   minDiscordAgeDays: 90,

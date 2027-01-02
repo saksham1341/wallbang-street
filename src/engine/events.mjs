@@ -2,6 +2,7 @@
 // which must depend on nothing but the market and the event (its time is e.at; anything random is decided before and
 // stored in it), so the same log always gives the same market. Nothing else may change a market.
 import { transact, edit, addStock, addTeam, addAccount, OrderError, newMarket } from './state.mjs';
+import { U } from './curve.mjs';
 import { trade } from './trade.mjs';
 import { setPledge, followTeams, closeIpo, openTrading, closeListings } from './ipo.mjs';
 import { startSwap, runSlice, cancelSwap } from './swap.mjs';
@@ -53,8 +54,13 @@ export const HANDLERS = {
   'listings-opened': (m, e) => { closeListings(m, e.at); },
   /** What is scheduled: { id: { at, teams } }. Trading in these teams stops when their match starts. */
   'matches-set': (m, e) => { m.matches = e.data.matches; },
-  /** A match is over: its players' companies earn or sell, and trading goes on. */
+  /** A match is over: people are paid, coins move between its players, and trading goes on. */
   'match-played': (m, e) => { const { [e.data.id]: _, ...rest } = m.matches; m.matches = rest; release(m, e.data.id); return playMatch(m, Object.fromEntries(e.data.players.map((p) => [p.id, p]))); },
+  /** Everyone's coins for the week: { week, coins }. Kept apart in `salary`, since it counts as coins given, not won. */
+  'salary-paid': (m, e) => {
+    m.weeks = e.data.week; const c = Math.round(e.data.coins * U); if (!c) return;
+    for (const id of m.accounts.keys()) { const a = edit(m, 'accounts', id); a.cash += c; a.salary = (a.salary || 0) + c; m.minted += c; }
+  },
   'season-ended': (m) => { m.phase = 'ended'; },
   // these only move the charts and boards on (src/service.mjs)
   'hour-passed': () => {}, 'checkpoint-closed': () => {}, corrected: () => {}, 'player-relabelled': () => {},

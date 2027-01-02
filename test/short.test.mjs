@@ -9,7 +9,7 @@ const order = (accountId, side, x, id = 'a') => ({ accountId, target: 'stock', i
 const shorts = (m, who) => [...m.legs.values()].filter((l) => l.side === 'short' && (!who || l.accountId === who));
 const rich = (m, ...ids) => transact(m, () => ids.forEach((id) => { edit(m, 'accounts', id).cash += 1e6 * U; m.minted += 1e6 * U; }));
 
-test('shorting 50 shares: price 95.12, locks 9,754.12, liquidation near 146.34', () => {
+test('shorting 50 shares: price 95.12, locks 9,754.12, closes near 190.25, when its stake is gone', () => {
   const m = liveMarket(); rich(m, 'u');
   const cash = m.accounts.get('u').cash;
   trade(m, order('u', 'short', 4877.05755 * 1.01), NOW);
@@ -17,7 +17,7 @@ test('shorting 50 shares: price 95.12, locks 9,754.12, liquidation near 146.34',
   near(l.n / U, 50, 0.01); near(l.locked / U, 9754.115, 0.01);
   near((cash - m.accounts.get('u').cash) / U, 4925.828, 0.01);
   near(m.stocks.get('a').R / U, 90_000 - 4877.058, 0.01);
-  near(liquidationPrice(m, l), 146.343, 0.01);
+  near(liquidationPrice(m, l), 190.246, 0.01);
   checkInvariants(m);
 });
 test('covering pays back what is left, and part covers part', () => {
@@ -36,7 +36,7 @@ test('new shorts stop at the borrowing limit', () => {
 test('a rally closes the short inside the same order, with no fee', () => {
   const m = liveMarket({ accounts: ['u', 'v'] }); m.params.capShares = 1; rich(m, 'v');
   trade(m, order('u', 'short', 1200), NOW);
-  let r; for (let i = 0; i < 6 && shorts(m).length; i++) r = trade(m, order('v', 'buy', 13_000), NOW);
+  let r; for (let i = 0; i < 12 && shorts(m).length; i++) r = trade(m, order('v', 'buy', 13_000), NOW);
   assert.equal(shorts(m).length, 0);
   assert.equal(r.forced.length, 1); assert.equal(r.forced[0].reason, 'liquidated'); assert.equal(r.forced[0].fee, 0);
   checkInvariants(m);
@@ -73,13 +73,13 @@ test('orders under 1 coin a player, and an 11th open short in one player, are re
   for (let i = 0; i < 10; i++) trade(m, order('u', 'short', 5), NOW);
   assert.throws(() => trade(m, order('u', 'short', 5), NOW), code('short_limit'));
 });
-test('shorts together stay under a tenth of the depth, so a chain of closings is always covered', () => {
+test('shorts together stay under a tenth of the depth, so the game covers little when a whole chain of them closes', () => {
   const users = Array.from({ length: 30 }, (_, i) => `u${i}`), m = liveMarket({ pool: 400_000, accounts: [...users, 'v'] }); // price 410
   Object.assign(m.params, { capShares: 1 }); rich(m, ...users, 'v'); const minted = m.minted;
   let refused = 0; for (const u of users) { try { trade(m, order(u, 'short', 5000), NOW); } catch (e) { code('short_limit')(e); refused++; } }
   assert.ok(refused > 0); assert.ok(m.stocks.get('a').shorts <= 100 * U);
   let most = 0; for (let i = 0; i < 8 && shorts(m).length; i++) most = Math.max(most, trade(m, order('v', 'buy', coinsToMove(m.stocks.get('a').R, m.k, 10, 0.145) / U), NOW).forced.length);
-  assert.ok(most > 5, `${most} closed at once`); assert.equal(m.minted, minted); checkInvariants(m);
+  assert.ok(most > 5, `${most} closed at once`); assert.ok(m.minted - minted < 0.05 * 400_000 * U, `${(m.minted - minted) / U} covered`); checkInvariants(m);
 });
 test('no direct long and short in the same player', () => {
   const m = liveMarket(); trade(m, order('u', 'buy', 100), NOW);

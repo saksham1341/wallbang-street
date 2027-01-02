@@ -1,5 +1,7 @@
 # Tuning results, 2026-12-31
 
+From before matches moved prices. The rules of now: `superpowers/specs/2027-01-01-company-game-design.md`.
+
 From `node sim/sim.mjs <users>` and the comparison runs behind it. Simulated people chase news, short, back teams and trade at random. They are only a stand-in for real ones.
 
 ## Chosen values

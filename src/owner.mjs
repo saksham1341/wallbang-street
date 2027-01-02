@@ -5,7 +5,7 @@ import { OrderError } from './engine/state.mjs';
 import { season as S, dateOf } from './engine/params.mjs';
 import { pickSlices } from './engine/swap.mjs';
 import { RESULTS } from './engine/company.mjs';
-import { withWinners } from './form.mjs';
+import { fillTeams } from './form.mjs';
 import { okId, okColours, okTag } from './rosters.mjs';
 
 const HOUR = 36e5, DAY = 24 * HOUR, MOST = 1e7, LONGEST = 7 * DAY; // the most coins at once; the longest lock by hand
@@ -17,9 +17,11 @@ export const FIXED = new Set(['season-started', 'players-listed', 'joined', 'ipo
 
 /** What each rule may be: [least, most, whole numbers only]. Outside of it the market would break, not just change. */
 const LIMITS = {
-  fee: [0, 0.5], maxMove: [0.001, 10], slippage: [0, 1], maintenance: [1, 2], shortLimit: [0, 1], shortDepth: [0, 1], recallLimit: [0, 1], capShares: [0, 1], dropFlop: [0, 0.95], dropDisaster: [0, 0.95],
+  fee: [0, 0.5], maxMove: [0.001, 10], slippage: [0, 1], maintenance: [1, 2], shortLimit: [0, 1], shortDepth: [0, 1], recallLimit: [0, 1], capShares: [0, 1],
   maxShortLegs: [0, 100, true], minOrder: [0.01, 1e4], alwaysAllowed: [0, 1e7], listingHours: [1, 240], listingLockHours: [0, 240], swapHoldHours: [0, 240], swapMaxTeams: [0, 1000, true], swapMaxQualifiers: [0, 1000, true],
-  earnStar: [0, 5], earnNormal: [0, 5], earnWin: [0, 5], lockHours: [0.25, 168], leastDepth: [1, 1e6], coinsPerDepth: [1, 1e7],
+  pot: [0, 0.9], potWin: [0, 1], weightStar: [0, 100], weightQuiet: [0, 100], weightFlop: [0, 100], weightDisaster: [0, 100], salary: [0, 1e5], ownCoins: [0, 1e5],
+  ...Object.fromEntries(RESULTS.flatMap((k) => ['Won', 'Lost'].map((w) => [`pay${k[0].toUpperCase()}${k.slice(1)}${w}`, [-1, 1]]))),
+  lockHours: [0.25, 168], leastDepth: [1, 1e6], coinsPerDepth: [1, 1e7],
 };
 export const limitsOf = (key) => LIMITS[key] ?? [0, 1e9];
 export function checkRule(key, value) { const [least, most, whole] = limitsOf(key); if (value < least || value > most || (whole && !Number.isInteger(value))) bad(`${key} must be ${whole ? 'a whole number ' : ''}from ${least} to ${most}.`); }
@@ -81,7 +83,7 @@ const ACTIONS = {
     const was = new Map(old?.data.players.map((p) => [p.id, p])), side = (p) => teams.indexOf(m.stocks.get(p.id).teamId), won = (p) => (!score || score[0] === score[1] || side(p) < 0 ? null : score[side(p)] > score[1 - side(p)]);
     const players = b.players.map((p) => { const x = was.get(p.id); return { id: p.id, result: p.result, kills: x?.kills ?? null, deaths: x?.deaths ?? null, acs: x?.acs ?? null, won: score ? won(p) : x?.won ?? null }; });
     if (old) s.admin('fix', { void: [old.seq], note }, by);
-    emit('match-played', { id, at, teams, score: score ?? old?.data.score ?? null, players: withWinners(m, teams, score ?? old?.data.score, players), byHand: true });
+    emit('match-played', { id, at, teams, score: score ?? old?.data.score ?? null, players: fillTeams(m, teams, score ?? old?.data.score, players), byHand: true });
   },
   'add-player'(s, b, emit) {
     const id = String(b.id ?? '').trim(), name = String(b.name || id).trim();
