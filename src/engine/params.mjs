@@ -7,9 +7,9 @@ export const params = {
   coinsPerDepth: 1_700,  // the depth is the coins invested in the IPO over this, and at least the one above
   // a match, in parts of the player's price before it. What a player earns goes to both the holders' wallets and the price
   earnStar: 0.20,        // popped off
-  earnNormal: 0.05,      // a normal game, only when the team wins
-  earnWin: 0.10,         // on top, whatever the game was, when the team wins
-  dropFlop: 0.10,        // off the price after a flop: a win makes up for exactly that
+  earnNormal: 0,         // a normal game
+  earnWin: 0.15,         // on top, whatever the game was, when the team wins
+  dropFlop: 0.15,        // off the price after a flop: a win makes up for exactly that
   dropDisaster: 0.30,    // ...and after a disaster
   lowest: 0.01,          // share sales never push the floor of a price below this
   lockHours: 12,         // without a result, a match stops blocking trades after this long

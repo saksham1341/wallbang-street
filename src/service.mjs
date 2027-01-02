@@ -20,7 +20,7 @@ import { locks } from './engine/company.mjs';
 import { desk } from './overview.mjs';
 import { validateLaunch, oddities, okId, withoutOddQualifiers, okColours, okTag } from './rosters.mjs';
 
-const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 8, TOP = 100;
+const HOUR = 36e5, DAY = 864e5, KEEP_TRADES = 1000, KEEP_SAMPLES = 120 * HOUR, FORMAT = 9, TOP = 100;
 const coins = (x) => Math.round(x / 1e4) / 100; // millionths to coins with cents
 const bad = (msg) => { throw new OrderError('bad_request', msg); };
 /** The whole state as text, for comparing two markets. */

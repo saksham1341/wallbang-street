@@ -24,7 +24,7 @@ test('popping off: a fifth of the price is paid on every share, and the price go
   assert.equal(r.fills[0].reason, 'buyback'); assert.equal(r.income.length, 1); checkInvariants(m);
 });
 test('each result moves the price by exactly its part and pays its part, at any price, with the win on top', () => {
-  for (const pool of [20, 2000, 20000, 90000]) for (const [result, won, price, pays] of [['star', true, 0.3, 0.3], ['star', false, 0.2, 0.2], ['quiet', true, 0.15, 0.15], ['quiet', false, 0, 0], ['quiet', null, 0, 0], ['flop', true, 0, 0.1], ['flop', false, -0.1, 0], ['disaster', true, -0.2, 0.1], ['disaster', false, -0.3, 0], [null, true, 0.1, 0.1], [null, false, 0, 0]]) {
+  for (const pool of [20, 2000, 20000, 90000]) for (const [result, won, price, pays] of [['star', true, 0.35, 0.35], ['star', false, 0.2, 0.2], ['quiet', true, 0.15, 0.15], ['quiet', false, 0, 0], ['quiet', null, 0, 0], ['flop', true, 0, 0.15], ['flop', false, -0.15, 0], ['disaster', true, -0.15, 0.15], ['disaster', false, -0.3, 0], [null, true, 0.15, 0.15], [null, false, 0, 0]]) {
     const m = liveMarket({ pool }), b = P(m, 'a'), n = m.legs.get('whale|a|').n, c = m.accounts.get('whale').cash; transact(m, () => playMatch(m, { a: { result, won } })); checkInvariants(m);
     near(P(m, 'a') / b, 1 + price, 1e-4); near((m.accounts.get('whale').cash - c) / n / b, pays, 1e-4);
   }
@@ -96,7 +96,7 @@ test('a match from start to finish: listed, locked, paid once, open again, and t
   s.setMatches([match()]); const seq = s.lastSeq; s.setMatches([match()]); assert.equal(s.lastSeq, seq, 'nothing new, nothing stored'); assert.equal(s.market().matches[0].id, 'K27_0001');
   buy('a1', 'before'); clock.t = S.open + 36e5; assert.throws(() => buy('a1', 'during'), code('locked')); buy('c1', 'other');
   const b0 = s.market().stocks.find((x) => x.id === 'b0').price, was = s.market().stocks.find((x) => x.id === 'a0').price, cash = s.me('0').cash; clock.t += 2 * 36e5; s.setMatches([ended()]);
-  const now = s.market(), a0 = now.stocks.find((x) => x.id === 'a0'); near(a0.price, was * 1.3, 0.01); assert.ok(s.me('0').cash > cash); assert.ok(s.me('0').earned > 0); assert.deepEqual(now.matches, []);
+  const now = s.market(), a0 = now.stocks.find((x) => x.id === 'a0'); near(a0.price, was * 1.35, 0.01); assert.ok(s.me('0').cash > cash); assert.ok(s.me('0').earned > 0); assert.deepEqual(now.matches, []);
   near(now.stocks.find((x) => x.id === 'b0').price, b0 * 0.7, 0.01); assert.equal(s.stock('a0').results[0].result, 'star'); assert.equal(s.stock('a0').trades[0].who.name, 'Company'); buy('a1', 'after');
   const end = s.lastSeq; s.setMatches([ended()]); assert.equal(s.lastSeq, end, 'paid once'); assert.ok(said.some((l) => l.includes('A') && l.includes('2')), said.join(' / '));
   assert.equal(s.admin('verify').same, true); const again = make(); again.setMatches([ended()]); assert.equal(again.lastSeq, end, 'also after a restart');
@@ -125,8 +125,8 @@ test('the K/D and ACS shown for each result are enough for it, and just short of
 test('without numbers the win still counts, also for a teammate who is not in them; a walkover pays nobody', () => {
   const { s, make } = market(), price = (id) => s.market().stocks.find((x) => x.id === id).price, a = price('a0'), a4 = price('a4'), b = price('b0');
   s.setMatches([match()]); const win = { ...ended(), players: undefined, none: true, score: ['2', '1'] }; s.setMatches([win]);
-  near(price('a0'), a * 1.1, 0.01); near(price('a4'), a4 * 1.1, 0.01); assert.equal(price('b0'), b); assert.equal(s.stock('a0').results[0].won, true); assert.equal(s.stock('a0').results[0].kills, null);
-  s.setMatches([{ ...win, id: 'K27_0002', score: ['W', 'FF'] }]); near(price('a0'), a * 1.1, 0.01);
-  const part = ended(); s.setMatches([{ ...part, id: 'K27_0003', players: part.players.filter((p) => p.id !== 'a4') }]); near(price('a4'), a4 * 1.21, 0.01);
+  near(price('a0'), a * 1.15, 0.01); near(price('a4'), a4 * 1.15, 0.01); assert.equal(price('b0'), b); assert.equal(s.stock('a0').results[0].won, true); assert.equal(s.stock('a0').results[0].kills, null);
+  s.setMatches([{ ...win, id: 'K27_0002', score: ['W', 'FF'] }]); near(price('a0'), a * 1.15, 0.01);
+  const part = ended(); s.setMatches([{ ...part, id: 'K27_0003', players: part.players.filter((p) => p.id !== 'a4') }]); near(price('a4'), a4 * 1.15 ** 2, 0.01);
   assert.equal(s.admin('verify').same, true); assert.equal(make().market().stocks.find((x) => x.id === 'a4').price, price('a4'));
 });

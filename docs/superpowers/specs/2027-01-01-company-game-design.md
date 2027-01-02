@@ -8,21 +8,21 @@ bring it income from outside the market, or force it to sell shares. People stil
 the company is one more buyer or seller.
 
 ## Rules
-(Changed on 2027-01-02, before any match was played.) Two parts: the player's own game, from K/D
+(Changed on 2027-01-02, before any match was played.) Two parts that don't touch each other: the player's own game, from K/D
 and ACS against others in the same role, and the team's win on top. Everything is a part of the player's price before the match.
 
 | | Share of games | Team lost | Team won |
 |---|---|---|---|
-| Popped off | top 10% | price +20%, wallet +20% | +30%, +30% |
+| Popped off | top 10% | price +20%, wallet +20% | +35%, +35% |
 | Normal | next 40% | nothing | +15%, +15% |
-| Flop | next 25% | price -10% | price stays, wallet +10% |
-| Disaster | last 25% | price -30% | price -20%, wallet +10% |
+| Flop | next 25% | price -15% | price stays, wallet +15% |
+| Disaster | last 25% | price -30% | price -15%, wallet +15% |
 
 - What a player earns goes to both: paid to holders in cash, and spent on buying back shares until the price is up by that much.
   After a drop the company sells new shares until the price is down by exactly that much.
 - A flop and a team win cancel out. Fixed coins were tried and rescued players who had crashed: the lower the price, the more they meant.
-- A normal game's own 5% only counts in a win: an average game in a loss earns nothing.
-- Replaying China's 2026 season without trades: worst -79%, typical +32%, best +2,221%, 31 of 69 players end at a loss.
+- Five numbers, no exceptions: popped off +20%, normal 0, flop -15%, disaster -30%, team win +15%.
+- Replaying China's 2026 season without trades: worst -80%, typical +38%, best +2,722%, 28 of 69 players end at a loss.
 - No limit on earnings. No limit on how much of their own coins someone puts in one player. One account can still hold at most
   10% of a player's shares.
 - Shorts win or lose on price only.
