@@ -130,7 +130,7 @@ function log(s, q) {
   if (looks) { where.push('seq >= ?'); p.push(from); }
   if (types.length) { where.push(`type IN (${types.map(() => '?').join()})`); p.push(...types); } else where.push("type NOT IN ('hour-passed', 'matches-set')");
   if (person) { const x = JSON.stringify(person); where.push('(by = ? OR instr(data, ?) > 0 OR instr(out, ?) > 0)'); p.push(person, x, x); }
-  if (about) { const x = JSON.stringify(about); where.push("(instr(data, ?) > 0 OR instr(out, ?) > 0 OR (type LIKE 'roster-change%' AND instr(data, ?) > 0))"); p.push(x, x, x.slice(1, -1)); }
+  if (about) { const x = JSON.stringify(about); where.push("(instr(data, ?) > 0 OR instr(out, ?) > 0 OR (type LIKE 'roster-change%' AND instr(data, ?) > 0)) AND type NOT IN ('joined', 'profile-changed')"); p.push(x, x, x.slice(1, -1)); } // those two hold people's names, and someone may be called like a player
   const rows = s.sql.exec(`SELECT * FROM events WHERE ${where.join(' AND ')} ORDER BY seq DESC LIMIT ?`, ...p, limit), older = rows.length === limit ? rows.at(-1).seq : from > 1 ? from : null;
   return { events: rows.map((r) => row(s, { ...r, data: JSON.parse(r.data), out: r.out ? JSON.parse(r.out) : null })), older };
 }

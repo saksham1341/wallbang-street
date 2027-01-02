@@ -184,3 +184,9 @@ test('a post to #market is exactly the text given, and only noted once Discord t
   try { const n = s.lastSeq; for (const t of ['', '  ', 5, 'x'.repeat(1901)]) assert.equal((await m.say(t, '7')).status, 400); assert.equal(sent.length, 0); status = 500; assert.equal((await m.say('Hello', '7')).status, 502); assert.equal(s.lastSeq, n); status = 200; assert.equal((await m.say('Hello **all**', '7')).status, 200); assert.equal(sent[1][1].content, 'Hello **all**'); assert.deepEqual(sent[1][1].allowed_mentions, { parse: [] }); assert.deepEqual(s.desk('log', {}).events[0].data, { text: 'Hello **all**' }); sound(s); } finally { globalThis.fetch = real; }
 });
 test('the page’s own code never makes markup out of text', () => { for (const f of ['app', 'kit', 'words', 'views', 'market']) assert.doesNotMatch(fs.readFileSync(new URL(`../worker/admin/${f}.js`, import.meta.url), 'utf8'), /innerHTML|outerHTML|insertAdjacent|document\.write|eval\(/, f); });
+test('a person with the same name as a player stays out of that player’s history, and keeps their name when the player’s is erased', () => {
+  const { s } = boot(); s.login({ id: 'fan', name: 'c1' }); s.login({ id: 'fan', name: 'c1', avatar: 'new' });
+  const seen = s.desk('log', { about: 'c1' }).events; assert.ok(seen.length); assert.ok(seen.every((e) => !['joined', 'profile-changed'].includes(e.type)), seen.map((e) => e.type).join());
+  assert.ok(s.desk('log', { person: 'fan' }).events.some((e) => e.type === 'joined'));
+  s.admin('relabel', { id: 'c1', label: 'Player 9' }); assert.equal(s.m.accounts.get('fan').name, 'c1'); assert.equal(s.admin('verify').same, true);
+});
